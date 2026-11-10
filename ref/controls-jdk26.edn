@@ -1,0 +1,14 @@
+;; G1's reference, the controls (plan/G1.md §3, step 4). Written by bin/ref-g1 controls, by hand.
+;; :determinism: antlr, compile, junit and sleigh run again into a second work tree (bin/ref-g1's REF_G1_WORK/again)
+;; and compared with the records; :path-independence: that second sleigh run's tree at another path, so the .sla
+;; comparison is both; :crossed-pairs: each spec's .sla of the second run against the recorded digests of the next spec
+;; (cyclically) whose .sla differs, which must differ: specs that compile to the same .sla are :identical-outputs.
+{:step :controls
+ :determinism
+ {:antlr {:files 30 :equal-date-masked 30 :equal-raw 12}
+  :classes {:files 6174 :equal 6174}
+  :junit {:methods 377 :equal 377 :only-first [] :only-second []}}
+ :path-independence {:first-tree "/root/arbace/.tmp/ghidra/work/g1/sleigh/run1" :second-tree "/root/arbace/.tmp/ghidra/work/g1/again/elsewhere/a/deeper/path" :sla 150 :equal-raw 150 :equal-inflated 150}
+ :crossed-pairs {:pairs 150 :differ 150 :must "every pair differs (the raw file and the inflated digest)" :distinct-sla-digests 146
+                 :identical-outputs [["Ghidra/Processors/Dalvik/data/languages/Dalvik_DEX_Android10.slaspec" "Ghidra/Processors/Dalvik/data/languages/Dalvik_DEX_Android11.slaspec" "Ghidra/Processors/Dalvik/data/languages/Dalvik_DEX_Pie.slaspec"] ["Ghidra/Processors/Dalvik/data/languages/Dalvik_DEX_KitKat.slaspec" "Ghidra/Processors/Dalvik/data/languages/Dalvik_DEX_Lollipop.slaspec"] ["Ghidra/Processors/PIC/data/languages/PIC24F.slaspec" "Ghidra/Processors/PIC/data/languages/PIC24H.slaspec"]]}
+ :pass true}

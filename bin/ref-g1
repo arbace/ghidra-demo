@@ -1,0 +1,559 @@
+#!/bin/bash
+# bin/ref-g1 [STEP...]: G1's reference on the JDK (plan/G1.md §3), the oracle tier: run by hand, never a check's
+# dependency. Approved by the user, 2026-11-10 (JDK runs of Ghidra for the references). STEPs, in order by default:
+#   antlr     ANTLR 3.5.2 over SoftwareModeling's 10 grammars as Gradle's plugin drives it, the build's post-steps
+#             (SleighLexer*.java deleted, the package line prepended): ref/antlr.edn
+#   compile   javac over G1's ten modules in the DAG's order with Gradle's options, each module's resources copied
+#             beside its classes; SoftwareModeling's test and test.slow sets too: ref/classes-jdk26.edn
+#   sleigh    SleighCompile over every processor module's data/languages (the 150 specs the build compiles), a
+#             copy of Ghidra/Processors in the work tree, -Xlog:class+load,class+init: ref/sla-jdk26.edn and
+#             ref/sleigh-closure-jdk26.edn
+#   junit     JUnit 4.13.2 over the census's 34 :plain and :gtest classes of SoftwareModeling, one JVM a class
+#             (Gradle's forkEvery = 1): ref/junit-softwaremodeling-jdk26.edn
+#   controls  determinism (antlr, compile, sleigh and junit run again into a second work tree, the same digests),
+#             path independence (the sleigh tree at another path, the same .sla), the crossed pairs (each spec's
+#             .sla against the next spec's digest must differ): ref/controls-jdk26.edn
+# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build, as Arbace's
+# bin/lib/java26.bash takes it), never the system default. Each JVM at most -Xmx3g (SleighCompile -Xmx2048M, as
+# Gradle runs it), one at a time, each started only while MemAvailable >= REF_G1_MIN_GIB (16) GiB.
+# Work trees: REF_G1_WORK (default the store's work/g1); scratch only, never committed.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+java=$JDK_HOME/bin/java
+javac=$JDK_HOME/bin/javac
+[ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g1: no JDK at $JDK_HOME" >&2; exit 1; }
+v=$("$java" -version 2>&1 | sed -n '1s/^[^"]*"\([0-9]*\).*/\1/p')
+[ "$v" = 26 ] || { echo "ref-g1: $JDK_HOME is Java $v, not 26" >&2; exit 1; }
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+m2=$ARBACE_GHIDRA_STORE/deps/maven
+work=${REF_G1_WORK:-$ARBACE_GHIDRA_STORE/work/g1}
+ref=$repo/ref
+min_gib=${REF_G1_MIN_GIB:-16}
+mkdir -p "$work" "$ref"
+work=$(cd "$work" && pwd)
+
+log() { echo "ref-g1: $*" >&2; }
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+now_ms() { local t=$EPOCHREALTIME; echo $(( ${t%.*} * 1000 + 10#${t#*.} / 1000 )); }
+
+# --- the inputs ---------------------------------------------------------------------------------------------------
+jar() { # jar GROUP:ARTIFACT:VERSION -> its pinned jar's path
+  local g a v; IFS=: read -r g a v <<<"$1"; echo "$m2/${g//.//}/$a/$v/$a-$v.jar"
+}
+# the modules in the DAG's order, each one's upstream modules and its own Gradle dependencies (build.gradle files of
+# Ghidra/Framework/*: api, with Gradle's resolved transitive ones, pin/maven.edn's :transitive; compileOnly apart)
+modules=(Utility Generic DB Gui Help Docking FileSystem Project Graph SoftwareModeling)
+declare -A up api conly
+up[Utility]=""; up[Generic]="Utility"; up[DB]="Generic"; up[Gui]="Generic"; up[Help]="Gui"; up[Docking]="Help"
+up[FileSystem]="DB Docking"; up[Project]="Generic FileSystem"; up[Graph]="Docking"; up[SoftwareModeling]="Project Graph"
+api[Utility]=""
+api[Generic]="com.google.guava:guava:32.1.3-jre com.google.guava:failureaccess:1.0.1 com.google.j2objc:j2objc-annotations:2.8 org.jdom:jdom2:2.0.6.1 org.apache.logging.log4j:log4j-api:2.26.1 org.apache.logging.log4j:log4j-core:2.26.1 org.apache.commons:commons-collections4:4.6.0 org.apache.commons:commons-compress:1.27.1 commons-codec:commons-codec:1.18.0 org.apache.commons:commons-lang3:3.20.0 org.apache.commons:commons-text:1.10.0 commons-io:commons-io:2.19.0 com.google.code.gson:gson:2.13.2 com.google.errorprone:error_prone_annotations:2.41.0 org.bouncycastle:bcpkix-jdk18on:1.86 org.bouncycastle:bcprov-jdk18on:1.86 org.bouncycastle:bcutil-jdk18on:1.86"
+api[DB]=""
+api[Gui]="com.formdev:flatlaf:3.5.4"
+api[Help]="net.java.dev.timingframework:timingframework:1.0 javax.help:javahelp:2.0.05"
+api[Docking]=""
+api[FileSystem]=""
+api[Project]="org.tukaani:xz:1.9"
+api[Graph]="net.sf.jung:jung-api:2.1.1 net.sf.jung:jung-algorithms:2.1.1 net.sf.jung:jung-graph-impl:2.1.1 net.sf.jung:jung-visualization:2.1.1 org.jgrapht:jgrapht-core:1.5.1 org.jgrapht:jgrapht-io:1.5.1 org.jheaps:jheaps:0.13"
+api[SoftwareModeling]="msv:msv:20050913 msv:xsdlib:20050913 org.antlr:antlr-runtime:3.5.2 msv:isorelax:20050913"
+junit="junit:junit:4.13.2 org.hamcrest:hamcrest-core:1.3"
+conly[Generic]="$junit org.hamcrest:hamcrest:2.2"; conly[Gui]=$junit; conly[Docking]=$junit
+runtime_only="msv:relaxngDatatype:20050913"
+test_deps="org.hamcrest:hamcrest:2.2 $junit"
+antlr_tool="org.antlr:antlr:3.5.2 org.antlr:antlr-runtime:3.5.2 org.antlr:ST4:4.0.8"
+declare -A addexports; addexports[Gui]="java.desktop/sun.awt=ALL-UNNAMED"; addexports[Docking]="java.desktop/sun.awt=ALL-UNNAMED"
+javac_opts=(-source 25 -target 25 -g -nowarn -proc:none -encoding UTF-8 -Xlint:none -XDignore.symbol.file -sourcepath "")
+grammars=(BooleanExpression SleighLexer BaseLexer DisplayLexer SemanticLexer SemanticLexerHex SemanticLexerIdHex SleighParser SleighEcho SleighCompiler)
+
+closure() { # closure MODULE: MODULE and every module upstream of it, upstream first, once each
+  local seen=" " out=() m
+  visit() { local x; for x in ${up[$1]}; do visit "$x"; done; case "$seen" in *" $1 "*) ;; *) seen+="$1 "; out+=("$1") ;; esac; }
+  visit "$1"; echo "${out[@]}"
+}
+cp_compile() { # cp_compile W MODULE: the compile class path of MODULE in work tree W
+  local W=$1 m=$2 parts=() x c
+  for x in $(closure "$m"); do [ "$x" = "$m" ] || parts+=("$W/classes/$x" "$W/resources/$x"); done
+  for x in $(closure "$m"); do for c in ${api[$x]}; do parts+=("$(jar "$c")"); done; done
+  for c in ${conly[$m]:-}; do parts+=("$(jar "$c")"); done
+  local IFS=:; echo "${parts[*]}"
+}
+cp_runtime() { # cp_runtime W: SoftwareModeling's runtime class path in work tree W
+  local W=$1 parts=() x c
+  for x in $(closure SoftwareModeling); do parts+=("$W/classes/$x" "$W/resources/$x"); done
+  for x in $(closure SoftwareModeling); do for c in ${api[$x]}; do parts+=("$(jar "$c")"); done; done
+  for c in $runtime_only; do parts+=("$(jar "$c")"); done
+  local IFS=:; echo "${parts[*]}"
+}
+
+ident() { # the identity block every record starts with
+  local c
+  printf ' :jdk {:home "%s" :java-runtime-version "%s" :source "%s" :libc "%s" :release-sha256 "%s" :modules-sha256 "%s"}\n' \
+    "$JDK_HOME" "$(sed -n 's/^JAVA_RUNTIME_VERSION="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sed -n 's/^SOURCE="\(.*\)"/\1/p' "$JDK_HOME/release")" "$(sed -n 's/^LIBC="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sha "$JDK_HOME/release")" "$(sha "$JDK_HOME/lib/modules")"
+  printf ' :ghidra {:tag "%s" :commit "%s" :tarball-sha256 "%s"}\n' "$(edn_str "$repo/pin/ghidra.edn" tag)" \
+    "$(edn_str "$repo/pin/ghidra.edn" commit)" "$(edn_str "$repo/pin/ghidra.edn" sha256)"
+  printf ' :artifacts ['
+  local first=1
+  for c in "$@"; do
+    [ $first = 1 ] || printf '\n             '; first=0
+    printf '{:coord "%s" :sha256 "%s"}' "$c" "$(sha "$(jar "$c")")"
+  done
+  printf ']\n'
+}
+
+helpers() { # helpers W: the helper classes compiled into W/helpers
+  local W=$1 cp
+  mkdir -p "$W/helpers"
+  cp=$(jar org.antlr:antlr:3.5.2):$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1)
+  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*.java
+}
+
+# --- 1. ANTLR -----------------------------------------------------------------------------------------------------
+antlr_run() { # antlr_run W: the generated sources into W/antlr/gen; prints the wall ms
+  local W=$1 out=$1/antlr/gen t0 g args=() f
+  rm -rf "$W/antlr"; mkdir -p "$out"
+  helpers "$W"
+  for g in "${grammars[@]}"; do args+=("ghidra/sleigh/grammar/$g.g"); done
+  wait_mem; t0=$(now_ms)
+  (cd "$W/antlr" && "$java" -Xmx3g -cp "$W/helpers:$(jar org.antlr:antlr:3.5.2):$(jar org.antlr:antlr-runtime:3.5.2):$(jar org.antlr:ST4:4.0.8)" \
+    AntlrGradle "$src/Ghidra/Framework/SoftwareModeling/src/main/antlr" "$out" "${args[@]}") > "$W/antlr/antlr.out" 2>&1 \
+    || { cat "$W/antlr/antlr.out" >&2; return 1; }
+  echo $(( $(now_ms) - t0 )) > "$W/antlr/wall-ms"
+  # the build's doLast: SleighLexer*.java deleted, the package line prepended where the first line lacks it
+  rm -f "$out"/ghidra/sleigh/grammar/SleighLexer*.java
+  python3 -I - "$out/ghidra/sleigh/grammar" <<'PY'
+import os, re, sys
+d = sys.argv[1]
+for n in sorted(os.listdir(d)):
+    if not n.endswith('.java'): continue
+    p = os.path.join(d, n)
+    t = open(p, 'rb').read().decode('utf-8')
+    lines = re.split(r'\r\n|\r|\n', t)
+    if lines and lines[-1] == '': lines.pop()
+    if not lines or lines[0] != 'package ghidra.sleigh.grammar;':
+        open(p, 'wb').write(('package ghidra.sleigh.grammar;\n' + ''.join(l + '\n' for l in lines)).encode('utf-8'))
+PY
+}
+antlr_digests() { # antlr_digests W: one EDN map a generated file (raw, and with ANTLR's dated header line masked)
+  python3 -I - "$1/antlr/gen" <<'PY'
+import hashlib, os, re, sys
+root = sys.argv[1]
+for dp, dn, fn in sorted(os.walk(root)):
+    dn.sort()
+    for n in sorted(fn):
+        p = os.path.join(dp, n); b = open(p, 'rb').read()
+        m = re.sub(rb'(// \$ANTLR 3\.5\.2 [^\n]*?) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d', rb'\1 DATE', b)
+        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s"}' % (os.path.relpath(p, root), len(b),
+              hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest()))
+PY
+}
+step_antlr() {
+  local W=$work f
+  log "antlr: 10 grammars"
+  antlr_run "$W"
+  f=$ref/antlr.edn
+  {
+    echo ";; G1's reference, step 1 (plan/G1.md §3): ANTLR 3.5.2's org.antlr.Tool over SoftwareModeling's 10 grammars as"
+    echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
+    echo ";; deleted, 'package ghidra.sleigh.grammar;' prepended). Written by bin/ref-g1 antlr, by hand (the oracle tier)."
+    echo ";; The files carry ANTLR's header line with the generation's date and time: :sha256-date-masked masks it (the"
+    echo ";; determinism control compares it); the .tokens files are listed too. The files stay in the store, not committed."
+    echo "{:step :antlr"
+    ident $antlr_tool
+    echo " :grammars [$(printf '"%s" ' "${grammars[@]}" | sed 's/ $//')]"
+    echo " :wall-ms $(cat "$W/antlr/wall-ms")"
+    echo " :java-files $(find "$W/antlr/gen" -name '*.java' | wc -l)"
+    echo " :files"
+    echo " ["
+    antlr_digests "$W"
+    echo " ]}"
+  } > "$f"
+  log "antlr: $(grep -c ':file' "$f") files ($(find "$W/antlr/gen" -name '*.java' | wc -l) .java), $(cat "$W/antlr/wall-ms") ms"
+}
+
+# --- 2. javac -----------------------------------------------------------------------------------------------------
+javac_set() { # javac_set W NAME OUTDIR CLASSPATH SRCDIR... : one javac run, its wall ms and peak RSS into W/javac/NAME.*
+  local W=$1 name=$2 out=$3 cp=$4; shift 4
+  local args=$W/javac/$name.args t0 ex=()
+  mkdir -p "$W/javac" "$out"
+  find "$@" -name '*.java' -type f | LC_ALL=C sort > "$W/javac/$name.files"
+  local m=${name%%.*}
+  [ -n "${addexports[$name]:-}" ] && ex=(--add-exports "${addexports[$name]}")
+  wait_mem; t0=$(now_ms)
+  /usr/bin/time -v -o "$W/javac/$name.time" "$javac" -J-Xmx3g "${javac_opts[@]}" "${ex[@]}" -d "$out" -cp "$cp" \
+    @"$W/javac/$name.files" > "$W/javac/$name.out" 2>&1 || { tail -40 "$W/javac/$name.out" >&2; return 1; }
+  echo $(( $(now_ms) - t0 )) > "$W/javac/$name.wall-ms"
+}
+class_digests() { # class_digests DIR: one line a class file, path and SHA-256
+  (cd "$1" && find . -name '*.class' -type f | LC_ALL=C sort | sed 's|^\./||' | while IFS= read -r p; do
+    printf '    {:path "%s" :sha256 "%s"}\n' "$p" "$(sha "$p")"; done)
+}
+compile_all() { # compile_all W: the ten modules, then SoftwareModeling's test and test.slow sets
+  local W=$1 m srcs r
+  [ -d "$W/antlr/gen" ] || antlr_run "$W"
+  rm -rf "$W/classes" "$W/resources" "$W/javac"
+  for m in "${modules[@]}"; do
+    srcs=("$src/Ghidra/Framework/$m/src/main/java")
+    [ $m = SoftwareModeling ] && srcs+=("$W/antlr/gen")
+    log "javac: $m"
+    javac_set "$W" "$m" "$W/classes/$m" "$(cp_compile "$W" "$m")" "${srcs[@]}"
+    mkdir -p "$W/resources/$m"
+    r=$src/Ghidra/Framework/$m/src/main/resources
+    [ -d "$r" ] && cp -r "$r/." "$W/resources/$m/"
+  done
+  local tcp=$W/classes/SoftwareModeling:$W/resources/SoftwareModeling:$(cp_compile "$W" SoftwareModeling) c
+  for c in $test_deps; do tcp+=:$(jar "$c"); done
+  log "javac: SoftwareModeling.test"
+  javac_set "$W" SoftwareModeling.test "$W/classes/SoftwareModeling.test" "$tcp" "$src/Ghidra/Framework/SoftwareModeling/src/test/java"
+  log "javac: SoftwareModeling.test-slow"
+  javac_set "$W" SoftwareModeling.test-slow "$W/classes/SoftwareModeling.test-slow" "$W/classes/SoftwareModeling.test:$tcp" \
+    "$src/Ghidra/Framework/SoftwareModeling/src/test.slow/java"
+}
+step_compile() {
+  local W=$work f n all=() c
+  compile_all "$W"
+  for n in "${modules[@]}"; do for c in ${api[$n]} ${conly[$n]:-}; do all+=("$c"); done; done
+  all+=($runtime_only $test_deps)
+  f=$ref/classes-jdk26.edn
+  {
+    echo ";; G1's reference, step 2 (plan/G1.md §3): javac (jdk26u's JDK 26) over G1's ten modules in the DAG's order, with"
+    echo ";; Gradle's options (gradle/javaProject.gradle: -source/-target application.java.compiler = 25, -Xlint:none,"
+    echo ";; -XDignore.symbol.file, options.warnings false = -nowarn, debug = -g, an empty annotation processor path = -proc:none,"
+    echo ";; -sourcepath \"\"; Gui's and Docking's --add-exports java.desktop/sun.awt=ALL-UNNAMED; the encoding UTF-8) and"
+    echo ";; Gradle's resolved compile class path (the upstream modules' classes and resources, their api jars with the"
+    echo ";; transitive ones, the module's compileOnly jars); SoftwareModeling's ANTLR output (ref/antlr.edn) compiled with it;"
+    echo ";; then SoftwareModeling's test and test.slow sets (junit 4.13.2, hamcrest 2.2). One map a set: its sources, its"
+    echo ";; class files' SHA-256 each, javac's wall ms and peak RSS (KiB). Written by bin/ref-g1 compile, by hand."
+    echo "{:step :compile"
+    ident $(printf '%s\n' "${all[@]}" | awk '!s[$0]++')
+    echo " :javac-options [$(printf '"%s" ' "${javac_opts[@]}" | sed 's/ $//')]"
+    echo " :sets"
+    echo " ["
+    for n in "${modules[@]}" SoftwareModeling.test SoftwareModeling.test-slow; do
+      printf '  {:set "%s" :sources %d :classes %d :wall-ms %s :peak-rss-kib %s\n   :class-files\n   [\n' "$n" \
+        "$(wc -l < "$W/javac/$n.files")" "$(find "$W/classes/$n" -name '*.class' | wc -l)" "$(cat "$W/javac/$n.wall-ms")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$W/javac/$n.time")"
+      class_digests "$W/classes/$n"
+      echo "   ]}"
+    done
+    echo " ]}"
+  } > "$f"
+  for n in "${modules[@]}" SoftwareModeling.test SoftwareModeling.test-slow; do
+    log "compile: $n $(wc -l < "$W/javac/$n.files") sources, $(find "$W/classes/$n" -name '*.class' | wc -l) classes, $(cat "$W/javac/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$W/javac/$n.time") KiB"
+  done
+}
+
+# --- 3. SleighCompile ---------------------------------------------------------------------------------------------
+proc_modules() { # the processor modules with an option list in the census, in its order
+  sed -n 's/^ *\(:processor-options {\)\{0,1\}"\([^"]*\)" {:applies-processorProject true :options \[\(.*\)\]}.*/\2|\3/p' "$repo/census/g1.edn"
+}
+sleigh_run() { # sleigh_run W TREE: every processor module of TREE/ghidra/Ghidra/Processors (copied fresh) compiled
+  local W=$1 T=$2 line m opts o d t0 cp
+  rm -rf "$T"; mkdir -p "$T/ghidra/Ghidra"
+  cp -r "$src/Ghidra/Processors" "$T/ghidra/Ghidra/"
+  find "$T" -name '*.sla' -delete
+  cp=$(cp_runtime "$W")
+  mkdir -p "$T/log"
+  while IFS= read -r line; do
+    m=${line%%|*}; opts=${line#*|}
+    d=$T/ghidra/Ghidra/Processors/$m
+    [ -d "$d/data/languages" ] || { log "sleigh: $m has no data/languages"; return 1; }
+    mkdir -p "$d/build/tmp"; : > "$d/build/tmp/sleighArgs.txt"
+    for o in $opts; do o=${o//\"/}; echo "$o" >> "$d/build/tmp/sleighArgs.txt"; done
+    wait_mem
+    log "sleigh: $m"
+    t0=$(now_ms)
+    (cd "$d" && "$java" -Xmx2048M "-Xlog:class+load=info,class+init=info:file=$T/log/$m.classlog:uptime,tags" -cp "$cp" \
+      ghidra.pcodeCPort.slgh_compile.SleighCompile -i ./build/tmp/sleighArgs.txt "-DBaseDir=$T/" -a ./data/languages 2>&1 \
+      | while IFS= read -r l; do printf '%s\t%s\n' "$EPOCHREALTIME" "$l"; done) > "$T/log/$m.out"
+    echo $(( $(now_ms) - t0 )) > "$T/log/$m.wall-ms"
+  done < <(proc_modules)
+}
+sla_digests() { # sla_digests TREE: one EDN map a .sla, with its per-spec wall time from the timestamped stdout
+  python3 -I - "$1" <<'PY'
+import hashlib, os, sys, zlib
+T = sys.argv[1]; P = os.path.join(T, 'ghidra/Ghidra/Processors')
+for m in sorted(os.listdir(P)):
+    log = os.path.join(T, 'log', m + '.out')
+    if not os.path.exists(log): continue
+    # each spec's wall: from its "Compiling" line to the next one (the last: to the summary line)
+    starts = []
+    end = None
+    for l in open(log, encoding='utf-8', errors='replace'):
+        ts, _, text = l.rstrip('\n').partition('\t')
+        if text.startswith('Compiling ') and text.endswith(':'):
+            starts.append((float(ts), text[len('Compiling '):-1]))
+        elif text.endswith('languages successfully compiled'):
+            end = float(ts)
+    wall = {}
+    for i, (t, s) in enumerate(starts):
+        nxt = starts[i + 1][0] if i + 1 < len(starts) else end
+        wall[os.path.basename(s)] = None if nxt is None else int(round((nxt - t) * 1000))
+    L = os.path.join(P, m, 'data/languages')
+    for dp, dn, fn in sorted(os.walk(L)):
+        dn.sort()
+        for n in sorted(fn):
+            if not n.endswith('.sla'): continue
+            p = os.path.join(dp, n); b = open(p, 'rb').read()
+            ok = b[:3] == b'sla'
+            inf = zlib.decompress(b[4:]) if ok else b''
+            spec = os.path.relpath(p, os.path.join(T, 'ghidra'))[:-4] + '.slaspec'
+            w = wall.get(n[:-4] + '.slaspec')
+            print('  {:spec "%s" :module "%s" :bytes %d :sha256 "%s" :version %s :inflated-bytes %d :inflated-sha256 "%s" :wall-ms %s}' % (
+                spec, m, len(b), hashlib.sha256(b).hexdigest(), b[3] if ok else 'nil', len(inf),
+                hashlib.sha256(inf).hexdigest(), 'nil' if w is None else w))
+PY
+}
+step_sleigh() {
+  local W=$work T=$work/sleigh/run1 f m
+  [ -d "$W/classes/SoftwareModeling" ] || compile_all "$W"
+  sleigh_run "$W" "$T"
+  f=$ref/sla-jdk26.edn
+  {
+    echo ";; G1's reference, step 3 (plan/G1.md §3): SleighCompile on the JDK over every processor module's data/languages"
+    echo ";; (the 150 specs the build compiles), as processorProject.gradle's sleighCompile task runs it: the module's directory"
+    echo ";; the working directory, java -Xmx2048M -cp <SoftwareModeling's runtime class path: ref/classes-jdk26.edn's ten"
+    echo ";; modules with their resources, the api jars, msv's relaxngDatatype> ghidra.pcodeCPort.slgh_compile.SleighCompile"
+    echo ";; -i ./build/tmp/sleighArgs.txt -DBaseDir=<the repos root>/ -a ./data/languages, sleighArgs.txt the module's"
+    echo ";; sleighCompileOptions (census/g1.edn). A copy of Ghidra/Processors in the work tree. One map a .sla: its spec,"
+    echo ";; size, SHA-256, the version byte, the inflated stream's size and SHA-256 (the bytes after 'sla' and the version),"
+    echo ";; and the spec's wall ms (from its 'Compiling' line to the next, stdout timestamped as read). One map a module:"
+    echo ";; its run's wall ms and its stdout's lines and SHA-256 (timestamps stripped). Written by bin/ref-g1 sleigh, by hand."
+    echo "{:step :sleigh"
+    ident $(for m in "${modules[@]}"; do echo ${api[$m]}; done) $runtime_only
+    echo " :jvm-options [\"-Xmx2048M\" \"-Xlog:class+load=info,class+init=info\"]"
+    echo " :modules"
+    echo " ["
+    while IFS= read -r line; do
+      m=${line%%|*}
+      printf '  {:module "%s" :options [%s] :wall-ms %s :stdout-lines %d :stdout-sha256 "%s"}\n' "$m" "${line#*|}" \
+        "$(cat "$T/log/$m.wall-ms")" "$(wc -l < "$T/log/$m.out")" "$(cut -f2- "$T/log/$m.out" | sha256sum | cut -d' ' -f1)"
+    done < <(proc_modules)
+    echo " ]"
+    echo " :sla"
+    echo " ["
+    sla_digests "$T"
+    echo " ]}"
+  } > "$f"
+  closure_record "$T"
+  log "sleigh: $(grep -c ':spec ' "$f") .sla, $(cat "$T"/log/*.wall-ms | awk '{s+=$1} END{print s}') ms in all"
+}
+closure_record() { # the class load and init logs of every module's run, as the runtime closure
+  local T=$1
+  python3 -I - "$T" "$ref/sleigh-closure-jdk26.edn" <<'PY'
+import os, re, sys, collections
+T, out = sys.argv[1], sys.argv[2]
+L = os.path.join(T, 'log')
+loaded = {}; inited = collections.OrderedDict(); per_mod = {}; clinit = set()
+for n in sorted(os.listdir(L)):
+    if not n.endswith('.classlog'): continue
+    m = n[:-len('.classlog')]; nl = ni = 0
+    for l in open(os.path.join(L, n), encoding='utf-8', errors='replace'):
+        mm = re.search(r'\[class,load\s*\] (\S+) source: (.*)$', l)
+        if mm:
+            nl += 1
+            c, s = mm.group(1), mm.group(2).strip()
+            if s.startswith('shared objects file'): o = 'cds'
+            elif s.startswith('jrt:/'): o = 'jrt:' + s[5:].split('/')[0]
+            elif s.startswith('file:'):
+                p = s[5:]
+                o = ('jar:' + os.path.basename(p)) if p.endswith('.jar') else ('dir:' + os.path.basename(p.rstrip('/')))
+            else: o = 'generated'  # __JVM_LookupDefineClass__, __dynamic_proxy__, or the host class of a lambda form
+            c = re.sub(r'([/+])0x[0-9a-f]+', r'\g<1>0x*', c)  # a hidden class's address suffix differs run to run
+            loaded.setdefault(c, o)
+            continue
+        mm = re.search(r'\[class,init\s*\] (.*)$', l)
+        if mm:
+            t = mm.group(1)
+            m2 = re.match(r"(?:\d+ )?Initializing '([^']+)'(\(no method\))?", t)
+            if m2:
+                ni += 1; c = re.sub(r'([./+])0x[0-9a-f]+', r'\g<1>0x*', m2.group(1)).replace('/', '.'); inited.setdefault(c, m)
+                if not m2.group(2): clinit.add(c)
+    per_mod[m] = (nl, ni)
+by_origin = collections.Counter()
+for c, o in loaded.items():
+    by_origin[o] += 1
+su = 'ghidra.util.SystemUtilities'
+with open(out, 'w') as f:
+    f.write(';; G1\'s reference, step 3\'s class logs (plan/G1.md §3): the classes the JDK loaded (-Xlog:class+load) and\n')
+    f.write(';; initialized (-Xlog:class+init, its "Initializing" lines) in SleighCompile\'s runs over the 39 processor modules\n')
+    f.write(';; (ref/sla-jdk26.edn), the union over the runs: the runtime closure GH1 (b) and A7\'s report are compared with.\n')
+    f.write(';; :loaded maps a class to where it came from (cds: the JDK\'s shared archive; jrt:MODULE; jar:FILE; dir:the work\n')
+    f.write(';; tree\'s set; generated: hidden, lambda and proxy classes, a hidden class\'s /0x... suffix masked) as the first run that loaded it saw it. :initialized lists\n')
+    f.write(';; every class the JVM marked initialized, those with no <clinit> commented. Written by bin/ref-g1 sleigh (closure: again\n')
+    f.write(';; from the logs).\n')
+    f.write('{:step :sleigh-closure\n')
+    f.write(' :runs %d :loaded-count %d :initialized-count %d :clinit-run-count %d\n' % (len(per_mod), len(loaded), len(inited), len(clinit)))
+    f.write(' :system-utilities {:class "%s" :loaded %s :initialized %s}\n' % (su, 'true' if su in loaded else 'false', 'true' if su in inited else 'false'))
+    f.write(' :per-module {%s}\n' % ' '.join('"%s" {:loaded %d :initialized %d}' % (m, a, b) for m, (a, b) in sorted(per_mod.items())))
+    f.write(' :loaded-by-origin {%s}\n' % ' '.join('"%s" %d' % kv for kv in sorted(by_origin.items())))
+    f.write(' :initialized\n [\n')
+    for c in sorted(inited): f.write('  "%s"%s\n' % (c, '' if c in clinit else ' ;; no <clinit>'))
+    f.write(' ]\n :loaded\n {\n')
+    for c in sorted(loaded): f.write('  "%s" "%s"\n' % (c, loaded[c]))
+    f.write(' }}\n')
+PY
+}
+
+# --- 4. JUnit -----------------------------------------------------------------------------------------------------
+junit_classes() { # the census's :plain and :gtest classes of SoftwareModeling with tests
+  grep -o '{:class "[^"]*" :set "[^"]*" :tests [0-9]* :application-base [a-z]* :base :\(plain\|gtest\)' "$repo/census/g1.edn" \
+    | awk '$6 > 0 {gsub(/"/, "", $2); print $2}'
+}
+junit_run() { # junit_run W OUT: every class in its own JVM, one EDN line a method into OUT
+  # The tests run against a private copy of the tree (W/junit-tree): SolverTest (a :plain class) starts Ghidra's
+  # Application in its development layout, found from the test resources' directory on the class path, and its
+  # SleighLanguageProvider compiles languages (.sla, .sla.lock) into that tree's Ghidra/Processors.
+  local W=$1 out=$2 cp c t0 tmp tree=$1/junit-tree/$(basename "$src")
+  rm -rf "$W/junit-tree"; mkdir -p "$W/junit-tree"; cp -a "$src" "$W/junit-tree/"
+  cp=$W/classes/SoftwareModeling.test-slow:$W/classes/SoftwareModeling.test:$tree/Ghidra/Framework/SoftwareModeling/src/test/resources:$(cp_runtime "$W")
+  for c in $test_deps; do cp+=:$(jar "$c"); done
+  cp=$W/helpers:$cp
+  [ -d "$W/helpers" ] || helpers "$W"
+  : > "$out"
+  tmp=$W/junit-tmp; rm -rf "$tmp"; mkdir -p "$tmp/home" "$W/junit-log"
+  while IFS= read -r c; do
+    wait_mem
+    t0=$(now_ms)
+    (cd "$tmp" && "$java" -Xmx3g -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
+      "-Dlog4j.configurationFile=$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml" \
+      -Dghidra.test.property.batch.mode=true -Dghidra.test.property.parallel.mode=false \
+      "-Dghidra.test.property.output.dir=$tmp/out" "-Dghidra.test.property.report.dir=$tmp/report" \
+      -DSystemUtilities.isTesting=true -Dmachine.name=ref-g1 "-Djava.io.tmpdir=$tmp" "-Duser.home=$tmp/home" \
+      "-Duser.data.dir=$tmp/home/.ghidra/.ghidra-ref-g1-Test" -Dcpu.core.override=8 -Djava.awt.headless=true \
+      -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en \
+      -Djdk.serialFilterFactory=ghidra.framework.remote.GhidraSerialFilterFactory \
+      --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.desktop/sun.awt=ALL-UNNAMED \
+      --add-opens=java.desktop/sun.swing=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED \
+      --add-opens=java.desktop/javax.swing=ALL-UNNAMED --add-opens=java.desktop/javax.swing.text=ALL-UNNAMED \
+      --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
+      -cp "$cp" RefJUnit "$out" "$c") > "$W/junit-log/$c.log" 2>&1 || log "junit: $c: the JVM exited non-zero"
+    echo "$c $(( $(now_ms) - t0 ))" >> "$W/junit-log/wall-ms"
+  done < <(junit_classes)
+  # the pinned tree must be untouched
+  if [ -n "$(find "$src" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" | head -1)" ]; then
+    log "junit: the pinned tree $src was written to"; return 1
+  fi
+  find "$tree" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" | sed "s|^$tree/||" | LC_ALL=C sort > "$W/junit-tree.written"
+}
+step_junit() {
+  local W=$work f lines
+  [ -d "$W/classes/SoftwareModeling.test" ] || compile_all "$W"
+  rm -f "$W/junit-log/wall-ms"
+  junit_run "$W" "$W/junit.lines"
+  f=$ref/junit-softwaremodeling-jdk26.edn
+  {
+    echo ";; G1's reference, step 4 (plan/G1.md §3): JUnit 4.13.2's JUnitCore on the JDK over the census's 34 classes of"
+    echo ";; SoftwareModeling with no Application (:plain and :gtest, census/g1.edn), one JVM a class as Gradle's forkEvery = 1,"
+    echo ";; with javaTestProject.gradle's JVM options but java.awt.headless (true here: no display) and the paths (the work"
+    echo ";; tree's; the tests see a private copy of Ghidra's tree, into which SolverTest's Application compiles languages:"
+    echo ";; :tree-written). Class path: SoftwareModeling's test.slow and test classes, its test resources, its runtime class path,"
+    echo ";; junit 4.13.2, hamcrest 2.2 and hamcrest-core 1.3; the listener bin/ref-g1.d/RefJUnit.java. One map a method:"
+    echo ";; its result and what it wrote to System.out (size, SHA-256). Written by bin/ref-g1 junit, by hand."
+    echo "{:step :junit"
+    ident $(for m in "${modules[@]}"; do echo ${api[$m]}; done) $runtime_only $test_deps
+    echo " :classes $(junit_classes | wc -l)"
+    printf ' :methods %d :results {%s}\n' "$(grep -c ':method "' "$W/junit.lines")" \
+      "$(grep -o ':result :[a-z-]*' "$W/junit.lines" | sort | uniq -c | awk '{printf "%s%s %d", (NR>1?" ":""), $3, $1}')"
+    printf ' :tree-written [%s]\n' "$(sed 's/.*/"&"/' "$W/junit-tree.written" | tr '\n' ' ' | sed 's/ $//')"
+    printf ' :class-wall-ms {%s}\n' "$(awk '{printf "%s\"%s\" %s", (NR>1?" ":""), $1, $2}' "$W/junit-log/wall-ms")"
+    echo " :methods-run"
+    echo " ["
+    sort "$W/junit.lines" | sed 's/^/  /'
+    echo " ]}"
+  } > "$f"
+  log "junit: $(grep -c ':method "' "$W/junit.lines") methods: $(grep -o ':result :[a-z-]*' "$W/junit.lines" | sort | uniq -c | tr '\n' ' ')"
+}
+
+# --- 5. controls --------------------------------------------------------------------------------------------------
+step_controls() {
+  local W2=$work/again f
+  [ -f "$ref/sla-jdk26.edn" ] && [ -f "$ref/classes-jdk26.edn" ] && [ -f "$ref/antlr.edn" ] && [ -f "$ref/junit-softwaremodeling-jdk26.edn" ] \
+    || { log "controls: run the four steps first"; return 1; }
+  mkdir -p "$W2"
+  log "controls: determinism: antlr, compile, junit and sleigh again in $W2"
+  antlr_run "$W2"
+  compile_all "$W2"
+  junit_run "$W2" "$W2/junit.lines"
+  sleigh_run "$W2" "$W2/elsewhere/a/deeper/path"
+  antlr_digests "$W2" > "$W2/antlr.digests"
+  { for n in "${modules[@]}" SoftwareModeling.test SoftwareModeling.test-slow; do echo "  {:set \"$n\""; class_digests "$W2/classes/$n"; done; } > "$W2/classes.digests"
+  sla_digests "$W2/elsewhere/a/deeper/path" > "$W2/sla.digests"
+  controls_judge
+}
+controls_judge() { # the controls' judgment from the second work tree's digests (bin/ref-g1 judge: again, no run)
+  local W2=$work/again
+  python3 -I - "$ref" "$W2" "$ref/controls-jdk26.edn" "$work/sleigh/run1" "$W2/elsewhere/a/deeper/path" <<'PY'
+import re, sys
+ref, W2, out, t1, t2 = sys.argv[1:]
+def rx(p, s): return re.findall(p, s)
+res = {}
+# antlr: the date-masked digests equal (the raw ones differ by ANTLR's header date when the clock moved)
+a1 = rx(r':file "([^"]+)" :bytes \d+ :sha256 "(\w+)" :sha256-date-masked "(\w+)"', open(ref + '/antlr.edn').read())
+a2 = rx(r':file "([^"]+)" :bytes \d+ :sha256 "(\w+)" :sha256-date-masked "(\w+)"', open(W2 + '/antlr.digests').read())
+res['antlr'] = (len(a1), sum(1 for x, y in zip(a1, a2) if x[0] == y[0] and x[2] == y[2]) if len(a1) == len(a2) else -1,
+                sum(1 for x, y in zip(a1, a2) if x[1] == y[1]))
+c1 = rx(r':path "([^"]+)" :sha256 "(\w+)"', open(ref + '/classes-jdk26.edn').read())
+c2 = rx(r':path "([^"]+)" :sha256 "(\w+)"', open(W2 + '/classes.digests').read())
+res['classes'] = (len(c1), sum(1 for x, y in zip(c1, c2) if x == y) if len(c1) == len(c2) else -1)
+s1 = rx(r':spec "([^"]+)" :module "[^"]+" :bytes \d+ :sha256 "(\w+)" :version \S+ :inflated-bytes \d+ :inflated-sha256 "(\w+)"', open(ref + '/sla-jdk26.edn').read())
+s2 = rx(r':spec "([^"]+)" :module "[^"]+" :bytes \d+ :sha256 "(\w+)" :version \S+ :inflated-bytes \d+ :inflated-sha256 "(\w+)"', open(W2 + '/sla.digests').read())
+d2 = {s: (h, i) for s, h, i in s2}
+res['sla'] = (len(s1), sum(1 for s, h, i in s1 if d2.get(s, (None,))[0] == h), sum(1 for s, h, i in s1 if d2.get(s, (None, None))[1] == i))
+j1 = sorted(re.findall(r'\{:class .*\}', open(ref + '/junit-softwaremodeling-jdk26.edn').read().split(':methods-run', 1)[1]))
+j2 = sorted(l.strip() for l in open(W2 + '/junit.lines'))
+same = set(j1) & set(j2)
+res['junit'] = (len(j1), len(same), sorted(set(j1) - set(j2)), sorted(set(j2) - set(j1)))
+# crossed pairs: each spec's .sla file of the second run against the recorded digest of the next spec (cyclically)
+# whose recorded .sla differs; specs whose .sla are identical (listed in :identical-outputs) are never paired
+P2 = t2 + '/ghidra/'
+import hashlib
+def fsha(spec): return hashlib.sha256(open(P2 + spec[:-len('.slaspec')] + '.sla', 'rb').read()).hexdigest()
+cross = []
+for k in range(len(s1)):
+    j = (k + 1) % len(s1)
+    while s1[j][1] == s1[k][1]: j = (j + 1) % len(s1)
+    cross.append((s1[k][0], s1[j][0], fsha(s1[k][0]) != s1[j][1] and d2.get(s1[k][0], (None, None))[1] != s1[j][2]))
+cd = sum(1 for a, b, ok in cross if ok)
+groups = {}
+for s, h, i in s1: groups.setdefault(h, []).append(s)
+ident = [g for g in groups.values() if len(g) > 1]
+distinct = len(set(h for _, h, _ in s1))
+with open(out, 'w') as f:
+    f.write(';; G1\'s reference, the controls (plan/G1.md §3, step 4). Written by bin/ref-g1 controls, by hand.\n')
+    f.write(';; :determinism: antlr, compile, junit and sleigh run again into a second work tree (bin/ref-g1\'s REF_G1_WORK/again)\n')
+    f.write(';; and compared with the records; :path-independence: that second sleigh run\'s tree at another path, so the .sla\n')
+    f.write(';; comparison is both; :crossed-pairs: each spec\'s .sla of the second run against the recorded digests of the next spec\n')
+    f.write(';; (cyclically) whose .sla differs, which must differ: specs that compile to the same .sla are :identical-outputs.\n')
+    f.write('{:step :controls\n')
+    f.write(' :determinism\n {:antlr {:files %d :equal-date-masked %d :equal-raw %d}\n' % res['antlr'])
+    f.write('  :classes {:files %d :equal %d}\n' % res['classes'])
+    f.write('  :junit {:methods %d :equal %d :only-first [%s] :only-second [%s]}}\n' % (res['junit'][0], res['junit'][1],
+            ' '.join(res['junit'][2]), ' '.join(res['junit'][3])))
+    f.write(' :path-independence {:first-tree "%s" :second-tree "%s" :sla %d :equal-raw %d :equal-inflated %d}\n' % ((t1, t2) + res['sla']))
+    f.write(' :crossed-pairs {:pairs %d :differ %d :must "every pair differs (the raw file and the inflated digest)" :distinct-sla-digests %d\n' % (len(cross), cd, distinct))
+    f.write('                 :identical-outputs [%s]}\n' % ' '.join('[' + ' '.join('"%s"' % x for x in g) + ']' for g in sorted(ident)))
+    ok = (res['antlr'][1] == res['antlr'][0] and res['classes'][1] == res['classes'][0] and res['sla'][1] == res['sla'][0]
+          and res['junit'][1] == res['junit'][0] == len(j2) and cd == len(cross))
+    f.write(' :pass %s}\n' % ('true' if ok else 'false'))
+print(open(out).read())
+PY
+}
+
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(antlr compile sleigh junit controls)
+"$repo/bin/fetch-deps" --check >&2
+"$repo/bin/fetch-ghidra" --check >&2
+for s in "${steps[@]}"; do
+  case $s in antlr|compile|sleigh|junit|controls) "step_$s" ;; closure) closure_record "$work/sleigh/run1" ;; judge) controls_judge ;; *) echo "usage: bin/ref-g1 [antlr|compile|sleigh|junit|controls]..." >&2; exit 2 ;; esac
+done

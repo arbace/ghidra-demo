@@ -43,5 +43,19 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   - Its type closure is 2,809 Ghidra files, not 144.
   - The build compiles 150 specs, not 152.
   - G1's tests are 34 classes and 377 methods.
+- **G1's reference on the JDK recorded (2026-11-10)**, the oracle tier, by hand (`bin/ref-g1`; jdk26u's
+  `26.0.2.1-internal`; approved by the user, 2026-11-10):
+  - `ref/antlr.edn`: ANTLR 3.5.2 over the 10 grammars, 18 classes (the census's names) and 12 `.tokens`, 6 s.
+  - `ref/classes-jdk26.edn`: javac over the ten modules, 3,996 sources (18 generated) to 6,009 class files, and
+    SoftwareModeling's test sets (130 sources, 165 classes); 108 s in all, peak RSS 1.0 GiB (SoftwareModeling).
+  - `ref/sla-jdk26.edn`: SleighCompile over 39 modules, 150 `.sla` (12.3 MB, all version 4), 227 s; the longest spec
+    x86-64 at 9 s. Three groups of specs compile to the same `.sla` (Dalvik ×3, Dalvik ×2, PIC24F/H).
+  - `ref/sleigh-closure-jdk26.edn`: the runtime closure, 2,419 classes loaded, 1,800 initialized (596 with a
+    `<clinit>` run). `SystemUtilities` is neither loaded nor initialized on SleighCompile's normal path.
+  - `ref/junit-softwaremodeling-jdk26.edn`: the 34 classes, 377 of 377 methods pass, none writes to stdout, 71 s.
+    `SolverTest` (`:plain` in the census) starts the Application in the development layout and compiles two
+    languages into the tree, so the tests run on a private copy.
+  - `ref/controls-jdk26.edn`: two runs are equal (class files 6,174 of 6,174, ANTLR's 30 files once its header date
+    is masked, the tests 377 of 377), the `.sla` are equal from another path (150 of 150), and 150 crossed pairs differ.
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
