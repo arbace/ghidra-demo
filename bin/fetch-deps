@@ -1,0 +1,79 @@
+#!/bin/bash
+# bin/fetch-deps [--check | --record]: the Maven artifacts of pin/maven.edn into the store's deps/maven/
+# (Maven's layout: GROUP/ARTIFACT/VERSION/FILE, the group's dots as slashes).
+#   (default)  fetches each file of :files that is missing and checks every file's size and SHA-256 against the
+#              pin; a download that differs is deleted and the run fails (nothing unpinned is kept).
+#   --check    no network: every pinned file present and equal.
+#   --record   (re-pinning only, by hand) fetches every artifact's kinds (:jar :sources :pom by default; an
+#              artifact's :kinds narrows them) and rewrites :files with their sizes and digests; a kind the
+#              repository does not have (HTTP 404) is recorded {:path ... :absent true}.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+pin=$repo/pin/maven.edn
+base=$(edn_str "$pin" repository)
+store=$ARBACE_GHIDRA_STORE/deps/maven
+mkdir -p "$store"
+mode=fetch
+case "${1:-}" in --check) mode=check ;; --record) mode=record ;; "") ;; *) echo "usage: bin/fetch-deps [--check|--record]" >&2; exit 2 ;; esac
+
+get() { # get PATH DEST: 0 fetched, 4 not found (404), else fails
+  local code
+  code=$(curl -sS -L -o "$2" -w '%{http_code}' "$base/$1") || { rm -f "$2"; return 1; }
+  case "$code" in 200) return 0 ;; 404) rm -f "$2"; return 4 ;; *) rm -f "$2"; echo "fetch-deps: $1: HTTP $code" >&2; return 1 ;; esac
+}
+
+if [ $mode = record ]; then
+  lines=$(mktemp)
+  grep -o '{:coord "[^"]*"[^}]*}' "$pin" | while IFS= read -r a; do
+    coord=$(sed 's/^{:coord "\([^"]*\)".*/\1/' <<<"$a")
+    kinds=$(sed -n 's/.*:kinds \[\([^]]*\)\].*/\1/p' <<<"$a"); kinds=${kinds:-":jar :sources :pom"}
+    IFS=: read -r g art v <<<"$coord"
+    dir=${g//.//}/$art/$v
+    for k in $kinds; do
+      case $k in :jar) f=$art-$v.jar ;; :sources) f=$art-$v-sources.jar ;; :pom) f=$art-$v.pom ;; *) echo "bad kind $k" >&2; exit 1 ;; esac
+      mkdir -p "$store/$dir"
+      rc=0; get "$dir/$f" "$store/$dir/.$f.part" || rc=$?
+      if [ $rc = 4 ]; then
+        echo "  {:path \"$dir/$f\" :absent true}" >> "$lines"; echo "absent  $dir/$f" >&2
+      elif [ $rc = 0 ]; then
+        mv "$store/$dir/.$f.part" "$store/$dir/$f"
+        echo "  {:path \"$dir/$f\" :size $(stat -c %s "$store/$dir/$f") :sha256 \"$(sha256sum "$store/$dir/$f" | cut -d' ' -f1)\"}" >> "$lines"
+        echo "pinned  $dir/$f" >&2
+      else exit 1; fi
+    done
+  done
+  new=$(mktemp)
+  sed '/^ :files$/,$d' "$pin" > "$new"
+  { echo " :files"; echo " ["; cat "$lines"; echo " ]}"; } >> "$new"
+  mv "$new" "$pin"; rm -f "$lines"
+  echo "fetch-deps: recorded $(grep -c ':path "' "$pin") files into pin/maven.edn"
+  exit 0
+fi
+
+n=0; bad=0; absent=0
+list=$(mktemp)
+grep -o '{:path "[^"]*"[^}]*}' "$pin" > "$list"
+while IFS= read -r l; do
+  path=$(sed 's/.*:path "\([^"]*\)".*/\1/' <<<"$l")
+  if grep -q ':absent true' <<<"$l"; then absent=$((absent+1)); continue; fi
+  size=$(sed 's/.*:size \([0-9]*\).*/\1/' <<<"$l"); sha=$(sed 's/.*:sha256 "\([0-9a-f]*\)".*/\1/' <<<"$l")
+  f=$store/$path
+  if [ ! -f "$f" ]; then
+    [ $mode = check ] && { echo "fetch-deps: missing $path" >&2; bad=$((bad+1)); continue; }
+    mkdir -p "$(dirname "$f")"
+    get "$path" "$f.part" || { echo "fetch-deps: cannot fetch $path" >&2; bad=$((bad+1)); continue; }
+    mv "$f.part" "$f.new"
+  else
+    mv "$f" "$f.new"
+  fi
+  s=$(stat -c %s "$f.new"); h=$(sha256sum "$f.new" | cut -d' ' -f1)
+  if [ "$s" != "$size" ] || [ "$h" != "$sha" ]; then
+    echo "fetch-deps: $path: size $s sha256 $h, pinned size $size sha256 $sha: refused (deleted)" >&2
+    rm -f "$f.new"; bad=$((bad+1)); continue
+  fi
+  mv "$f.new" "$f"; n=$((n+1))
+done < "$list"
+rm -f "$list"
+echo "fetch-deps: $n files equal to the pin, $absent absent in the repository, $bad refused or missing"
+[ $bad = 0 ]

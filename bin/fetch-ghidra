@@ -1,0 +1,46 @@
+#!/bin/bash
+# bin/fetch-ghidra [--check]: Ghidra's source tarball by its pin (pin/ghidra.edn) into the store's src/,
+# then extracted there as src/TOP. Fetches only when the tarball is missing; refuses a tarball whose
+# size, SHA-256 or embedded commit differs from the pin (a fresh download that differs is deleted).
+# --check: no network; checks the stored tarball and the extracted tree's file count.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+pin=$repo/pin/ghidra.edn
+url=$(edn_str "$pin" url); file=$(edn_str "$pin" file); sha=$(edn_str "$pin" sha256)
+size=$(edn_num "$pin" size); commit=$(edn_str "$pin" commit); top=$(edn_str "$pin" top)
+nfiles=$(sed -n 's/.*:tree {:files \([0-9]*\)}.*/\1/p' "$pin")
+src=$ARBACE_GHIDRA_STORE/src
+mkdir -p "$src"
+check=0; [ "${1:-}" = --check ] && check=1
+
+verify() { # verify FILE: 0 when it is the pinned tarball
+  local f=$1 s h c
+  s=$(stat -c %s "$f")
+  [ "$s" = "$size" ] || { echo "fetch-ghidra: $f: size $s, pinned $size" >&2; return 1; }
+  h=$(sha256sum "$f" | cut -d' ' -f1)
+  [ "$h" = "$sha" ] || { echo "fetch-ghidra: $f: sha256 $h, pinned $sha" >&2; return 1; }
+  c=$(gzip -dc "$f" | head -c 1024 | tr '\0' '\n' | sed -n 's/^[0-9]* comment=\([0-9a-f]*\)$/\1/p' | head -1 || true)
+  [ "$c" = "$commit" ] || { echo "fetch-ghidra: $f: commit '$c', pinned $commit" >&2; return 1; }
+}
+
+if [ ! -f "$src/$file" ]; then
+  [ $check = 1 ] && { echo "fetch-ghidra: $src/$file missing" >&2; exit 1; }
+  tmp=$(mktemp "$src/.fetch.XXXXXX")
+  echo "fetch-ghidra: fetching $url"
+  curl -fsSL -o "$tmp" "$url"
+  if ! verify "$tmp"; then rm -f "$tmp"; echo "fetch-ghidra: refused" >&2; exit 1; fi
+  mv "$tmp" "$src/$file"
+fi
+verify "$src/$file" || { echo "fetch-ghidra: the stored tarball is not the pin" >&2; exit 1; }
+echo "fetch-ghidra: $file ok ($size bytes, sha256 $sha, commit $commit)"
+
+if [ ! -d "$src/$top" ]; then
+  [ $check = 1 ] && { echo "fetch-ghidra: $src/$top not extracted" >&2; exit 1; }
+  tmpd=$(mktemp -d "$src/.extract.XXXXXX")
+  tar -xzf "$src/$file" -C "$tmpd"
+  mv "$tmpd/$top" "$src/$top"; rmdir "$tmpd"
+fi
+n=$(find "$src/$top" -type f | wc -l)
+[ "$n" = "$nfiles" ] || { echo "fetch-ghidra: $src/$top has $n files, pinned $nfiles (remove it to extract again)" >&2; exit 1; }
+echo "fetch-ghidra: $src/$top ok ($n files)"

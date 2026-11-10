@@ -1,0 +1,17 @@
+;; The pin of the subject: Ghidra's source tree at a release tag, as GitHub's codeload archives it.
+;; bin/fetch-ghidra fetches it into the store, refuses any byte that differs, and extracts it.
+;; The archive's pax header carries the commit (git archive's comment); bin/fetch-ghidra checks it too.
+;; Approved by the user, 2026-11-10. Fetched and pinned 2026-11-10 (G0).
+{:name "ghidra"
+ :tag "Ghidra_12.2_build"
+ :commit "8ca9077040cc43cd790babcfccf19475622a3e9a"
+ :version "12.2"
+ :released "2026-10-22"
+ :license "Apache-2.0"
+ :url "https://codeload.github.com/NationalSecurityAgency/ghidra/tar.gz/refs/tags/Ghidra_12.2_build"
+ :file "ghidra-Ghidra_12.2_build.tar.gz"
+ :size 80858383
+ :sha256 "ade4fd6e277a10c82db4e75ff5acaeedb3113ef0c7d126ea2c8b38c37128f3c3"
+ :top "ghidra-Ghidra_12.2_build"
+ ;; the extracted tree, for a quick check that it is whole: regular files, and their bytes
+ :tree {:files 20548}}

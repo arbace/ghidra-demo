@@ -12,3 +12,36 @@ Ghidra as the subject of a verifiable Java → Go transpilation through Arbace.
 - **Results** are reported here, not in Arbace's REAP matrix or crops score.
 
 The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDRA-CASE-STUDY.md` (2026-11-10).
+
+## Layout
+
+- `pin/ghidra.edn`: the subject's pin (tag, commit, the tarball's size and SHA-256); `bin/fetch-ghidra [--check]` fetches
+  it into the store and extracts it, refusing any byte that differs (and an archive whose embedded commit differs).
+- `pin/maven.edn`: the Maven artifacts of the headless closure, the build-time tools (ANTLR 3, JavaCC) and the tests'
+  (JUnit 4, hamcrest), with the transitive ones Gradle's compile class path resolves: each artifact's role, the
+  modules that declare it, its licence; jar, sources jar and POM pinned by size and SHA-256. `bin/fetch-deps
+  [--check|--record]`.
+- The store (never committed): `ARBACE_GHIDRA_STORE`, by default the directory holding this clone when it is Arbace's
+  `.tmp/ghidra/repo` (else `/root/arbace/.tmp/ghidra`): `src/` the tarball and its tree, `deps/maven/` the artifacts in
+  Maven's layout.
+- `census/g1.edn` and `census/G1.md`: G1's census (GH1 (a)), made by `bin/census-g1` (light, deterministic) from the
+  pinned inputs and jdk26u's sources.
+- `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
+  reference to record, the build plan's shape and the order of work.
+
+## Status
+
+- **G0 done (2026-11-10).**
+  - Ghidra 12.2's tarball is pinned: 80,858,383 bytes, SHA-256 `ade4fd6e…f3c3`, commit `8ca90770` checked in the
+    archive's pax header, 20,548 files.
+  - 55 Maven coordinates are pinned: 161 files, 158 fetched (54 MB), and 3 sources jars that do not exist upstream (msv
+    of 2005).
+  - The census and G1's plan are written.
+- **The census's main corrections to the survey:**
+  - SleighCompile starts log4j-core (`SleighPreprocessor`'s class initializer), so `ServiceLoader`, class resources and
+    reflection roots (GH4 (ii)-(iv)) move into G1.
+  - Its type closure is 2,809 Ghidra files, not 144.
+  - The build compiles 150 specs, not 152.
+  - G1's tests are 34 classes and 377 methods.
+- **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
+  compile dependencies.
