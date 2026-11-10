@@ -1,0 +1,46 @@
+#!/bin/bash
+# bin/compare-classes CLASSES [SET...]: the class files Arbace's javac on Arbace wrote (CLASSES/SET/, bin/read-g1
+# --check classes's WORK/classes) against the JDK's reference (ref/classes-jdk26.edn, bin/ref-g1 compile), set by set
+# (default every set of the reference that CLASSES has): each class file's SHA-256 equal, none missing or extra.
+# Writes nothing; prints a line a set and the differing paths (at most 20 a set). Exit 1 on any difference.
+#   bin/compare-classes --controls CLASSES   the negative controls, each of which must fail: Utility with one class
+#                                            file changed by a byte, and DB's class files judged as Utility's
+#                                            (in a scratch copy under TMPDIR)
+set -euo pipefail
+export LC_ALL=C
+repo=$(cd "$(dirname "$0")/.." && pwd)
+if [ "${1:-}" = --controls ]; then
+  c=${2:?usage: bin/compare-classes --controls CLASSES}; t=$(mktemp -d); st=0
+  cp -a "$c/Utility" "$t/Utility"; f=$(find "$t/Utility" -name '*.class' | LC_ALL=C sort | head -1); printf x >> "$f"
+  if "$0" "$t" Utility > "$t/1.log"; then echo "control PASSED (must fail): a changed class file"; st=1; else echo "control fails: a changed class file ($(head -1 "$t/1.log"))"; fi
+  rm -rf "$t/Utility"; cp -a "$c/DB" "$t/Utility"
+  if "$0" "$t" Utility > "$t/2.log"; then echo "control PASSED (must fail): another set's class files"; st=1; else echo "control fails: another set's class files ($(head -1 "$t/2.log"))"; fi
+  rm -rf "$t"; exit $st
+fi
+classes=${1:?usage: bin/compare-classes CLASSES [SET...]}; shift
+ref=$repo/ref/classes-jdk26.edn
+sets=("$@")
+if [ ${#sets[@]} = 0 ]; then
+  for s in $(sed -n 's/^  {:set "\([^"]*\)".*/\1/p' "$ref"); do [ ! -d "$classes/$s" ] || sets+=("$s"); done
+fi
+st=0
+for s in "${sets[@]}"; do
+  want=$(mktemp); have=$(mktemp)
+  awk -v s="$s" '/^  \{:set "/ {cur = $0; sub(/^  \{:set "/, "", cur); sub(/".*/, "", cur)}
+       cur == s && /\{:path "/ {p=$0; sub(/.*:path "/, "", p); sub(/".*/, "", p); h=$0; sub(/.*:sha256 "/, "", h); sub(/".*/, "", h); print h "  " p}' "$ref" \
+    | LC_ALL=C sort -k2 > "$want"
+  (cd "$classes/$s" && find . -name '*.class' | sed 's|^\./||' | LC_ALL=C sort | xargs -r -d '\n' sha256sum) | LC_ALL=C sort -k2 > "$have"
+  n=$(wc -l < "$want")
+  d=$(diff "$want" "$have" | grep -c '^[<>]' || true)
+  if [ "$n" = 0 ]; then echo "$s: no set in the reference"; st=1
+  elif [ "$d" = 0 ]; then echo "$s: $n class files equal to the JDK's"
+  else
+    cut -c67- "$want" > "$want.p"; cut -c67- "$have" > "$have.p"
+    echo "$s: DIFFERENT: $(comm -3 "$want.p" "$have.p" | wc -l) missing or extra, $(join -j 2 "$want" "$have" | awk '$2 != $3' | wc -l) of $n differ"
+    rm -f "$want.p" "$have.p"
+    join -j 2 "$want" "$have" | awk '$2 != $3 {print "  " $1}' | head -20
+    st=1
+  fi
+  rm -f "$want" "$have"
+done
+exit $st

@@ -1,0 +1,41 @@
+;; G1's read half (plan/G1.md §5.3), by day 2026-11-10: plan/softwaremodeling.edn read by Arbace's bin/java-project
+;; (branch ghidra-read of Arbace, from java-p1 4428594d1; javac's tool .tmp/gate-exe/javac-5ad357331dbcd7cfb0fd), through
+;; bin/read-g1 one module at a time. :front: each module read by repr/java from javac's trees and from the native
+;; trees, the forms equal file for file (repr/java's front-check level); :nread: read with javac's attribution and
+;; without javac, the forms equal (the nread level); :classes: compiled by javac on Arbace (A11: the jars unpacked on
+;; the class path; log4j and antlr-runtime from their sources jars, A2, cut to what resolves, A3), each Ghidra module's
+;; class files against the JDK's reference ref/classes-jdk26.edn (bin/compare-classes, its --controls failing as they
+;; must). Times in seconds, peaks in GiB (busybox time -v, the largest process). --chunk 400 (whole packages of about
+;; 400 files a process) for the modules read after Utility. The front and nread runs were made before the plan's -g
+;; (javac's debug option, which changes no attribution); the classes after it.
+{:modules
+ [{:module "antlr-runtime" :files 86 :front {:equal 86 :s 20 :peak 0.71} :nread {:equal 86 :native 86 :fallbacks 0 :peak 0.74} :classes {:classes 116 :peak 0.38}
+   :closure {:kept 86 :left-out 1 :absent {"org.antlr.stringtemplate" 1}}}
+  {:module "log4j-api" :files 150 :front {:equal 150 :s 36 :peak 0.93} :nread {:equal 150 :native 150 :fallbacks 0 :peak 1.00} :classes {:classes 195 :peak 0.62}
+   :closure {:kept 150 :left-out 0} :versioned-without-sources 4}
+  {:module "log4j-core" :files 661 :front {:equal 661 :s 121 :peak 1.73} :nread {:equal 661 :native 661 :fallbacks 0 :peak 1.66} :classes {:classes 1040 :peak 0.80}
+   :closure {:kept 661 :left-out 80 :rounds 6
+             :absent {"com.conversantmedia.util.concurrent" 1 "com.fasterxml.jackson.annotation" 14 "com.fasterxml.jackson.core" 16
+                      "com.fasterxml.jackson.databind" 2 "com.fasterxml.jackson.databind.Module" 1 "com.fasterxml.jackson.dataformat.xml" 1
+                      "javax.activation" 1 "javax.jms" 2 "javax.mail" 1 "org.apache.commons.csv" 3 "org.apache.commons.lang3.time" 1
+                      "org.apache.kafka.clients.producer" 3 "org.jctools.queues" 1 "org.zeromq" 1}}
+   :versioned-without-sources 6}
+  {:module "Utility" :files 83 :front {:equal 83 :s 16 :peak 0.72} :nread {:equal 83 :native 83 :fallbacks 0 :peak 0.76} :classes {:classes 93 :jdk-equal 93 :peak 0.38}}
+  {:module "Generic" :files 437 :front {:equal 437 :s 94 :peak 1.50} :nread {:equal 436 :differ ["generic/util/action/SystemKeyBindings.ae"] :native 437 :fallbacks 0 :peak 1.71} :classes {:classes 583 :jdk-equal 583 :peak 0.73}}
+  {:module "DB" :files 97 :front {:equal 97 :s 41 :peak 1.15} :nread {:equal 97 :native 97 :fallbacks 0 :peak 1.01} :classes {:classes 123 :jdk-equal 123 :peak 0.51}}
+  {:module "Gui" :files 171 :front {:equal 171 :s 39 :peak 1.25} :nread {:equal 170 :differ ["ghidra/util/task/AbstractSwingUpdateManager.ae"] :native 171 :fallbacks 0 :peak 1.15} :classes {:classes 230 :jdk-equal 230 :peak 0.53}}
+  {:module "Help" :files 62 :front {:equal 62 :s 28 :peak 1.05} :nread {:equal 62 :native 62 :fallbacks 0 :peak 1.01} :classes {:classes 103 :jdk-equal 103 :peak 0.44}}
+  {:module "Docking" :files 812 :front {:equal 812 :s 253 :peak 2.08} :nread {:equal 811 :differ ["docking/options/editor/EditorInitializer.ae"] :native 812 :fallbacks 0 :peak 2.25} :classes {:classes 1545 :jdk-equal 1545 :peak 0.99}}
+  {:module "FileSystem" :files 91 :front {:equal 91 :s 47 :peak 1.54} :nread {:equal 91 :native 91 :fallbacks 0 :peak 1.38} :classes {:classes 136 :jdk-equal 136 :peak 0.51}}
+  {:module "Project" :files 406 :front {:equal 406 :s 165 :peak 2.19} :nread {:equal 406 :native 406 :fallbacks 0 :peak 2.62} :classes {:classes 707 :jdk-equal 707 :peak 0.79}}
+  {:module "Graph" :files 176 :front {:equal 176 :s 67 :peak 1.61} :nread {:equal 176 :native 176 :fallbacks 0 :peak 1.39} :classes {:classes 244 :jdk-equal 244 :peak 0.53}}
+  {:module "SoftwareModeling" :files 1661 :front {:equal 1661 :s 825 :peak 9.20 :note "the peak is the ANTLR output's chunk (SleighParser.java, 751 KB); the other four chunks 2.7-3.3"}
+   :nread :night :classes {:classes 2245 :jdk-equal 2245 :peak 1.44}}]
+ :totals {:front {:files 4893 :equal 4893}
+          :nread {:files 3232 :equal 3229 :differ 3 :fallbacks 0 :not-run ["SoftwareModeling"]}
+          :classes {:ghidra-class-files 6009 :jdk-equal 6009 :dependency-class-files 1351}}
+ :nread-findings
+ ;; repr/java's native provider (Arbace's arbace.repr.java.nattr), both reproduced by Arbace-only sources (the
+ ;; ghidra-read worktree's .tmp/nread-repro): reported to Arbace, not Ghidra's
+ [{:files 2 :what "an overload of a static method taking Runnable or Supplier<T>, called with a method reference to a void method: javac picks Runnable, the native provider Supplier"}
+  {:files 1 :what "a static field inherited from a base class, reached through two static on-demand imports (the base's and the subclass's): javac names it through the subclass (KeyEvent/SHIFT_DOWN_MASK), the native provider through the base (InputEvent/SHIFT_DOWN_MASK)"}]}

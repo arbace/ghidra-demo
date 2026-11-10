@@ -1,0 +1,58 @@
+#!/bin/bash
+# bin/read-g1 [--check front|nread|classes] [--modules M,...] [--chunk N] [--work DIR]: G1's read half (plan/G1.md
+# §5.3) over plan/softwaremodeling.edn by Arbace's bin/java-project (Arbace's doc/go/BUILD.md, "Java sources by
+# module"), one module at a time, each waiting for 8 GiB of MemAvailable:
+#   --check front     each module read by repr/java on javac's tool from both trees: the native trees' forms
+#                     equal to javac's trees' (repr/java's front-check level)
+#   --check nread     each module read with javac's attribution and without javac: the forms equal (the nread
+#                     level)
+#   --check classes   each module compiled by javac on Arbace, its dependencies' classes and the unpacked jars
+#                     on the class path (A11); the class files' digests are then compared with the JDK's
+#                     reference (ref/classes-MODULE.edn) by hand. Heavy for the large modules: the night's
+#   --modules M,...   these modules (default all, in the plan's order)
+#   --chunk N         a module of more than N files read by several processes (default 400: each under 2 GiB)
+#   --work DIR        the work directory (default the store's work/read-g1)
+# The summary of each module's line, with its time and peak memory, goes to WORK/LEVEL.log; the artifacts'
+# closure reports to WORK/closure/M/report.edn, their multi-release lists to WORK/src/M.mr.edn.
+# Environment: ARBACE (Arbace's checkout, default /root/arbace), REPR_JAVA_EXE (javac's tool executable),
+# ARBACE_HOST_EXE (the tools' host), ARBACE_GHIDRA_STORE, G1_ANTLR (the ANTLR output directory, default the
+# store's work/g1/antlr/gen).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+check=front chunk=400 work=$ARBACE_GHIDRA_STORE/work/read-g1 modules=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --check) check=$2; shift 2 ;;
+    --modules) modules=$2; shift 2 ;;
+    --chunk) chunk=$2; shift 2 ;;
+    --work) work=$2; shift 2 ;;
+    *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2 ;;
+  esac
+done
+case $check in front|nread|classes) ;; *) echo "read-g1: --check front, nread or classes" >&2; exit 2 ;; esac
+plan=$repo/plan/softwaremodeling.edn
+src=$ARBACE_GHIDRA_STORE/src/ghidra-Ghidra_12.2_build
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+[ -d "$src/Ghidra" ] || { echo "read-g1: no tree $src (bin/fetch-ghidra)" >&2; exit 1; }
+[ -d "$antlr/ghidra/sleigh/grammar" ] || { echo "read-g1: no ANTLR output $antlr (G1_ANTLR)" >&2; exit 1; }
+"$repo/bin/fetch-deps" --check >&2 || exit 1
+[ -n "$modules" ] || modules=$(sed -n 's/^ *\[\{0,1\}{:name "\([^"]*\)".*/\1/p' "$plan" | paste -sd, -)
+opts=(--root "ghidra=$src" --root "antlr=$antlr" --repository "$ARBACE_GHIDRA_STORE/deps/maven")
+mkdir -p "$work"
+log=$work/$check.log
+echo "read-g1 $check $(date -u +%FT%TZ): $modules (Arbace $(git -C "$arbace" rev-parse --short HEAD))" | tee -a "$log"
+st=0
+for m in ${modules//,/ }; do
+  while [ "$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)" -lt 8 ]; do sleep 30; done
+  if [ "$check" = classes ]; then
+    "$arbace/bin/java-project" classes "$plan" "$work" "${opts[@]}" --only "$m" 2>&1 \
+      | { grep -v '^java-project: classes' || true; } | tee -a "$log" || st=1
+  else
+    "$arbace/bin/java-project" read "$plan" "$work" "${opts[@]}" --only "$m" --check "$check" --chunk "$chunk" 2>&1 \
+      | { grep -v '^java-project: read\|: sources \|: closure: ' || true; } | tee -a "$log" || st=1
+  fi
+done
+echo "read-g1 $check: $([ $st = 0 ] && echo passed || echo FAILED) ($log)" | tee -a "$log"
+exit $st

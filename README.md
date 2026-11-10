@@ -26,6 +26,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   Maven's layout.
 - `census/g1.edn` and `census/G1.md`: G1's census (GH1 (a)), made by `bin/census-g1` (light, deterministic) from the
   pinned inputs and jdk26u's sources.
+- `plan/softwaremodeling.edn`: G1's build plan, the model Arbace's `bin/java-project` reads; `bin/read-g1 [--check
+  front|nread|classes]` reads it module by module; `bin/compare-classes` judges the class files against `ref/`;
+  `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
   reference to record, the build plan's shape and the order of work.
 
@@ -57,5 +60,19 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     languages into the tree, so the tests run on a private copy.
   - `ref/controls-jdk26.edn`: two runs are equal (class files 6,174 of 6,174, ANTLR's 30 files once its header date
     is masked, the tests 377 of 377), the `.sla` are equal from another path (150 of 150), and 150 crossed pairs differ.
+- **G1's read half by day (2026-11-10)**: `plan/softwaremodeling.edn` (the ten modules, antlr-runtime, log4j-api and
+  log4j-core from their sources jars cut to what resolves) read by Arbace's `bin/java-project` (Arbace's branch
+  `ghidra-read`) through `bin/read-g1`, `results/read-g1.edn`:
+  - front (both trees' forms equal): 4,893 of 4,893 files, the 13 modules; SoftwareModeling's ANTLR output peaks at
+    9.2 GiB (one chunk of five), the rest at most 2.2 GiB.
+  - nread (read without javac, the forms equal to javac's read): 3,229 of 3,232 files, 0 fallbacks, the 12 modules but
+    SoftwareModeling (the night's); the 3 files are two bugs of repr/java's native provider, reproduced by Arbace-only
+    sources and reported to Arbace.
+  - classes (javac on Arbace, jars unpacked on the class path): the ten modules' 6,009 class files equal to the JDK's
+    reference byte for byte (`bin/compare-classes`, its controls failing), all 13 modules under 1.5 GiB.
+  - log4j's annotation-only compile dependencies and the disruptor's API pinned (approved by the user, 2026-11-10);
+    log4j-core keeps 661 of 741 files, the 80 left out naming Jackson, Kafka, JMS, mail, ZeroMQ, Commons CSV and JCTools.
+  - The night's (g1's slot, over 4 GiB): `ARBACE=<a checkout with ghidra-read> bin/read-g1 --check nread --modules
+    SoftwareModeling` (expected near the front's 9.2 GiB, the ANTLR output's chunk).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
