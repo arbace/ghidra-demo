@@ -7,6 +7,9 @@
 #   --record   (re-pinning only, by hand) fetches every artifact's kinds (:jar :sources :pom by default; an
 #              artifact's :kinds narrows them) and rewrites :files with their sizes and digests; a kind the
 #              repository does not have (HTTP 404) is recorded {:path ... :absent true}.
+#   --record-new  (adding artifacts, by hand) the same for the artifacts of :artifacts that have no file in
+#              :files yet, their lines added at :files' end; the pinned files are neither fetched again nor
+#              changed.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
@@ -15,7 +18,7 @@ base=$(edn_str "$pin" repository)
 store=$ARBACE_GHIDRA_STORE/deps/maven
 mkdir -p "$store"
 mode=fetch
-case "${1:-}" in --check) mode=check ;; --record) mode=record ;; "") ;; *) echo "usage: bin/fetch-deps [--check|--record]" >&2; exit 2 ;; esac
+case "${1:-}" in --check) mode=check ;; --record) mode=record ;; --record-new) mode=record-new ;; "") ;; *) echo "usage: bin/fetch-deps [--check|--record|--record-new]" >&2; exit 2 ;; esac
 
 get() { # get PATH DEST: 0 fetched, 4 not found (404), else fails
   local code
@@ -23,10 +26,14 @@ get() { # get PATH DEST: 0 fetched, 4 not found (404), else fails
   case "$code" in 200) return 0 ;; 404) rm -f "$2"; return 4 ;; *) rm -f "$2"; echo "fetch-deps: $1: HTTP $code" >&2; return 1 ;; esac
 }
 
-if [ $mode = record ]; then
+if [ $mode = record ] || [ $mode = record-new ]; then
   lines=$(mktemp)
   grep -o '{:coord "[^"]*"[^}]*}' "$pin" | while IFS= read -r a; do
     coord=$(sed 's/^{:coord "\([^"]*\)".*/\1/' <<<"$a")
+    if [ $mode = record-new ]; then
+      IFS=: read -r g art v <<<"$coord"
+      ! grep -q ":path \"${g//.//}/$art/$v/" "$pin" || continue
+    fi
     kinds=$(sed -n 's/.*:kinds \[\([^]]*\)\].*/\1/p' <<<"$a"); kinds=${kinds:-":jar :sources :pom"}
     IFS=: read -r g art v <<<"$coord"
     dir=${g//.//}/$art/$v
@@ -44,8 +51,14 @@ if [ $mode = record ]; then
     done
   done
   new=$(mktemp)
-  sed '/^ :files$/,$d' "$pin" > "$new"
-  { echo " :files"; echo " ["; cat "$lines"; echo " ]}"; } >> "$new"
+  if [ $mode = record-new ]; then
+    # the new lines before the closing " ]}"
+    [ "$(tail -1 "$pin")" = " ]}" ] || { echo "fetch-deps: pin/maven.edn does not end with ' ]}'" >&2; exit 1; }
+    { sed '$d' "$pin"; cat "$lines"; echo " ]}"; } > "$new"
+  else
+    sed '/^ :files$/,$d' "$pin" > "$new"
+    { echo " :files"; echo " ["; cat "$lines"; echo " ]}"; } >> "$new"
+  fi
   mv "$new" "$pin"; rm -f "$lines"
   echo "fetch-deps: recorded $(grep -c ':path "' "$pin") files into pin/maven.edn"
   exit 0

@@ -69,7 +69,13 @@
   {:coord "org.codehaus.mojo:animal-sniffer-annotations:1.9" :role :transitive :modules ["org.apache.felix:org.apache.felix.framework:7.0.5"] :license "MIT License" :license-from :project}
   {:coord "org.osgi:org.osgi.core:5.0.0" :role :transitive :modules ["com.github.rotty3000:phidias:0.3.7"] :license "Apache License, Version 2.0" :license-from :pom}
   {:coord "com.google.guava:guava-parent:32.1.3-jre" :kinds [:pom] :role :parent-pom :modules ["com.google.guava:guava:32.1.3-jre"] :license "Apache License, Version 2.0" :license-from :pom}
-  {:coord "org.antlr:antlr-master:3.5.2" :kinds [:pom] :role :parent-pom :modules ["org.antlr:antlr:3.5.2"] :license "BSD licence" :license-from :pom :g1 true}]
+  {:coord "org.antlr:antlr-master:3.5.2" :kinds [:pom] :role :parent-pom :modules ["org.antlr:antlr:3.5.2"] :license "BSD licence" :license-from :pom :g1 true}
+  {:coord "org.apache.logging.log4j:log4j:2.26.1" :kinds [:pom] :role :parent-pom :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache License 2.0" :license-from :pom :g1 true}
+  {:coord "org.jspecify:jspecify:1.0.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "The Apache License, Version 2.0" :license-from :pom :g1 true}
+  {:coord "com.lmax:disruptor:3.4.4" :role :compile-only :modules ["org.apache.logging.log4j:log4j-core:2.26.1"] :license "The Apache Software License, Version 2.0" :license-from :pom :g1 true}
+  {:coord "org.osgi:org.osgi.annotation.bundle:2.0.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0" :license-from :pom :g1 true}
+  {:coord "org.osgi:org.osgi.annotation.versioning:1.1.2" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0" :license-from :pom :g1 true}
+  {:coord "biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0 OR EPL-2.0" :license-from :pom :g1 true}]
  :files
  [
   {:path "com/google/guava/guava/32.1.3-jre/guava-32.1.3-jre.jar" :size 3043932 :sha256 "6d4e2b5a118aab62e6e5e29d185a0224eed82c85c40ac3d33cf04a270c3b3744"}
@@ -233,4 +239,20 @@
   {:path "org/osgi/org.osgi.core/5.0.0/org.osgi.core-5.0.0.pom" :size 1413 :sha256 "e001d997431851eab8b9338b5b7d9fe5e68e1aeb43a5857924b0a15886ee3639"}
   {:path "com/google/guava/guava-parent/32.1.3-jre/guava-parent-32.1.3-jre.pom" :size 20101 :sha256 "f283c1f04897a9a88a3fa4ff46804e65e82114809a09cd04094bf7de01b1857b"}
   {:path "org/antlr/antlr-master/3.5.2/antlr-master-3.5.2.pom" :size 12282 :sha256 "42d91a531ea5100eb09b541aa002c3b908e8f282bd73b6e2f52f371ef1331bd6"}
+  {:path "org/apache/logging/log4j/log4j/2.26.1/log4j-2.26.1.pom" :size 41489 :sha256 "ea4705725fd94bf5debe2911d4ea7af20898603f68354e64b2461a0f249e445d"}
+  {:path "org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar" :size 3819 :sha256 "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"}
+  {:path "org/jspecify/jspecify/1.0.0/jspecify-1.0.0-sources.jar" :size 11996 :sha256 "adf0898191d55937fb3192ba971826f4f294292c4a960740f3c27310e7b70296"}
+  {:path "org/jspecify/jspecify/1.0.0/jspecify-1.0.0.pom" :size 1511 :sha256 "cdab929a3b95211f43d2090c5e2d0dfe8465960e378bc32b35841dab324433a6"}
+  {:path "com/lmax/disruptor/3.4.4/disruptor-3.4.4.jar" :size 84626 :sha256 "1524ed31f13bcabee1b6146e67be30c6317cb94fcd0c7c2f7c7a1f3e82087c51"}
+  {:path "com/lmax/disruptor/3.4.4/disruptor-3.4.4-sources.jar" :size 82460 :sha256 "f1b0079fc8c8dcfc84f6c33259a0f09316f2901e7efb3eb601f6355058d3523c"}
+  {:path "com/lmax/disruptor/3.4.4/disruptor-3.4.4.pom" :size 1311 :sha256 "df840dacb358bdec8e9c16409721e4b0eb0524617d42426df728376fc587422f"}
+  {:path "org/osgi/org.osgi.annotation.bundle/2.0.0/org.osgi.annotation.bundle-2.0.0.jar" :size 29130 :sha256 "b9c9546ec5be3ebc2e85ba4919150ad76d64594805282fc895133a47d264a7ae"}
+  {:path "org/osgi/org.osgi.annotation.bundle/2.0.0/org.osgi.annotation.bundle-2.0.0-sources.jar" :size 13893 :sha256 "e6721114ac9c07c66b81cf917656b591aeccd42a23fb1942742b760546723d6b"}
+  {:path "org/osgi/org.osgi.annotation.bundle/2.0.0/org.osgi.annotation.bundle-2.0.0.pom" :size 1724 :sha256 "8b9cf8a4129ebf5278f2634d3509c372283961ad0fdcc85a245bb35d7a22a5c8"}
+  {:path "org/osgi/org.osgi.annotation.versioning/1.1.2/org.osgi.annotation.versioning-1.1.2.jar" :size 15077 :sha256 "f51f235e80df8ffbc30ef1b557b6ea38a696632d675404ec117e952978b8b863"}
+  {:path "org/osgi/org.osgi.annotation.versioning/1.1.2/org.osgi.annotation.versioning-1.1.2-sources.jar" :size 5389 :sha256 "9dd6798709f0c1a4108951153ce43d96777b1bcd5ea27a1d510bb60e5177e9bf"}
+  {:path "org/osgi/org.osgi.annotation.versioning/1.1.2/org.osgi.annotation.versioning-1.1.2.pom" :size 1516 :sha256 "b1d3012abffa2b7fc4a3d0baee8784494c073986b000d655a788fa617aaa2bc8"}
+  {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0.jar" :size 102646 :sha256 "f69c2de3a695c113d125ac8053c92a680a3ce9d02ea25845095cf2d4626a7663"}
+  {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0-sources.jar" :size 47576 :sha256 "a60b7ec93ec278fff28ab8c6792a8fb738e0c7c0a9f8cab22dc3730b776adb36"}
+  {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0.pom" :size 3427 :sha256 "5822df49183df922ba59ae773a2d8cceb86ae1e20f41f19873131dd182494f7a"}
  ]}
