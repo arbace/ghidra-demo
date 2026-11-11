@@ -6,6 +6,9 @@
 ;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g1 junit's -D options, their paths relative to the run's
 ;;   working directory, which is laid out as the reference's (WORK/junit-tmp the working directory, WORK/junit-tree the
 ;;   private copy of Ghidra's tree): the same values as there. java.io.tmpdir "." is the reference's $tmp.
+;; - java.class.path: a real directory, WORK/junit-cp (bin/test-g1 classpath: Ghidra's Ghidra/application.properties and the test
+;;   resources, made from the pinned tree, not committed), because GhidraApplicationLayout (SolverTest) resolves each class-path
+;;   entry as a java.io.File and looks for application.properties in it or a parent; Arbace's own entries by name are no files.
 ;; - :replace: Generic's binary junit and hamcrest jars (its compileOnly class path) taken out: JUnit is a module of
 ;;   sources now (A10, GH7 (b)), which Generic depends on.
 ;; - :add-modules: JUnit 4.13.2 and hamcrest-core 1.3 from their sources jars with Arbace's two variants of them
@@ -14,7 +17,8 @@
 ;;   sets with the test resources. The reference's class path also had hamcrest 2.2 first; no class of G1's 34 nor
 ;;   Generic's main sources names a hamcrest type, so it is left out (JUnit 4.13.2 does not compile against it).
 {:main-class RefJUnit
- :properties {"log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+ :properties {"java.class.path" "../junit-cp"
+              "log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
               "ghidra.test.property.batch.mode" "true"
               "ghidra.test.property.parallel.mode" "false"
               "ghidra.test.property.output.dir" "out"

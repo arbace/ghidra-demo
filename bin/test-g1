@@ -6,6 +6,8 @@
 #           program's :main-class, :properties, Generic's JUnit as a module, the added modules), :name junitg1
 #   build   Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
 #           executable WORK/junitg1. Heavy (one whole-program j2g): night
+#   classpath  WORK/junit-cp, the directory plan/tests-g1.edn's java.class.path names (relative to the working directory):
+#           Ghidra/application.properties and SoftwareModeling's test resources, from the pinned tree (not committed)
 #   run     each class in its own process, as bin/ref-g1 junit: a private copy of Ghidra's tree (WORK/junit-tree), the
 #           working directory WORK/junit-tmp (the program's properties name both relative to it), RefJUnit OUT CLASS;
 #           each process started only while MemAvailable >= TEST_G1_MIN_GIB (8): results/junit-softwaremodeling-go.edn
@@ -107,7 +109,16 @@ junit_classes() { # as bin/ref-g1's
     | awk '$6 > 0 {gsub(/"/, "", $2); print $2}'
 }
 
+step_classpath() {
+  local cp=$work/junit-cp
+  rm -rf "$cp"; mkdir -p "$cp"
+  cp "$src/Ghidra/application.properties" "$cp/application.properties"
+  cp -a "$src/Ghidra/Framework/SoftwareModeling/src/test/resources/." "$cp/" 2>/dev/null || true
+  log "classpath: $cp"
+}
+
 step_run() {
+  step_classpath
   [ -x "$exe" ] || { log "no executable $exe (test-g1 build)"; return 1; }
   local tree=$work/junit-tree/$top tmp=$work/junit-tmp out=$work/junit.lines c t0
   rm -rf "$work/junit-tree" "$tmp"; mkdir -p "$work/junit-tree" "$tmp/home" "$work/junit-log"
@@ -174,6 +185,7 @@ for s in "$@"; do
   case $s in
     plan) step_plan ;;
     build) step_build ;;
+    classpath) step_classpath ;;
     run) step_run ;;
     judge) step_judge ;;
     *) usage ;;
