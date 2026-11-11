@@ -34,6 +34,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 
 ## Status
 
+- `plan/softwaremodeling.edn`, `plan/tests-g1.edn`, `plan/antlr-tool.edn`: the programs Arbace builds (SleighCompile, the tests with
+  RefJUnit, the ANTLR tool), as Arbace's `program.edn`; `bin/read-g1`, `bin/run-g1`, `bin/test-g1`, `bin/antlr-g1` drive Arbace over
+  them and judge the results (`results/`) against `ref/`.
 - **G0 done (2026-11-10).**
   - Ghidra 12.2's tarball is pinned: 80,858,383 bytes, SHA-256 `ade4fd6e…f3c3`, commit `8ca90770` checked in the
     archive's pax header, 20,548 files.
@@ -74,5 +77,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     log4j-core keeps 661 of 741 files, the 80 left out naming Jackson, Kafka, JMS, mail, ZeroMQ, Commons CSV and JCTools.
   - The night's (g1's slot, over 4 GiB): `ARBACE=<a checkout with ghidra-read> bin/read-g1 --check nread --modules
     SoftwareModeling` (expected near the front's 9.2 GiB, the ANTLR output's chunk).
+- **G1 by day (2026-11-10/11)**: the read half (`results/read-g1.edn`: front 4,893 of 4,893 files, nread 3,229 of 3,232, the ten
+  modules' 6,009 class files equal to the JDK's); Arbace's A1-A13 built but A8 (`plan/G1.md` §7); the run, tests and ANTLR drivers
+  `bin/run-g1`, `bin/test-g1`, `bin/antlr-g1` with their plans (`plan/tests-g1.edn`, `plan/antlr-tool.edn`) and judges, each judge
+  checked against its reference and with a row tampered. The heavy runs are night 18's (Arbace's `.tmp/night18/slots/`).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.

@@ -116,7 +116,7 @@ helpers() { # helpers W: the helper classes compiled into W/helpers
   local W=$1 cp
   mkdir -p "$W/helpers"
   cp=$(jar org.antlr:antlr:3.5.2):$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1)
-  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*.java
+  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*/*.java
 }
 
 # --- 1. ANTLR -----------------------------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ step_antlr() {
   f=$ref/antlr.edn
   {
     echo ";; G1's reference, step 1 (plan/G1.md §3): ANTLR 3.5.2's org.antlr.Tool over SoftwareModeling's 10 grammars as"
-    echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
+    echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/antlr/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
     echo ";; deleted, 'package ghidra.sleigh.grammar;' prepended). Written by bin/ref-g1 antlr, by hand (the oracle tier)."
     echo ";; The files carry ANTLR's header line with the generation's date and time: :sha256-date-masked masks it (the"
     echo ";; determinism control compares it); the .tokens files are listed too. The files stay in the store, not committed."
@@ -459,7 +459,7 @@ step_junit() {
     echo ";; with javaTestProject.gradle's JVM options but java.awt.headless (true here: no display) and the paths (the work"
     echo ";; tree's; the tests see a private copy of Ghidra's tree, into which SolverTest's Application compiles languages:"
     echo ";; :tree-written). Class path: SoftwareModeling's test.slow and test classes, its test resources, its runtime class path,"
-    echo ";; junit 4.13.2, hamcrest 2.2 and hamcrest-core 1.3; the listener bin/ref-g1.d/RefJUnit.java. One map a method:"
+    echo ";; junit 4.13.2, hamcrest 2.2 and hamcrest-core 1.3; the listener bin/ref-g1.d/junit/RefJUnit.java. One map a method:"
     echo ";; its result and what it wrote to System.out (size, SHA-256). Written by bin/ref-g1 junit, by hand."
     echo "{:step :junit"
     ident $(for m in "${modules[@]}"; do echo ${api[$m]}; done) $runtime_only $test_deps

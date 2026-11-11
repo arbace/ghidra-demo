@@ -1,0 +1,111 @@
+#!/bin/bash
+# bin/antlr-g1 STEP...: A12 (plan/G1.md §2), the ANTLR 3 tool built by Arbace (plan/antlr-tool.edn) and run as G1's build
+# step in place of the JDK, its output judged against the JDK's run (ref/antlr.edn). STEPs:
+#   build   Arbace's bin/arbace-go --build-program over plan/antlr-tool.edn (the read by --chunk, JAVA_PROJECT_CHUNK,
+#           default 400: ANTLRParser.java is 367 KB): the executable WORK/antlrtool. Heavy (a whole-program j2g): night
+#   run     the executable over SoftwareModeling's 10 grammars as bin/ref-g1 antlr runs the JDK (the same driver, order,
+#           working directory layout and post-steps: SleighLexer*.java deleted, the package line prepended), into
+#           WORK/antlr/gen: results/antlr-go.edn (one map a file, as ref/antlr.edn's)
+#   judge   each file against ref/antlr.edn by its digest with ANTLR's dated header line masked; then the negative
+#           control: each file held to the next file's digest must differ
+# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, ANTLR_G1_WORK (default
+# the store's work/antlr-g1). Once judged equal, G1_ANTLR=WORK/antlr/gen gives bin/run-g1 and bin/test-g1 Arbace's output.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+work=${ANTLR_G1_WORK:-$ARBACE_GHIDRA_STORE/work/antlr-g1}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/antlrtool
+grammars=(BooleanExpression SleighLexer BaseLexer DisplayLexer SemanticLexer SemanticLexerHex SemanticLexerIdHex SleighParser SleighEcho SleighCompiler)
+log() { echo "antlr-g1: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+
+step_build() {
+  "$repo/bin/fetch-deps" --check >&2 || return 1
+  local d=$work/program t0=$SECONDS
+  rm -rf "$d"; mkdir -p "$d"; cp "$repo/plan/antlr-tool.edn" "$d/program.edn"
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} \
+     ARBACE_PROGRAM_JAVA_ARGS="--root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven" \
+     /usr/bin/time -v bin/arbace-go --build-program "$d") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/antlrtool/amd64/antlrtool" "$exe"
+  log "build: $exe in $((SECONDS - t0)) s"
+}
+
+step_run() {
+  [ -x "$exe" ] || { log "no executable $exe (antlr-g1 build)"; return 1; }
+  local out=$work/antlr/gen args=() g
+  rm -rf "$work/antlr"; mkdir -p "$out"
+  for g in "${grammars[@]}"; do args+=("ghidra/sleigh/grammar/$g.g"); done
+  (cd "$work/antlr" && /usr/bin/time -v -o "$work/antlr/time" "$exe" "$src/Ghidra/Framework/SoftwareModeling/src/main/antlr" "$out" "${args[@]}") \
+    > "$work/antlr/antlr.out" 2>&1 || { cat "$work/antlr/antlr.out" >&2; return 1; }
+  rm -f "$out"/ghidra/sleigh/grammar/SleighLexer*.java
+  python3 -I - "$out/ghidra/sleigh/grammar" <<'PY'
+import os, re, sys
+d = sys.argv[1]
+for n in sorted(os.listdir(d)):
+    if not n.endswith('.java'): continue
+    p = os.path.join(d, n)
+    t = open(p, 'rb').read().decode('utf-8')
+    lines = re.split(r'\r\n|\r|\n', t)
+    if lines and lines[-1] == '': lines.pop()
+    if not lines or lines[0] != 'package ghidra.sleigh.grammar;':
+        open(p, 'wb').write(('package ghidra.sleigh.grammar;\n' + ''.join(l + '\n' for l in lines)).encode('utf-8'))
+PY
+  mkdir -p "$repo/results"
+  {
+    echo ";; A12: ANTLR 3.5.2's tool built by Arbace (plan/antlr-tool.edn) and run over SoftwareModeling's 10 grammars as bin/ref-g1"
+    echo ";; antlr runs the JDK, then the build's post-steps. One map a file, as ref/antlr.edn's. Written by bin/antlr-g1 run."
+    echo "{:step :antlr-go"
+    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
+    echo " :files"
+    echo " ["
+    python3 -I - "$out" <<'PY'
+import hashlib, os, re, sys
+root = sys.argv[1]
+for dp, dn, fn in sorted(os.walk(root)):
+    dn.sort()
+    for n in sorted(fn):
+        p = os.path.join(dp, n); b = open(p, 'rb').read()
+        m = re.sub(rb'(// \$ANTLR 3\.5\.2 [^\n]*?) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d', rb'\1 DATE', b)
+        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s"}' % (os.path.relpath(p, root), len(b),
+              hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest()))
+PY
+    echo " ]}"
+  } > "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}"
+  log "run: $(grep -c ':file' "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}") files in results/antlr-go.edn"
+}
+
+step_judge() {
+  [ -f "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}" ] || { log "no results/antlr-go.edn (antlr-g1 run)"; return 1; }
+  python3 -I - "$repo/ref/antlr.edn" "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}" <<'PY'
+import re, sys
+def rows(f):
+    return {m.group(1): m.group(2) for m in re.finditer(r'\{:file "([^"]*)" :bytes \d+ :sha256 "[0-9a-f]+" :sha256-date-masked "([0-9a-f]+)"', open(f).read())}
+ref, got = rows(sys.argv[1]), rows(sys.argv[2])
+fs = sorted(ref)
+eq = [f for f in fs if got.get(f) == ref[f]]
+for f in fs:
+    if got.get(f) != ref[f]: print('antlr-g1 judge: %s: %s' % (f, 'differs' if f in got else 'missing'))
+extra = sorted(set(got) - set(ref))
+for f in extra: print('antlr-g1 judge: not in the reference: %s' % f)
+crossed = sum(1 for i, f in enumerate(fs) if got.get(f) == ref[fs[(i + 1) % len(fs)]])
+same_ref = sum(1 for i, f in enumerate(fs) if ref[f] == ref[fs[(i + 1) % len(fs)]])
+print('antlr-g1 judge: %d of %d files equal to the JDK run\'s (the date masked), %d extra; control: %d crossed pairs equal (%d of the reference\'s own neighbours are equal files)' % (len(eq), len(fs), len(extra), crossed, same_ref))
+sys.exit(0 if len(eq) == len(fs) and not extra and crossed == same_ref else 1)
+PY
+}
+
+for s in "$@"; do
+  case $s in
+    build) step_build ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    *) usage ;;
+  esac
+done

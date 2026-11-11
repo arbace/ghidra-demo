@@ -1,0 +1,45 @@
+;; G1's tests (plan/G1.md §5.5): what the test program adds to plan/softwaremodeling.edn, which bin/test-g1 plan merges
+;; into the program's program.edn (one plan of the ten modules, not two). Data only.
+;;
+;; - :main-class: bin/ref-g1.d/junit/RefJUnit, the reference's own listener (the same runner on both sides): RefJUnit OUT
+;;   CLASS, one EDN line a method into OUT. One run a class, as Gradle's forkEvery = 1 and bin/ref-g1 junit.
+;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g1 junit's -D options, their paths relative to the run's
+;;   working directory, which is laid out as the reference's (WORK/junit-tmp the working directory, WORK/junit-tree the
+;;   private copy of Ghidra's tree): the same values as there. java.io.tmpdir "." is the reference's $tmp.
+;; - :replace: Generic's binary junit and hamcrest jars (its compileOnly class path) taken out: JUnit is a module of
+;;   sources now (A10, GH7 (b)), which Generic depends on.
+;; - :add-modules: JUnit 4.13.2 and hamcrest-core 1.3 from their sources jars with Arbace's two variants of them
+;;   (Arbace's test/programs/junit4/patches/: two calls javac rejects in hamcrest-core, a throws clause JUnit lacks for
+;;   jdk26u's GetField.get; the root $arbace is Arbace's checkout); the listener; SoftwareModeling's test and test.slow
+;;   sets with the test resources. The reference's class path also had hamcrest 2.2 first; no class of G1's 34 nor
+;;   Generic's main sources names a hamcrest type, so it is left out (JUnit 4.13.2 does not compile against it).
+{:main-class RefJUnit
+ :properties {"log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+              "ghidra.test.property.batch.mode" "true"
+              "ghidra.test.property.parallel.mode" "false"
+              "ghidra.test.property.output.dir" "out"
+              "ghidra.test.property.report.dir" "report"
+              "SystemUtilities.isTesting" "true"
+              "machine.name" "ref-g1"
+              "java.io.tmpdir" "."
+              "user.home" "home"
+              "user.data.dir" "home/.ghidra/.ghidra-ref-g1-Test"
+              "cpu.core.override" "8"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"
+              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"}
+ :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"]
+                      :add-deps ["junit"]}}
+ :add-modules
+ [{:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
+   :patches ["$arbace/test/programs/junit4/patches/hamcrest-core-1.3-javac.patch"]}
+  {:name "junit" :artifact "junit:junit:4.13.2" :deps ["hamcrest-core"]
+   :patches ["$arbace/test/programs/junit4/patches/junit-4.13.2-jdk18.patch"]}
+  {:name "SoftwareModeling.test" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test/java"]
+   :resources ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test/resources"]
+   :deps ["SoftwareModeling" "junit"]}
+  {:name "SoftwareModeling.test-slow" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test.slow/java"]
+   :deps ["SoftwareModeling.test"]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit"] :deps ["junit" "log4j-api"]}]}
