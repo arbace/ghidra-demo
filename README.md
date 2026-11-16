@@ -88,7 +88,8 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - **A8 and A8b built, 2026-11-16** (`plan/G1.md` §9; Arbace `ghidra-a8`): the classes outside Arbace's world (the platform's
   modules but java.base, the class path's binary jars) declared from their class files, each use a stub that throws when
   reached; `bin/run-g1 analyze` 1,835 failing classes to 20, the run-reached 23 to 0 (`results/analyze-g1.edn` `:after-a8`).
-  Two stubs remain on the run's path: log4j-core's `new PropertyChangeEvent` (a decision: GH5 (iii) or (i)) and guava's
-  `HashBiMap` (guava's sources module waits for jsr305 3.0.2 and checker-qual 3.37.0 to be pinned, a fetch to approve).
+  Two stubs remained on the run's path; round 49 (the user) settled both: guava is a sources module (jsr305 3.0.2 and
+  checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
+  world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
