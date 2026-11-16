@@ -25,6 +25,10 @@
 {:main-class ghidra.pcodeCPort.slgh_compile.SleighCompile
  :java
  {:release 25
+  ;; A8, A8b (plan/G1.md §9): the classes the sources were compiled against outside Arbace's world declared
+  ;; from their class files (the platform's modules but java.base; the binary jars on the class path alone),
+  ;; each operation on one a stub that throws when reached, in place of the class naming it refused
+  :outside [:platform :class-path]
   :javac ["-g" "-Xlint:none" "-XDignore.symbol.file" "-encoding" "UTF-8"]
   :modules
   [{:name "antlr-runtime" :artifact "org.antlr:antlr-runtime:3.5.2" :closure {:optional ["**"]}}

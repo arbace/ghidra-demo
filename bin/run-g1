@@ -59,7 +59,9 @@ step_analyze() {
   JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} "$arbace/bin/java-project" read "$d" "$jp" --no-classes $(java_args) \
     > "$work/analyze-read.log" 2>&1 || { tail -20 "$work/analyze-read.log" >&2; return 1; }
   local res=() a
-  for a in $(cd "$jp/resources.jars" && ls -d */ 2>/dev/null | tr -d / | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  # the plan's :outside (A8, A8b): the declarations outside the world, as --build-program passes them
+  if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
   (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry ghidra.pcodeCPort.slgh_compile.SleighCompile \
      --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
     > "$work/analyze.log" 2>&1 || true
@@ -76,7 +78,8 @@ step_build() {
      /usr/bin/time -v bin/arbace-go --build-program "$d") > "$work/build.log" 2>&1 \
     || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
   cp "$arbace/target/arbace-go/programs/sleighcompile/amd64/sleighcompile" "$exe"
-  cp "$arbace/target/arbace-go/programs/sleighcompile/j2g/report.edn" "$work/j2g-report.edn" 2>/dev/null || true
+  local r=$arbace/target/arbace-go/programs/sleighcompile/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
   log "build: $exe in $((SECONDS - t0)) s; $(grep -E 'Maximum resident' "$work/build.log" | sort -k6 -n | tail -1 | sed 's/^\s*//')"
 }
 

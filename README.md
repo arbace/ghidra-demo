@@ -30,7 +30,7 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   front|nread|classes]` reads it module by module; `bin/compare-classes` judges the class files against `ref/`;
   `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
-  reference to record, the build plan's shape and the order of work.
+  reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
 
 ## Status
 
@@ -85,5 +85,10 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   rerun, deterministic; the test program's 6,174 class files equal to the JDK's (`results/tests-classes-g1.edn`); `bin/run-g1
   analyze` over B2's world: 23 failing classes the run reaches, so A8 is to be built (`results/analyze-g1.edn`), and an Arbace
   resource-merge bug fixed (`mac/ghidra-g1n` `127eac68c`). The builds and runs wait for B2's executable (§8's list).
+- **A8 and A8b built, 2026-11-16** (`plan/G1.md` §9; Arbace `ghidra-a8`): the classes outside Arbace's world (the platform's
+  modules but java.base, the class path's binary jars) declared from their class files, each use a stub that throws when
+  reached; `bin/run-g1 analyze` 1,835 failing classes to 20, the run-reached 23 to 0 (`results/analyze-g1.edn` `:after-a8`).
+  Two stubs remain on the run's path: log4j-core's `new PropertyChangeEvent` (a decision: GH5 (iii) or (i)) and guava's
+  `HashBiMap` (guava's sources module waits for jsr305 3.0.2 and checker-qual 3.37.0 to be pinned, a fetch to approve).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
