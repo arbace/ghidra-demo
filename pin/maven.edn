@@ -4,7 +4,9 @@
 ;; compile class path resolves from the POMs (:role :transitive; Ghidra's distribution ships only the declared
 ;; ones, build.gradle's getExternalRuntimeDependencies). Each artifact's jar, sources jar and POM is fetched from
 ;; :repository by bin/fetch-deps into the store's deps/maven/ (Maven's layout) and pinned below in :files.
-;; Approved by the user, 2026-11-10. Pinned 2026-11-10 (G0).
+;; Approved by the user, 2026-11-10. Pinned 2026-11-10 (G0). guava's annotation-only compile dependencies jsr305 and
+;; checker-qual (guava-parent 32.1.3-jre's versions, for guava read from its sources: plan/G1.md §9) approved by the user,
+;; 2026-11-16 (round 49), pinned that day.
 ;;
 ;; One artifact a line (bin/fetch-deps reads :coord and :kinds by line):
 ;;   :role      :api, :runtime-only, :compile-only (Gradle's configurations), :test, :tool (a generator run at
@@ -75,7 +77,9 @@
   {:coord "com.lmax:disruptor:3.4.4" :role :compile-only :modules ["org.apache.logging.log4j:log4j-core:2.26.1"] :license "The Apache Software License, Version 2.0" :license-from :pom :g1 true}
   {:coord "org.osgi:org.osgi.annotation.bundle:2.0.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0" :license-from :pom :g1 true}
   {:coord "org.osgi:org.osgi.annotation.versioning:1.1.2" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0" :license-from :pom :g1 true}
-  {:coord "biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0 OR EPL-2.0" :license-from :pom :g1 true}]
+  {:coord "biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0" :role :compile-only :modules ["org.apache.logging.log4j:log4j-api:2.26.1" "org.apache.logging.log4j:log4j-core:2.26.1"] :license "Apache-2.0 OR EPL-2.0" :license-from :pom :g1 true}
+  {:coord "com.google.code.findbugs:jsr305:3.0.2" :role :compile-only :modules ["com.google.guava:guava:32.1.3-jre"] :license "The Apache Software License, Version 2.0" :license-from :pom :g1 true}
+  {:coord "org.checkerframework:checker-qual:3.37.0" :role :compile-only :modules ["com.google.guava:guava:32.1.3-jre"] :license "The MIT License" :license-from :pom :g1 true}]
  :files
  [
   {:path "com/google/guava/guava/32.1.3-jre/guava-32.1.3-jre.jar" :size 3043932 :sha256 "6d4e2b5a118aab62e6e5e29d185a0224eed82c85c40ac3d33cf04a270c3b3744"}
@@ -255,4 +259,10 @@
   {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0.jar" :size 102646 :sha256 "f69c2de3a695c113d125ac8053c92a680a3ce9d02ea25845095cf2d4626a7663"}
   {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0-sources.jar" :size 47576 :sha256 "a60b7ec93ec278fff28ab8c6792a8fb738e0c7c0a9f8cab22dc3730b776adb36"}
   {:path "biz/aQute/bnd/biz.aQute.bnd.annotation/7.1.0/biz.aQute.bnd.annotation-7.1.0.pom" :size 3427 :sha256 "5822df49183df922ba59ae773a2d8cceb86ae1e20f41f19873131dd182494f7a"}
+  {:path "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar" :size 19936 :sha256 "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"}
+  {:path "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2-sources.jar" :size 18102 :sha256 "1c9e85e272d0708c6a591dc74828c71603053b48cc75ae83cce56912a2aa063b"}
+  {:path "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom" :size 4286 :sha256 "19889dbdf1b254b2601a5ee645b8147a974644882297684c798afe5d63d78dfe"}
+  {:path "org/checkerframework/checker-qual/3.37.0/checker-qual-3.37.0.jar" :size 224460 :sha256 "e4ce1376cc2735e1dde220b62ad0913f51297704daad155a33f386bc5db0d9f7"}
+  {:path "org/checkerframework/checker-qual/3.37.0/checker-qual-3.37.0-sources.jar" :size 255444 :sha256 "2ca31c7e959ad82fe270b2baac11a59c570f8778191233c54927e94adab7b640"}
+  {:path "org/checkerframework/checker-qual/3.37.0/checker-qual-3.37.0.pom" :size 2096 :sha256 "02392fbd4ce21901f945615472b1d4d4d3591b3aabdf013105f5c92ec32cb4f0"}
  ]}

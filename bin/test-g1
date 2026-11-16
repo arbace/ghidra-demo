@@ -100,7 +100,8 @@ step_build() {
      /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
     || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
   cp "$arbace/target/arbace-go/programs/junitg1/amd64/junitg1" "$exe"
-  cp "$arbace/target/arbace-go/programs/junitg1/j2g/report.edn" "$work/j2g-report.edn" 2>/dev/null || true
+  local r=$arbace/target/arbace-go/programs/junitg1/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
   log "build: $exe in $((SECONDS - t0)) s"
 }
 
@@ -113,7 +114,7 @@ step_classpath() {
   local cp=$work/junit-cp
   rm -rf "$cp"; mkdir -p "$cp"
   cp "$src/Ghidra/application.properties" "$cp/application.properties"
-  cp -a "$src/Ghidra/Framework/SoftwareModeling/src/test/resources/." "$cp/" 2>/dev/null || true
+  if [ -d "$src/Ghidra/Framework/SoftwareModeling/src/test/resources" ]; then cp -a "$src/Ghidra/Framework/SoftwareModeling/src/test/resources/." "$cp/"; fi
   log "classpath: $cp"
 }
 
