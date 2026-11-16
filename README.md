@@ -81,5 +81,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   modules' 6,009 class files equal to the JDK's); Arbace's A1-A13 built but A8 (`plan/G1.md` §7); the run, tests and ANTLR drivers
   `bin/run-g1`, `bin/test-g1`, `bin/antlr-g1` with their plans (`plan/tests-g1.edn`, `plan/antlr-tool.edn`) and judges, each judge
   checked against its reference and with a row tampered. The heavy runs are night 18's (Arbace's `.tmp/night18/slots/`).
+- **G1 by day, 2026-11-16** (`plan/G1.md` §8): nread over every module 4,893 of 4,893 equal (`results/read-g1.edn`); the census
+  rerun, deterministic; the test program's 6,174 class files equal to the JDK's (`results/tests-classes-g1.edn`); `bin/run-g1
+  analyze` over B2's world: 23 failing classes the run reaches, so A8 is to be built (`results/analyze-g1.edn`), and an Arbace
+  resource-merge bug fixed (`mac/ghidra-g1n` `127eac68c`). The builds and runs wait for B2's executable (§8's list).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.

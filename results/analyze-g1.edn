@@ -1,0 +1,44 @@
+;; G1's run half, step 1 (bin/run-g1 analyze), run by day 2026-11-16 on no new executable: SleighCompile's program read by
+;; Arbace's bin/java-project (--chunk 400, --no-classes) and analyzed by bin/j2g --program --analyze-only (the world loaded and
+;; analyzed, nothing translated). Arbace: B2's tree (mac/b2-1115 71f9d2f7b, java-night merged into next, jdk/ converted afresh
+;; with ServiceLoader and ClassPathResources) with mac/ghidra-g1n 127eac68c's bin/java-project laid over it (a worktree of
+;; Arbace's .tmp/worktrees/ghidra-g1a, not committed: B2's own tree is another agent's); j2g on main's stage 0 (seed d5548e72;
+;; its analyzer is the seed's, older than B2's: the night's build analyzes with B2's, compiled into its first program), javac's
+;; tool javac-f70d1a9d900eb07a9afc (REPR_JAVA_STALE_OK=1). Work: the store's work/run-g1-1116 (analyze/report.edn, analyze.log).
+;; bin/analyze-g1-reach.py REPORT ref/sleigh-closure-jdk26.edn makes :reached and :by-cause from the report.
+{:read {:files 5254 :modules 13 :failed 0 :javac-errors 0 :peak 5.45
+        :resources-shadowed ["META-INF/DEPENDENCIES log4j-core" "META-INF/LICENSE log4j-core" "META-INF/NOTICE log4j-core"]
+        :finding "the read stopped first at log4j-api's and log4j-core's differing META-INF/DEPENDENCIES (resources.all's merge): Arbace's fix mac/ghidra-g1n 127eac68c (a META-INF file in two modules the first module's, as the class path answers; outside META-INF still an error), needed before night 18's builds"}
+ :analysis {:files 8125 :classes 14092 :failure-lines 2271 :failing-classes 1835 :s 469 :peak 5.0
+            :services 10 :services-bad-lines 0 :metadata-errors 0}
+ ;; the failing classes by their first failure's cause (the import or class it names; :cascade a failure through another
+ ;; failing class's member)
+ :by-cause {"javax.swing" 552 :cascade 533 "java.awt" 203 "org.apache (commons-lang3, -io, -collections4, -text)" 133
+            "edu.uci (JUNG)" 63 "java.beans" 51 "org.jdom2" 33 "javax.help" 28 "org.jdesktop" 21 "com.lmax" 15 "com.google (guava, gson)" 11
+            "org.junit" 8 "org.osgi" 6 "org.bouncycastle" 4 "others (javax.sql, javax.sound, javax.imageio, javax.accessibility, jspecify's annotations, members of failing classes)" 175}
+ :by-package {"docking" 816 "ghidra" 807 "generic" 81 "org (log4j)" 62 "help" 40 "resources" 25 "db" 1 "gui" 1 "util" 1 "utilities" 1}
+ ;; the failing classes the JDK loaded in SleighCompile's 39 runs (ref/sleigh-closure-jdk26.edn's :loaded): what A7 would
+ ;; stub though the run reaches it
+ :reached 23
+ :reached-by-cause
+ {:guava-reached ;; com.google.common.collect.BiMap/HashBiMap: guava is a class-path jar only, and the JDK loads 23 of its classes
+  ["ghidra/sleigh/grammar/SourceFileIndexer" "ghidra/pcodeCPort/sleighbase/SleighBase (cascade)" "ghidra/pcodeCPort/slgh_compile/SleighCompile (cascade)"]
+  :absent-jdk-module-types ;; java.desktop's java.beans.PropertyChangeEvent (the JDK loads it), java.awt.Desktop, java.sql's javax.sql.DataSource
+  ["org/apache/logging/log4j/core/LoggerContext (java.beans)" "utilities/util/FileUtilities (java.awt.Desktop)"
+   "org/apache/logging/log4j/core/appender/db/jdbc/DataSourceConnectionSource (javax.sql)" "org/apache/logging/log4j/core/appender/db/jdbc/FactoryMethodConnectionSource (javax.sql)"
+   ;; their cascades through LoggerContext
+   "org/apache/logging/log4j/core/Logger" "org/apache/logging/log4j/core/appender/AbstractManager" "org/apache/logging/log4j/core/config/Configurator"
+   "org/apache/logging/log4j/core/impl/Log4jContextFactory" "org/apache/logging/log4j/core/selector/ClassLoaderContextSelector"
+   "org/apache/logging/log4j/core/config/xml/XmlConfigurationFactory" "org/apache/logging/log4j/core/config/builder/api/ConfigurationBuilderFactory"]
+  :class-path-only-types ;; a third-party type of a jar on javac's class path that j2g never sees, in code the run does not execute
+  ["ghidra/pcodeCPort/slgh_compile/SleighCompileLauncher (org.jdom2.JDOMException)" "ghidra/pcodeCPort/slgh_compile/SleighCompileOptions (commons-io FilenameUtils)"
+   "org/apache/logging/log4j/util/OsgiServiceLocator (org.osgi.framework.Bundle)" "org/apache/logging/log4j/util/ServiceLoaderUtil (cascade)"
+   "org/apache/logging/log4j/core/config/AbstractConfiguration (com.lmax disruptor, through AsyncLoggerConfigDisruptor)"
+   "org/apache/logging/log4j/core/net/ssl/SslConfiguration (jspecify @Nullable)" "org/apache/logging/log4j/core/util/internal/InternalLoggerRegistry (jspecify @Nullable)"
+   "org/apache/logging/log4j/status/StatusConsoleListener (jspecify @Nullable)"
+   "org/apache/logging/log4j/core/config/plugins/util/PluginRegistry (PluginProcessor's static field: javax.annotation.processing)"]}
+ :a8 {:decision :build
+      :why "A7 alone stubs 23 classes the run reaches, SleighCompile itself and log4j-core's LoggerContext among them: refusals reached by type are not few. Of the 23, 11 fail on an absent JDK module's type in a member or an unexecuted body (java.beans, java.awt, javax.sql): A8's case. 9 fail the same way on a third-party jar that is on javac's class path only (jdom2, commons-io, OSGi, the disruptor, jspecify's annotations): the same mechanism over the class path's declarations. 3 need guava itself, which the run executes"
+      :scope ["A8: the declarations of the JDK modules outside the world (java.desktop with java.beans, java.sql; read from the platform's class files, as arbace.repr.java.classfile reads them) in j2g's edge, a use translating to J2g_Missing"
+              "A8b (proposed, generic): the same for a program's class-path-only jars (:artifacts that are no module), so a binary dependency's types in unexecuted code analyze"
+              "the demo's plan: guava 32.1.3 (pinned, sources jar present) as a sources module cut by A3's closure from BiMap and HashBiMap, Generic's :deps naming it"]}}
