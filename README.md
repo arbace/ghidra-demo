@@ -31,6 +31,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
   reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
+- `plan/G2.md`: G2's plan (2026-11-17, before G1's run): DB's and Generic's tests and the Application with log4j's XML
+  configuration on the Go build; Arbace's work items A14-A22, the reference R1-R3, the light, medium and heavy pieces, and the
+  decisions GH13-GH20.
 
 ## Status
 
