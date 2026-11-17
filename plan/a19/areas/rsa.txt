@@ -1,0 +1,15 @@
+java.security.KeyPairGenerator
+java.security.Signature
+java.security.SecureRandom
+sun.security.rsa.RSAKeyPairGenerator
+sun.security.rsa.RSAKeyPairGenerator$Legacy
+sun.security.rsa.RSASignature
+sun.security.rsa.RSASignature$SHA256withRSA
+sun.security.rsa.RSACore
+sun.security.rsa.RSAPadding
+sun.security.rsa.RSAPrivateCrtKeyImpl
+sun.security.rsa.RSAPublicKeyImpl
+sun.security.provider.NativePRNG
+sun.security.provider.DRBG
+sun.security.util.Debug
+javax.security.auth.DestroyFailedException

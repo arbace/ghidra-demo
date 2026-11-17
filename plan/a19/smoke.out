@@ -1,0 +1,13 @@
+:cacerts-file true
+:pkcs12-load-cacerts 111
+:x509-roundtrip true
+:certpath X.509
+:rsa-sign-verify true
+:pkcs12-store-reload [2 true]
+:jks-store-reload [2 true]
+:kmf [SunX509 sun.security.ssl.SunX509KeyManagerImpl]
+:tmf [PKIX 111]
+:certpathbuilder [PKIX Collection]
+:sslcontext TLSv1.3
+:tm-check-client :accepted
+:tm-reject-unknown rejected sun.security.validator.ValidatorException
