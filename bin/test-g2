@@ -3,7 +3,8 @@
 # built by Arbace with JUnit 4.13.2 and hamcrest 2.2 from their sources and run on the Go build, each method judged by its
 # own JUnit verdict against the JDK's run (ref/junit-db-jdk26.edn, ref/junit-generic-jdk26.edn: bin/ref-g2 junit). STEPs:
 #   plan       WORK/program/program.edn: plan/softwaremodeling.edn's :keep-modules with plan/tests-g2.edn's additions merged
-#              (:name, :main-class, :properties, :replace, :add-modules), as bin/test-g1 plan does. Light
+#              (:name, :main-class, :properties, :replace, :add-modules, then :add-module-files' vectors of modules, paths
+#              relative to plan/: plan/bc/modules.edn, bin/bc-roots'), as bin/test-g1 plan does. Light
 #   classpath  WORK/junit-tree, the private copy of Ghidra's tree, with the Gradle layout's directories that
 #              plan/tests-g2.edn's java.class.path names made inside its modules (build/classes/java/{main,test} empty: the
 #              classes are the program's; build/resources/{main,test} the modules' resources, as Gradle's processResources
@@ -50,7 +51,7 @@ step_plan() {
   mkdir -p "$work/program"
   python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/tests-g2.edn" "$work/program/program.edn" <<'PY'
 # bin/test-g1 plan's reader and writer of the plans' shapes; the merge: the base's :java with only :keep-modules' modules,
-# :replace applied, :add-modules appended; the program's :name, :main-class and :properties plan/tests-g2.edn's
+# :replace applied, :add-modules appended, then :add-module-files' modules; the program's :name, :main-class and :properties plan/tests-g2.edn's
 import re, sys
 tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
 def read(text):
@@ -95,7 +96,9 @@ for name, rep in add[K('replace')].items():
     rm = {a[1] for a in rep.get(K('remove-artifacts'), [])}
     md[K('artifacts')] = [a for a in md.get(K('artifacts'), []) if a[1] not in rm]
     md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
-j[K('modules')] = mods + add[K('add-modules')]
+import os
+files = [read(open(os.path.join(os.path.dirname(sys.argv[2]), f[1])).read()) for f in add.get(K('add-module-files'), [])]
+j[K('modules')] = mods + add[K('add-modules')] + [m for ms in files for m in ms]
 out[K('java')] = j
 open(sys.argv[3], 'w').write(';; Made by bin/test-g2 plan from plan/softwaremodeling.edn and plan/tests-g2.edn: not to be edited.\n' + write(out) + '\n')
 print('test-g2 plan: %d modules: %s' % (len(j[K('modules')]), ' '.join(m[K('name')][1] for m in j[K('modules')])))
