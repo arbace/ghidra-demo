@@ -1,0 +1,104 @@
+The demo's variant of hamcrest 2.2's sources (org.hamcrest:hamcrest:2.2, its sources jar; BSD-3, as hamcrest-core 1.3's in
+Arbace's LICENSE.md "Hamcrest"), a candidate for the user's decision (plan/G2.md §10): the eight calls javac on Arbace (at release
+25) rejects, the varargs factories passing Arrays.asList(matchers) to their Iterable overload (AllOf, AnyOf and five of
+collection/), given asList's type argument explicitly, and CombinableMatcher's two diamonds over a wildcard-typed field given
+their type argument X. No behaviour changes. The same rejection as G1's hamcrest-core 1.3 variant's (Arbace's
+test/programs/junit4/patches/hamcrest-core-1.3-javac.patch); bin/ref-g2.d/probes/ reproduces both in two small files, which the
+JDK's javac is to judge at the oracle tier (bin/ref-g2 probes): if it accepts them, this is javac on Arbace's bug (A22), not
+hamcrest's. Applied by Arbace's bin/java-project (program.edn :patches, -p1 over the unpacked sources).
+
+--- a/org/hamcrest/collection/ArrayMatching.java
++++ b/org/hamcrest/collection/ArrayMatching.java
+@@ -67,7 +67,7 @@
+    */
+   @SafeVarargs
+   public static <E> Matcher<E[]> arrayContainingInAnyOrder(Matcher<? super E>... itemMatchers) {
+-      return arrayContainingInAnyOrder(asList(itemMatchers));
++      return arrayContainingInAnyOrder(java.util.Arrays.<Matcher<? super E>>asList(itemMatchers));
+   }
+ 
+   /**
+--- a/org/hamcrest/collection/IsArrayContainingInAnyOrder.java
++++ b/org/hamcrest/collection/IsArrayContainingInAnyOrder.java
+@@ -59,7 +59,7 @@
+      *     a list of matchers, each of which must be satisfied by an entry in an examined array
+      */
+     public static <E> Matcher<E[]> arrayContainingInAnyOrder(Matcher<? super E>... itemMatchers) {
+-        return arrayContainingInAnyOrder(Arrays.asList(itemMatchers));
++        return arrayContainingInAnyOrder(Arrays.<Matcher<? super E>>asList(itemMatchers));
+     }
+ 
+     /**
+--- a/org/hamcrest/collection/IsArrayContainingInOrder.java
++++ b/org/hamcrest/collection/IsArrayContainingInOrder.java
+@@ -73,7 +73,7 @@
+      *     the matchers that must be satisfied by the items in the examined array
+      */
+     public static <E> Matcher<E[]> arrayContaining(Matcher<? super E>... itemMatchers) {
+-        return arrayContaining(asList(itemMatchers));
++        return arrayContaining(java.util.Arrays.<Matcher<? super E>>asList(itemMatchers));
+     }
+ 
+     /**
+--- a/org/hamcrest/collection/IsIterableContainingInAnyOrder.java
++++ b/org/hamcrest/collection/IsIterableContainingInAnyOrder.java
+@@ -98,7 +98,7 @@
+      */
+     @SafeVarargs
+     public static <T> Matcher<Iterable<? extends T>> containsInAnyOrder(Matcher<? super T>... itemMatchers) {
+-        return containsInAnyOrder(Arrays.asList(itemMatchers));
++        return containsInAnyOrder(Arrays.<Matcher<? super T>>asList(itemMatchers));
+     }
+ 
+     /**
+--- a/org/hamcrest/collection/IsIterableContainingInRelativeOrder.java
++++ b/org/hamcrest/collection/IsIterableContainingInRelativeOrder.java
+@@ -99,7 +99,7 @@
+      */
+     @SafeVarargs
+     public static <E> Matcher<Iterable<? extends E>> containsInRelativeOrder(Matcher<? super E>... itemMatchers) {
+-        return containsInRelativeOrder(asList(itemMatchers));
++        return containsInRelativeOrder(java.util.Arrays.<Matcher<? super E>>asList(itemMatchers));
+     }
+ 
+     /**
+--- a/org/hamcrest/core/AllOf.java
++++ b/org/hamcrest/core/AllOf.java
+@@ -56,6 +56,6 @@
+      */
+     @SafeVarargs
+     public static <T> Matcher<T> allOf(Matcher<? super T>... matchers) {
+-        return allOf(Arrays.asList(matchers));
++        return allOf(Arrays.<Matcher<? super T>>asList(matchers));
+     }
+ }
+--- a/org/hamcrest/core/AnyOf.java
++++ b/org/hamcrest/core/AnyOf.java
+@@ -46,6 +46,6 @@
+      */
+     @SafeVarargs
+     public static <T> AnyOf<T> anyOf(Matcher<? super T>... matchers) {
+-        return anyOf(Arrays.asList(matchers));
++        return anyOf(Arrays.<Matcher<? super T>>asList(matchers));
+     }
+ }
+--- a/org/hamcrest/core/CombinableMatcher.java
++++ b/org/hamcrest/core/CombinableMatcher.java
+@@ -57,7 +57,7 @@
+         this.first = matcher;
+     }
+     public CombinableMatcher<X> and(Matcher<? super X> other) {
+-      return new CombinableMatcher<>(first).and(other);
++      return new CombinableMatcher<X>(first).and(other);
+     }
+   }
+ 
+@@ -76,7 +76,7 @@
+         this.first = matcher;
+     }
+     public CombinableMatcher<X> or(Matcher<? super X> other) {
+-      return new CombinableMatcher<>(first).or(other);
++      return new CombinableMatcher<X>(first).or(other);
+     }
+   }
+ }

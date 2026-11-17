@@ -1,0 +1,285 @@
+#!/bin/bash
+# bin/test-g2 STEP...: G2's tests (plan/G2.md §5): DB's and Generic's test classes (plan/tests-g2.classes, bin/census-g2's)
+# built by Arbace with JUnit 4.13.2 and hamcrest 2.2 from their sources and run on the Go build, each method judged by its
+# own JUnit verdict against the JDK's run (ref/junit-db-jdk26.edn, ref/junit-generic-jdk26.edn: bin/ref-g2 junit). STEPs:
+#   plan       WORK/program/program.edn: plan/softwaremodeling.edn's :keep-modules with plan/tests-g2.edn's additions merged
+#              (:name, :main-class, :properties, :replace, :add-modules), as bin/test-g1 plan does. Light
+#   classpath  WORK/junit-tree, the private copy of Ghidra's tree, with the Gradle layout's directories that
+#              plan/tests-g2.edn's java.class.path names made inside its modules (build/classes/java/{main,test} empty: the
+#              classes are the program's; build/resources/{main,test} the modules' resources, as Gradle's processResources
+#              lays them out). The pinned tree is never written. Light
+#   build      Arbace's bin/arbace-go --build-program over the plan: the executable WORK/junitg2. Heavy (one whole-program
+#              j2g, 20-25 GiB): the night's
+#   run        each class in its own process, as bin/ref-g2 junit: classpath first, the working directory WORK/junit-tmp,
+#              RefJUnit OUT CLASS, each started only while MemAvailable >= TEST_G2_MIN_GIB (8): results/junit-g2-go.edn
+#   judge      every method's line against the references' (ref/junit-db-jdk26.edn and ref/junit-generic-jdk26.edn): the
+#              result and the stdout's size and SHA-256, and each class's modules the Application found (RefJUnitG2's
+#              last line); a reference row :flaky-jdk (bin/ref-g2 controls: it varied over
+#              the JDK's runs) judged by neither side; then the negative controls, which must fail: the reference with one
+#              row tampered (its result changed), and the crossed pairs (each method's row against the next method's)
+#   judge-selftest
+#              the judge over a reference judged by itself (TEST_G2_SELFTEST_REF, default G1's
+#              ref/junit-softwaremodeling-jdk26.edn): equal, its controls failing, a :flaky-jdk row skipped. Light
+# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, TEST_G2_WORK (default the
+# store's work/test-g2).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+src=$ARBACE_GHIDRA_STORE/src/$top
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+work=${TEST_G2_WORK:-$ARBACE_GHIDRA_STORE/work/test-g2}
+min_gib=${TEST_G2_MIN_GIB:-8}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/junitg2
+log() { echo "test-g2: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+
+step_plan() {
+  mkdir -p "$work/program"
+  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/tests-g2.edn" "$work/program/program.edn" <<'PY'
+# bin/test-g1 plan's reader and writer of the plans' shapes; the merge: the base's :java with only :keep-modules' modules,
+# :replace applied, :add-modules appended; the program's :name, :main-class and :properties plan/tests-g2.edn's
+import re, sys
+tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
+def read(text):
+    ts = [t for t in tok.findall(text) if t.strip() and t != ',' and not t.startswith(';')]
+    pos = 0
+    def form():
+        nonlocal pos
+        t = ts[pos]; pos += 1
+        if t == '{':
+            m = {}
+            while ts[pos] != '}':
+                k = form(); m[k] = form()
+            pos += 1; return m
+        if t == '[':
+            v = []
+            while ts[pos] != ']': v.append(form())
+            pos += 1; return v
+        if t.startswith('"'): return ('str', bytes(t[1:-1], 'utf-8').decode('unicode_escape'))
+        return ('sym', t)
+    return form()
+def write(x, ind=0):
+    if isinstance(x, dict):
+        return '{' + ('\n' + ' ' * (ind + 1)).join(write(k) + ' ' + write(v, ind + 1) for k, v in x.items()) + '}'
+    if isinstance(x, list):
+        return '[' + ('\n' + ' ' * (ind + 1)).join(write(v, ind + 1) for v in x) + ']'
+    if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return x[1]
+K = lambda k: ('sym', ':' + k)
+base = read(open(sys.argv[1]).read()); add = read(open(sys.argv[2]).read())
+out = {K('name'): add[K('name')], K('main-class'): add[K('main-class')], K('properties'): add[K('properties')]}
+j = base[K('java')]
+keep = [k[1] for k in add[K('keep-modules')]]
+names = [m[K('name')][1] for m in j[K('modules')]]
+missing = [k for k in keep if k not in names]
+if missing: sys.exit('test-g2 plan: :keep-modules not in the base plan: %s' % missing)
+mods = [m for m in j[K('modules')] if m[K('name')][1] in keep]
+for m in mods:
+    out_deps = [d for d in m.get(K('deps'), []) if d[1] not in keep]
+    if out_deps: sys.exit('test-g2 plan: %s depends on modules not kept: %s' % (m[K('name')][1], [d[1] for d in out_deps]))
+for name, rep in add[K('replace')].items():
+    md = next(m for m in mods if m[K('name')] == name)
+    rm = {a[1] for a in rep.get(K('remove-artifacts'), [])}
+    md[K('artifacts')] = [a for a in md.get(K('artifacts'), []) if a[1] not in rm]
+    md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
+j[K('modules')] = mods + add[K('add-modules')]
+out[K('java')] = j
+open(sys.argv[3], 'w').write(';; Made by bin/test-g2 plan from plan/softwaremodeling.edn and plan/tests-g2.edn: not to be edited.\n' + write(out) + '\n')
+print('test-g2 plan: %d modules: %s' % (len(j[K('modules')]), ' '.join(m[K('name')][1] for m in j[K('modules')])))
+PY
+  log "plan: $work/program/program.edn"
+}
+
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+
+step_build() {
+  [ -f "$work/program/program.edn" ] || step_plan
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/junitg2/amd64/junitg2" "$exe"
+  local r=$arbace/target/arbace-go/programs/junitg2/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s"
+}
+
+junit_classes() { grep -v '^ *$' "$repo/plan/tests-g2.classes"; }
+
+# the private tree's Gradle directories: the class path's entries (plan/tests-g2.edn's java.class.path, relative to
+# WORK/junit-tmp), each MODULE/build/classes/java/SET or MODULE/build/resources/SET
+cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n'; }
+
+step_classpath() {
+  local tree=$work/junit-tree e d m set
+  rm -rf "$tree"; mkdir -p "$tree" "$work/junit-tmp"
+  cp -a "$src" "$tree/"
+  while IFS= read -r e; do
+    d=$work/junit-tmp/$e
+    case $e in ../junit-tree/*) ;; *) log "classpath: an entry outside the private tree: $e"; return 1 ;; esac
+    mkdir -p "$d"
+    case $e in
+      */build/resources/*)
+        m=${e%/build/resources/*}; set=${e##*/}
+        m=$work/junit-tmp/$m/src/$set/resources
+        [ ! -d "$m" ] || cp -a "$m/." "$d/" ;;
+    esac
+  done < <(cp_entries)
+  [ -z "$(find "$src" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" | head -1)" ] \
+    || { log "classpath: the pinned tree $src was written to"; return 1; }
+  log "classpath: $(cp_entries | wc -l) entries in $tree"
+}
+
+step_run() {
+  step_classpath
+  [ -x "$exe" ] || { log "no executable $exe (test-g2 build)"; return 1; }
+  local tmp=$work/junit-tmp out=$work/junit.lines c t0
+  rm -rf "$tmp/home" "$tmp/out" "$tmp/report"; mkdir -p "$tmp/home" "$work/junit-log"
+  : > "$out"; : > "$work/junit-log/wall"
+  while IFS= read -r c; do
+    wait_mem
+    t0=$SECONDS
+    (cd "$tmp" && /usr/bin/time -v -o "$work/junit-log/$c.time" "$exe" "$out" "$c") > "$work/junit-log/$c.log" 2>&1 \
+      || log "run: $c exited non-zero ($work/junit-log/$c.log)"
+    echo "$c $((SECONDS - t0))" >> "$work/junit-log/wall"
+  done < <(junit_classes)
+  mkdir -p "$repo/results"
+  {
+    echo ";; G2's tests on the Go build (plan/G2.md §5): bin/test-g2 run, plan/tests-g2.classes one process each, RefJUnit's lines"
+    echo ";; (the reference's listener). Judged by bin/test-g2 judge."
+    echo "{:step :junit-go"
+    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
+    echo " :classes $(junit_classes | wc -l)"
+    printf ' :methods %d :results {%s}\n' "$(grep -c ':method "' "$out")" \
+      "$(grep -o ':result :[a-z-]*' "$out" | sort | uniq -c | awk '{printf "%s%s %d", (NR>1?" ":""), $3, $1}')"
+    echo " :lines"
+    echo " ["
+    sort "$out" | sed 's/^/  /'
+    echo " ]}"
+  } > "${TEST_G2_RESULTS:-$repo/results/junit-g2-go.edn}"
+  log "run: $(grep -c ':method "' "$out") methods in results/junit-g2-go.edn"
+}
+
+# judge GOT REF...: the judgment and its controls (python3 -I)
+judge() {
+  python3 -I - "$@" <<'PY'
+import re, sys
+pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) :result (:[a-z-]+)(?: :failure "[^"]*")?(?: :message "(?:\\.|[^"\\])*")?(?: :stdout-bytes (\d+) :stdout-sha256 "([0-9a-f]+)")?')
+def rows(f):
+    out = {}; flaky = set()
+    for l in open(f, encoding='utf-8'):
+        m = pat.search(l)
+        if not m: continue
+        k = (m.group(1), m.group(2))
+        if m.group(3) == ':flaky-jdk': flaky.add(k)
+        out[k] = (m.group(3), m.group(4), m.group(5))
+    return out, flaky
+got, _ = rows(sys.argv[1])
+ref, flaky = {}, set()
+for f in sys.argv[2:]:
+    r, fl = rows(f); ref.update(r); flaky |= fl
+def judge(ref, got, quiet=False):
+    keys = [k for k in sorted(ref, key=str) if k not in flaky]
+    eq = [k for k in keys if got.get(k) == ref[k]]
+    bad = [k for k in keys if got.get(k) != ref[k]]
+    extra = [k for k in got if k not in ref]
+    if not quiet:
+        for k in bad[:30]: print('test-g2 judge: %s.%s: want %s, got %s' % (k[0], k[1], ref[k], got.get(k)))
+        for k in extra[:10]: print('test-g2 judge: not in the reference: %s.%s %s' % (k[0], k[1], got[k]))
+    return len(eq), len(bad), len(extra)
+# the modules the Application found (RefJUnitG2's last line a class): the same on both sides, class by class
+mpat = re.compile(r'^\s*\{:class "([^"]*)" :modules (nil|\[[^\]]*\])\}')
+def modules(f):
+    return {m.group(1): m.group(2) for m in (mpat.match(l) for l in open(f, encoding='utf-8')) if m}
+gm = modules(sys.argv[1]); rm = {}
+for f in sys.argv[2:]: rm.update(modules(f))
+mbad = [c for c in sorted(rm) if gm.get(c) != rm[c]]
+for c in mbad[:10]: print('test-g2 judge: %s: the Application found %s, the reference %s' % (c, gm.get(c), rm[c]))
+print('test-g2 judge: the Application\'s modules: %d of %d classes as on the JDK' % (len(rm) - len(mbad), len(rm)))
+e, b, x = judge(ref, got)
+n = len([k for k in ref if k not in flaky])
+print('test-g2 judge: %d of %d methods as on the JDK (result and stdout), %d differ, %d extra, %d :flaky-jdk judged by neither side' % (e, n, b, x, len(flaky)))
+keys = [k for k in sorted(ref, key=str) if k not in flaky and k[1] is not None]
+ok_controls = True
+# control 1: one row tampered (the first method's result made :fail, or :pass when it was a failure)
+k0 = keys[0]
+t = dict(ref); t[k0] = ((':pass' if ref[k0][0] != ':pass' else ':fail'),) + ref[k0][1:]
+ce, cb, cx = judge(t, got, True)
+print('test-g2 judge: control (%s.%s tampered in the reference): %s' % (k0[0], k0[1], 'fails, as it must' if cb else 'PASSED: the judge is broken'))
+ok_controls &= cb > 0
+# control 2: the crossed pairs: each method's row against the next method's (with a differing row), every pair must differ
+pairs = [(keys[i], keys[(i + 1) % len(keys)]) for i in range(len(keys)) if ref[keys[i]] != ref[keys[(i + 1) % len(keys)]]]
+crossed = {a: ref[b] for a, b in pairs}
+same = sum(1 for a, _ in pairs if got.get(a) == crossed[a])
+if pairs:
+    print('test-g2 judge: control (crossed pairs, each method against the next differing row): %d of %d pairs judged equal%s' % (
+        same, len(pairs), '' if same == 0 else ': the judge is broken'))
+else:
+    print('test-g2 judge: control (crossed pairs): vacuous, every row the same (result and stdout); the tampered row stands alone')
+ok_controls &= same == 0
+sys.exit(0 if (b == 0 and x == 0 and not mbad and ok_controls) else 1)
+PY
+}
+
+step_judge() {
+  local got=${TEST_G2_RESULTS:-$repo/results/junit-g2-go.edn} r refs=()
+  [ -f "$got" ] || { log "no $got (test-g2 run)"; return 1; }
+  for r in junit-db-jdk26.edn junit-generic-jdk26.edn; do
+    [ -f "$repo/ref/$r" ] || { log "no ref/$r (bin/ref-g2 junit, by hand)"; return 1; }
+    refs+=("$repo/ref/$r")
+  done
+  judge "$got" "${refs[@]}"
+}
+
+step_judge_selftest() {
+  local ref=${TEST_G2_SELFTEST_REF:-$repo/ref/junit-softwaremodeling-jdk26.edn} t=$work/selftest st=0
+  mkdir -p "$t"
+  log "judge-selftest: $ref against itself"
+  judge "$ref" "$ref" > "$t/same.log" || st=1
+  cat "$t/same.log"
+  # a :flaky-jdk row in the reference: the judge skips it, even with the other side's row changed
+  python3 -I - "$ref" "$t/flaky-ref.edn" "$t/flaky-got.edn" <<'PY'
+import re, sys
+ls = open(sys.argv[1], encoding='utf-8').read().splitlines()
+i = next(i for i, l in enumerate(ls) if ':method "' in l and ':result :pass' in l)
+r, g = list(ls), list(ls)
+r[i] = r[i].replace(':result :pass', ':result :flaky-jdk'); g[i] = g[i].replace(':result :pass', ':result :fail')
+open(sys.argv[2], 'w').write('\n'.join(r) + '\n'); open(sys.argv[3], 'w').write('\n'.join(g) + '\n')
+PY
+  judge "$t/flaky-got.edn" "$t/flaky-ref.edn" > "$t/flaky.log" || st=1
+  grep -q ' 1 :flaky-jdk judged by neither side' "$t/flaky.log" || st=1
+  sed -n 1p "$t/flaky.log"
+  # the judge itself must fail on a changed row (no flaky mark)
+  sed '0,/:result :pass/s//:result :fail/' "$ref" > "$t/changed.edn"
+  if judge "$t/changed.edn" "$ref" > "$t/changed.log"; then log "judge-selftest: a changed row PASSED"; st=1
+  else log "judge-selftest: a changed row fails, as it must"; fi
+  [ $st = 0 ] && log "judge-selftest: passed" || log "judge-selftest: FAILED ($t)"
+  return $st
+}
+
+for s in "$@"; do
+  case $s in
+    plan) step_plan ;;
+    build) step_build ;;
+    classpath) step_classpath ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    judge-selftest) step_judge_selftest ;;
+    *) usage ;;
+  esac
+done

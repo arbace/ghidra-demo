@@ -34,6 +34,10 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - `plan/G2.md`: G2's plan (2026-11-17, before G1's run): DB's and Generic's tests and the Application with log4j's XML
   configuration on the Go build; Arbace's work items A14-A22, the reference R1-R3, the light, medium and heavy pieces, and the
   decisions GH13-GH20.
+- `census/g2.edn` and `census/G2.md`: G2's census (L1), made by `bin/census-g2` (G1's index and closure over G2's test sets),
+  with the class lists `plan/tests-g2.classes` and `plan/tests-g2-softwaremodeling.classes`; `bin/ref-g2` (R1-R3, the oracle
+  tier, by hand; `--plan` runs nothing); `plan/tests-g2.edn` and `bin/test-g2` (the G2 test program and its judge);
+  `patches/`: the demo's dependency variants (hamcrest 2.2's, a candidate: `plan/G2.md` §10).
 
 ## Status
 
@@ -94,5 +98,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   Two stubs remained on the run's path; round 49 (the user) settled both: guava is a sources module (jsr305 3.0.2 and
   checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
   world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
+- **G2's light pieces, 2026-11-17** (`plan/G2.md` §10; Arbace `h-g2-arbace`): the census (140 classes, 1,385 `@Test` lines; 23
+  SoftwareModeling classes load a language), `bin/ref-g2` written and its class path checked against Gradle's, A16 and A18 in
+  Arbace, `bin/test-g2` with its judge's controls, the test sets read (both fronts and without javac equal); javac on Arbace's
+  rejection of hamcrest 2.2's sources found (GH21).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
