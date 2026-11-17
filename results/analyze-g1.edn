@@ -69,4 +69,24 @@
   [["utilities/util/FileUtilities" "java.awt.Desktop"] ["org/apache/logging/log4j/util/OsgiServiceLocator" "org.osgi.framework.*"]
    ["org/apache/logging/log4j/core/appender/db/jdbc/DataSourceConnectionSource" "javax.sql.DataSource"]
    ["org/apache/logging/log4j/core/appender/db/jdbc/FactoryMethodConnectionSource" "javax.sql.DataSource"]
-   ["ghidra/pcodeCPort/slgh_compile/SleighCompileOptions" "org.apache.commons.io.FilenameUtils"]]}}
+   ["ghidra/pcodeCPort/slgh_compile/SleighCompileOptions" "org.apache.commons.io.FilenameUtils"]]}
+ ;; 2026-11-17 (branch g1g): A8c in Arbace (branch h-ghidra-20 b2110296a, on next e4a7a30f3 with ghidra-a8 merged): java.base's API
+ ;; declared outside the world (members of the program's own classes alone), the edge's missing generics from java.base's class
+ ;; files, the world's java.awt.Color completed from the platform's (Paint, the ColorSpace members, throwing), a file's own
+ ;; imports before its package's. The plan with guava's sources module (201 files). j2g on next's stage 0 with the worktree's
+ ;; namespaces, javac's tool javac-f70d1a9d900eb07a9afc (REPR_JAVA_STALE_OK=1), the read fresh (work/run-g1-a8c, 14 modules,
+ ;; 34 min, peak 5.57 GiB). The 20 classes of :after-a8 all analyze; no new failure.
+ :after-a8c
+ {:analysis {:files 8327 :classes 15271 :failing-classes 0 :wall "45 min 55 s" :peak 6.25}
+  :outside {:declared 771 :java.base 9 :java.desktop 341 :java.compiler 37 :java.xml 28 :java.datatransfer 6 :java.sql 4
+            :jdk.compiler 1}
+  :java.base ["java/lang/SecurityManager" "java/lang/foreign/FunctionDescriptor" "java/lang/foreign/GroupLayout"
+              "java/lang/foreign/Linker" "java/lang/foreign/Linker$Option" "java/lang/foreign/MemoryLayout$PathElement"
+              "java/lang/foreign/PaddingLayout" "java/lang/foreign/StructLayout" "java/lang/foreign/SymbolLookup"]
+  :fixed-by {"java.awt.Color is not java.awt.Paint (the world's Color)" "A8c (3): Color completed from java.desktop's class" 
+             "java.base outside the world (java.lang.foreign, SecurityManager)" "A8c (1): java.base's API declared"
+             "java.base edge classes without generics" "A8c (2): the edge's missing facets from java.base's class files"
+             "an overload over an outside type" "A8c (4): not an overload: ghidra.util's two files importing two Predicates, the namespace's last import won"}
+  ;; on the run's path: guava's HashBiMap now from sources (no stub); log4j-core's PropertyChangeEvent a stub until Arbace's
+  ;; conversion of GH5 (iii)'s slice (bin/jrt-convert update), then none of the two left
+  :missing-on-the-run-path [["org/apache/logging/log4j/core/LoggerContext" "new java.beans.PropertyChangeEvent, until the conversion"]]}}
