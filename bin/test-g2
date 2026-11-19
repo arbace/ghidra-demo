@@ -4,7 +4,9 @@
 # own JUnit verdict against the JDK's run (ref/junit-db-jdk26.edn, ref/junit-generic-jdk26.edn: bin/ref-g2 junit). STEPs:
 #   plan       WORK/program/program.edn: plan/softwaremodeling.edn's :keep-modules with plan/tests-g2.edn's additions merged
 #              (:name, :main-class, :properties, :replace, :add-modules, then :add-module-files' vectors of modules, paths
-#              relative to plan/: plan/bc/modules.edn, bin/bc-roots'), as bin/test-g1 plan does. Light
+#              relative to plan/: plan/bc/modules.edn, bin/bc-roots'; :jdk-extra-from, a plan relative to plan/ whose
+#              :java :jdk-extra the program's :java takes: plan/xml-g2.edn, A15's java.xml, GH13 (a)), as bin/test-g1 plan
+#              does. Light
 #   classpath  WORK/junit-tree, the private copy of Ghidra's tree, with the Gradle layout's directories that
 #              plan/tests-g2.edn's java.class.path names made inside its modules (build/classes/java/{main,test} empty: the
 #              classes are the program's; build/resources/{main,test} the modules' resources, as Gradle's processResources
@@ -99,6 +101,9 @@ for name, rep in add[K('replace')].items():
 import os
 files = [read(open(os.path.join(os.path.dirname(sys.argv[2]), f[1])).read()) for f in add.get(K('add-module-files'), [])]
 j[K('modules')] = mods + add[K('add-modules')] + [m for ms in files for m in ms]
+if K('jdk-extra-from') in add:
+    x = read(open(os.path.join(os.path.dirname(sys.argv[2]), add[K('jdk-extra-from')][1])).read())
+    j[K('jdk-extra')] = x[K('java')][K('jdk-extra')]
 out[K('java')] = j
 open(sys.argv[3], 'w').write(';; Made by bin/test-g2 plan from plan/softwaremodeling.edn and plan/tests-g2.edn: not to be edited.\n' + write(out) + '\n')
 print('test-g2 plan: %d modules: %s' % (len(j[K('modules')]), ' '.join(m[K('name')][1] for m in j[K('modules')])))

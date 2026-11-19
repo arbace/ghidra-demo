@@ -22,6 +22,9 @@
 ;;   their place (:add-module-files, plan/bc/modules.edn, made by bin/bc-roots), each cut by A3 from Ghidra's names and, for
 ;;   bcprov, BouncyCastleProvider's $Mappings and service classes ghidra.net reaches on "BC", which the provider loads by
 ;;   name: rooted for j2g by bcprov's resources, plan/bc/resources' native-image reflect-config.json (A6).
+;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
+;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
+;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
 {:name "junitg2"
  :main-class RefJUnitG2
  :keep-modules ["log4j-api" "log4j-core" "guava" "Utility" "Generic" "DB"]
@@ -48,6 +51,7 @@
                                          "org.bouncycastle:bcutil-jdk18on:1.86"]
                       :add-deps ["hamcrest" "junit" "bcprov" "bcpkix"]}}
  :add-module-files ["bc/modules.edn"]
+ :jdk-extra-from "xml-g2.edn"
  :add-modules
  [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
    :patches ["$repo/patches/hamcrest-2.2-javac.patch"]}
