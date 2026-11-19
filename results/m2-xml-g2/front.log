@@ -1,0 +1,18 @@
+read-xml-g2 front 2026-11-19T17:41:21Z: java.xml, chunk 200 (Arbace 88b8e7f1a, jdk26u baf63fbe4)
+java-project: read 1 modules (java.xml) from /root/arbace-mac/.tmp/ghidra/repo/plan/xml-g2.edn
+  java.xml: closure: 1493 files kept, 0 left out, 1 rounds (/root/arbace-mac/.tmp/ghidra/work/read-xml-g2/closure/java.xml/report.edn)
+  java.xml: sources jdk26u baf63fbe42b8 (1 layers, 1854 files, 218 resources; 9 s)
+  java.xml: forms: 1493 Java files, 1493 converted, 0 failed, 0 javac errors (110 s, 9 processes, peak 1.95 GiB; both trees: 0 files differ)
+java-project: java.xml: 2 variants for j2g (/root/arbace-mac/.tmp/ghidra/work/read-xml-g2/variants/73b2a98940a8a1bcb4c3)
+java-project: j2g's world arguments in /root/arbace-mac/.tmp/ghidra/work/read-xml-g2/outside.args (0 sources outside the world, 1 variant directories)
+java-project: the forms merged in /root/arbace-mac/.tmp/ghidra/work/read-xml-g2/forms.all (1590 files), the resources in /root/arbace-mac/.tmp/ghidra/work/read-xml-g2/resources.all (218 files; by module in /root/arbace-mac/.tmp/ghidra/work/read-xml-g2/resources.jars)
+  1.read: 0m 5.78s, 0.96 GiB
+  2.read: 0m 5.42s, 0.96 GiB
+  3.read: 0m 18.40s, 1.47 GiB
+  4.read: 0m 21.84s, 1.75 GiB
+  5.read: 0m 28.76s, 1.95 GiB
+  6.read: 0m 12.56s, 1.30 GiB
+  7.read: 0m 10.03s, 1.19 GiB
+  8.read: 0m 5.25s, 1.03 GiB
+  9.read: 0m 0.81s, 0.68 GiB
+read-xml-g2 front: passed (/root/arbace-mac/.tmp/ghidra/work/read-xml-g2/front.log)
