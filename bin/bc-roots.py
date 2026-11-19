@@ -304,7 +304,8 @@ with open(os.path.join(OUT, 'all-services.edn'), 'w') as f:
 # the plan's pieces: the cut's roots (bin/java-project :closure), one class a line, and j2g's roots (native-image metadata)
 # G2's three modules (plan/tests-g2.edn's :add-module-files): bcprov cut from the provider, the tier's $Mappings and
 # services (the recommended tier, :certtool) and Ghidra's names, the static closure of bcpkix's and bcutil's needs taken when
-# they resolve; bcutil and bcpkix likewise; bcprov's resources the reflect-config below (j2g's roots, A6)
+# they resolve; bcutil and bcpkix likewise; bcprov's resources the reflect-config below (j2g's roots, A6); each with the
+# demo's patch removing its module-info.java (BC-5)
 def strs(xs, ind):
     return '[' + ('\n' + ' ' * (ind + 1)).join(json.dumps(x) for x in xs) + ']'
 mods = [('bcprov', ARTS[0][1], [], list(dict.fromkeys(roots_for('certtool') + named['bcprov'])), optional['bcprov'], ['$repo/plan/bc/resources']),
@@ -317,6 +318,8 @@ with open(os.path.join(OUT, 'modules.edn'), 'w') as f:
         f.write(' {:name %s :artifact %s' % (json.dumps(name), json.dumps(coord)))
         if deps: f.write(' :deps [%s]' % ' '.join(json.dumps(d) for d in deps))
         if res: f.write('\n  :resources [%s]' % ' '.join(json.dumps(r) for r in res))
+        # BC-5 (queue 404): the sources jar's module-info.java removed, so javac reads the module on the class path
+        f.write('\n  :patches [%s]' % json.dumps('$repo/patches/%s-1.86-module-info.patch' % name))
         f.write('\n  :closure {')
         parts = []
         if roots: parts.append(':roots ' + strs(roots, 20))

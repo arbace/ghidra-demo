@@ -110,6 +110,15 @@ GiB, peak 1.01 GB summed, 57 s): **1,286 files kept, 0 left out, 1 round**; ever
   compiles: 2,986 + 543 + 775 files read and translated).
 - **BC-4: the plan's shape.** (a) Taken: the modules made by `bin/bc-roots` into `plan/bc/modules.edn`, merged by bin/test-g2's
   `:add-module-files`, so the lists are regenerated, not hand-kept. (b) The lists inline in `plan/tests-g2.edn` (430 lines).
+- **BC-5: the sources jars' module-info.java** (queue 404, the VM, 2026-11-19). The three sources jars carry a
+  `module-info.java` at their root. Arbace's `bin/java-project` leaves it out of the file lists (the class path) but
+  not out of the unpacked tree, which sits on javac's `-sourcepath`. javac then compiles in single-module mode as
+  `org.bouncycastle.provider`, so every module that depends on bcprov failed M3's first read. Generic, DB, Generic.test and
+  DB.test failed with "package java.awt / javax.swing / java.beans / org.apache.commons.lang3 / org.jspecify.annotations
+  is not visible (... module org.bouncycastle.provider does not read it)". bcprov's own cut was wrong too: 1,334 files and
+  55 failed reads on "cannot find symbol". Taken: each module's demo patch `patches/<m>-1.86-module-info.patch` deletes
+  the file; `bin/bc-roots.py` writes the `:patches`. With it, bcprov's cut is 1,248 files, bcutil and bcpkix have 0 left
+  out, and DB.test reads 22 of 22 with 0 javac errors. The general fix, an unpack without `module-info.java`, is Arbace's.
 
 ## 6. What the main host must run by day
 

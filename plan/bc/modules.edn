@@ -3,6 +3,7 @@
 [
  {:name "bcprov" :artifact "org.bouncycastle:bcprov-jdk18on:1.86"
   :resources ["$repo/plan/bc/resources"]
+  :patches ["$repo/patches/bcprov-1.86-module-info.patch"]
   :closure {:roots ["org.bouncycastle.jce.provider.BouncyCastleProvider"
                      "org.bouncycastle.jcajce.provider.asymmetric.X509.Mappings"
                      "org.bouncycastle.jcajce.provider.asymmetric.RSA.Mappings"
@@ -344,6 +345,7 @@
                         "org.bouncycastle.util.io.pem.PemObjectGenerator"
                         "org.bouncycastle.util.io.pem.PemObjectParser"]}}
  {:name "bcutil" :artifact "org.bouncycastle:bcutil-jdk18on:1.86" :deps ["bcprov"]
+  :patches ["$repo/patches/bcutil-1.86-module-info.patch"]
   :closure {:optional ["org.bouncycastle.asn1.bsi.BSIObjectIdentifiers"
                         "org.bouncycastle.asn1.cms.Attribute"
                         "org.bouncycastle.asn1.cms.AttributeTable"
@@ -383,6 +385,7 @@
                         "org.bouncycastle.asn1.oiw.OIWObjectIdentifiers"
                         "org.bouncycastle.asn1.rosstandart.RosstandartObjectIdentifiers"]}}
  {:name "bcpkix" :artifact "org.bouncycastle:bcpkix-jdk18on:1.86" :deps ["bcprov" "bcutil"]
+  :patches ["$repo/patches/bcpkix-1.86-module-info.patch"]
   :closure {:roots ["org.bouncycastle.cert.X509CertificateHolder"
                      "org.bouncycastle.cert.X509v3CertificateBuilder"
                      "org.bouncycastle.cert.jcajce.JcaX509CertificateConverter"
