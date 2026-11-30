@@ -270,7 +270,8 @@ r[i] = r[i].replace(':result :pass', ':result :flaky-jdk'); g[i] = g[i].replace(
 open(sys.argv[2], 'w').write('\n'.join(r) + '\n'); open(sys.argv[3], 'w').write('\n'.join(g) + '\n')
 PY
   judge "$t/flaky-got.edn" "$t/flaky-ref.edn" > "$t/flaky.log" || st=1
-  grep -q ' 1 :flaky-jdk judged by neither side' "$t/flaky.log" || st=1
+  # the reference's own :flaky-jdk rows (bin/ref-g2 controls' marks) plus the one marked here
+  grep -q " $(( $(grep -c ':result :flaky-jdk' "$ref" || true) + 1 )) :flaky-jdk judged by neither side" "$t/flaky.log" || st=1
   sed -n 1p "$t/flaky.log"
   # the judge itself must fail on a changed row (no flaky mark)
   sed '0,/:result :pass/s//:result :fail/' "$ref" > "$t/changed.edn"
