@@ -65,16 +65,17 @@ PY
     echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
     echo " :files"
     echo " ["
-    python3 -I - "$out" <<'PY'
+    python3 -I - "$out" "$repo/bin/lib/antlr_order.py" <<'PY'
 import hashlib, os, re, sys
 root = sys.argv[1]
+exec(compile(open(sys.argv[2]).read(), sys.argv[2], 'exec'))
 for dp, dn, fn in sorted(os.walk(root)):
     dn.sort()
     for n in sorted(fn):
         p = os.path.join(dp, n); b = open(p, 'rb').read()
         m = re.sub(rb'(// \$ANTLR 3\.5\.2 [^\n]*?) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d', rb'\1 DATE', b)
-        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s"}' % (os.path.relpath(p, root), len(b),
-              hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest()))
+        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s" :sha256-order-masked "%s"}' % (os.path.relpath(p, root),
+              len(b), hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest(), hashlib.sha256(order_mask(m)).hexdigest()))
 PY
     echo " ]}"
   } > "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}"
@@ -84,20 +85,25 @@ PY
 step_judge() {
   [ -f "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}" ] || { log "no results/antlr-go.edn (antlr-g1 run)"; return 1; }
   python3 -I - "$repo/ref/antlr.edn" "${ANTLR_G1_RESULTS:-$repo/results/antlr-go.edn}" <<'PY'
+# a file passes when its date-masked digest is the JDK run's, or else its order-masked one (bin/lib/antlr_order.py: the two
+# identity-hashed sets' order, plan/G1.md §13, GJ1); the negative control holds each file to its neighbour's order-masked digest
 import re, sys
 def rows(f):
-    return {m.group(1): m.group(2) for m in re.finditer(r'\{:file "([^"]*)" :bytes \d+ :sha256 "[0-9a-f]+" :sha256-date-masked "([0-9a-f]+)"', open(f).read())}
+    return {m.group(1): (m.group(2), m.group(3)) for m in re.finditer(r'\{:file "([^"]*)" :bytes \d+ :sha256 "[0-9a-f]+" :sha256-date-masked "([0-9a-f]+)"(?: :sha256-order-masked "([0-9a-f]+)")?', open(f).read())}
 ref, got = rows(sys.argv[1]), rows(sys.argv[2])
 fs = sorted(ref)
-eq = [f for f in fs if got.get(f) == ref[f]]
+eq = [f for f in fs if f in got and got[f][0] == ref[f][0]]
+om = [f for f in fs if f in got and f not in eq and ref[f][1] and got[f][1] == ref[f][1]]
 for f in fs:
-    if got.get(f) != ref[f]: print('antlr-g1 judge: %s: %s' % (f, 'differs' if f in got else 'missing'))
+    if f not in eq and f not in om: print('antlr-g1 judge: %s: %s' % (f, 'differs' if f in got else 'missing'))
+for f in om: print('antlr-g1 judge: %s: equal but for the order of identity-hashed sets (GJ1)' % f)
 extra = sorted(set(got) - set(ref))
 for f in extra: print('antlr-g1 judge: not in the reference: %s' % f)
-crossed = sum(1 for i, f in enumerate(fs) if got.get(f) == ref[fs[(i + 1) % len(fs)]])
-same_ref = sum(1 for i, f in enumerate(fs) if ref[f] == ref[fs[(i + 1) % len(fs)]])
-print('antlr-g1 judge: %d of %d files equal to the JDK run\'s (the date masked), %d extra; control: %d crossed pairs equal (%d of the reference\'s own neighbours are equal files)' % (len(eq), len(fs), len(extra), crossed, same_ref))
-sys.exit(0 if len(eq) == len(fs) and not extra and crossed == same_ref else 1)
+o = lambda r, f: r[f][1] if f in r else None
+crossed = sum(1 for i, f in enumerate(fs) if o(got, f) == o(ref, fs[(i + 1) % len(fs)]))
+same_ref = sum(1 for i, f in enumerate(fs) if o(ref, f) == o(ref, fs[(i + 1) % len(fs)]))
+print('antlr-g1 judge: %d of %d files equal to the JDK run\'s (the date masked), %d more but for the order of identity-hashed sets (GJ1), %d extra; control: %d crossed pairs equal (%d of the reference\'s own neighbours are equal files)' % (len(eq), len(fs), len(om), len(extra), crossed, same_ref))
+sys.exit(0 if len(eq) + len(om) == len(fs) and not extra and crossed == same_ref else 1)
 PY
 }
 

@@ -146,16 +146,17 @@ for n in sorted(os.listdir(d)):
 PY
 }
 antlr_digests() { # antlr_digests W: one EDN map a generated file (raw, and with ANTLR's dated header line masked)
-  python3 -I - "$1/antlr/gen" <<'PY'
+  python3 -I - "$1/antlr/gen" "$repo/bin/lib/antlr_order.py" <<'PY'
 import hashlib, os, re, sys
 root = sys.argv[1]
+exec(compile(open(sys.argv[2]).read(), sys.argv[2], 'exec'))
 for dp, dn, fn in sorted(os.walk(root)):
     dn.sort()
     for n in sorted(fn):
         p = os.path.join(dp, n); b = open(p, 'rb').read()
         m = re.sub(rb'(// \$ANTLR 3\.5\.2 [^\n]*?) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d', rb'\1 DATE', b)
-        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s"}' % (os.path.relpath(p, root), len(b),
-              hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest()))
+        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s" :sha256-order-masked "%s"}' % (os.path.relpath(p, root),
+              len(b), hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest(), hashlib.sha256(order_mask(m)).hexdigest()))
 PY
 }
 step_antlr() {
@@ -168,7 +169,9 @@ step_antlr() {
     echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/antlr/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
     echo ";; deleted, 'package ghidra.sleigh.grammar;' prepended). Written by bin/ref-g1 antlr, by hand (the oracle tier)."
     echo ";; The files carry ANTLR's header line with the generation's date and time: :sha256-date-masked masks it (the"
-    echo ";; determinism control compares it); the .tokens files are listed too. The files stay in the store, not committed."
+    echo ";; determinism control compares it), :sha256-order-masked the order of ANTLR's two identity-hashed sets too"
+    echo ";; (bin/lib/antlr_order.py; plan/G1.md §13, GJ1); the .tokens files are listed too. The files stay in the store,"
+    echo ";; not committed."
     echo "{:step :antlr"
     ident $antlr_tool
     echo " :grammars [$(printf '"%s" ' "${grammars[@]}" | sed 's/ $//')]"
