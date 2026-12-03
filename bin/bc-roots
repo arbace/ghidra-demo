@@ -1,0 +1,12 @@
+#!/bin/bash
+# bin/bc-roots: plan/bc/ (plan/BC.md: bouncycastle's provider roots for G2, GH16 (a)) from the pinned artifacts' sources jars
+# (bin/fetch-deps --check) and the pinned tree (bin/fetch-ghidra --check): roots.edn, all-services.edn, modules.edn (G2's
+# bcprov, bcutil and bcpkix modules) and the reflect-config.json under plan/bc/resources. Light: one python3 -I process,
+# about 50 MB, 20 s. Nothing is compiled or run.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+"$repo/bin/fetch-ghidra" --check >&2
+"$repo/bin/fetch-deps" --check >&2
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+exec python3 -I "$repo/bin/bc-roots.py" deps="$ARBACE_GHIDRA_STORE/deps/maven" tree="$ARBACE_GHIDRA_STORE/src/$top" out="$repo/plan/bc"

@@ -1,0 +1,18 @@
+;; G2's M2 (plan/G2.md §6.2): the java.xml read of A15's full cut, a plan of :jdk-extra alone (Arbace's bin/java-project,
+;; doc/go/BUILD.md, "A JDK module as the program's world extension"; the form of Arbace's test/clojure/jdk-extra/java-xml.edn).
+;; The roots are §3's A15: JAXP's two factories, the implementations JAXP's FactoryFinder names by default (a
+;; Class.forName of a string: j2g cannot see it, so they are roots) and Xerces' XInclude handler (log4j-core's
+;; XmlConfiguration asks setXIncludeAware(true) for generic.log4jtest.xml). The cut is A3's over jdk26u's sources at the
+;; platform's pin with --patch-module java.xml=TREE -Xprefer:source. The variants are javac's tool world's two java.xml
+;; ones (no context class loader in FactoryFinder's lookups; the JDK catalog read as a resource), as the pending
+;; program test/programs-pending/xml names them. bin/read-xml-g2 reads it (front, nread; --chunk 200). The same
+;; :jdk-extra entry is what plan/tests-g2.edn takes for M3 and job 7.
+{:java {:release 25
+        :jdk-extra [{:module "java.xml"
+                     :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                       "javax.xml.parsers.SAXParserFactory"
+                                       "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                       "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                       "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+                     :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                                "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]}}

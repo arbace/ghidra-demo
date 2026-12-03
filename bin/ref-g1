@@ -26,16 +26,18 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
 java=$JDK_HOME/bin/java
 javac=$JDK_HOME/bin/javac
+# REF_G1_LIB=1: sourced by bin/ref-g2 for its functions (no JDK probed, no step run, nothing made here)
+if [ -z "${REF_G1_LIB:-}" ]; then
 [ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g1: no JDK at $JDK_HOME" >&2; exit 1; }
 v=$("$java" -version 2>&1 | sed -n '1s/^[^"]*"\([0-9]*\).*/\1/p')
 [ "$v" = 26 ] || { echo "ref-g1: $JDK_HOME is Java $v, not 26" >&2; exit 1; }
+fi
 src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
 m2=$ARBACE_GHIDRA_STORE/deps/maven
 work=${REF_G1_WORK:-$ARBACE_GHIDRA_STORE/work/g1}
 ref=$repo/ref
 min_gib=${REF_G1_MIN_GIB:-16}
-mkdir -p "$work" "$ref"
-work=$(cd "$work" && pwd)
+if [ -z "${REF_G1_LIB:-}" ]; then mkdir -p "$work" "$ref"; work=$(cd "$work" && pwd); fi
 
 log() { echo "ref-g1: $*" >&2; }
 wait_mem() {
@@ -591,6 +593,7 @@ print(open(out).read())
 PY
 }
 
+[ -z "${REF_G1_LIB:-}" ] || return 0
 steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(antlr compile sleigh junit controls)
 "$repo/bin/fetch-deps" --check >&2
 "$repo/bin/fetch-ghidra" --check >&2

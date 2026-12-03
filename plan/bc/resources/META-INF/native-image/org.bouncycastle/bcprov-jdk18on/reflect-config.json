@@ -1,0 +1,13 @@
+[
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.symmetric.AES$Mappings", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$Mappings", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyPairGeneratorSpi", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA512", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.symmetric.AES$ECB", "methods": [{"name": "<init>", "parameterTypes": []}]},
+  {"condition": {"typeReachable": "org.bouncycastle.jce.provider.BouncyCastleProvider"}, "name": "org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$PBKDF", "methods": [{"name": "<init>", "parameterTypes": []}]}
+]

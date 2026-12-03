@@ -1,0 +1,65 @@
+#!/bin/bash
+# bin/run-g2 STEP...: G2's medium steps over the G2 test program (plan/G2.md §6.2), bin/test-g2 plan's program.edn (DB's
+# and Generic's tests, bouncycastle as sources, java.xml as the world's extension by :jdk-extra, A15). STEPs:
+#   analyze   M3: the program read as --build-program reads it (Arbace's bin/java-project read, --no-classes,
+#             JAVA_PROJECT_CHUNK default 200), then bin/j2g --program --analyze-only over its forms with the program's
+#             resources and outside.args (the :outside declarations, then :jdk-extra's --variants), the entry RefJUnitG2,
+#             J2G_MISSING (RUN_G2_MISSING, default the program's own packages and java.xml's) for :missing: the analysis
+#             failures, the stubs, the memory and the time, before the build; WORK/analyze/report.edn,
+#             results/analyze-g2.edn's numbers written by hand. Medium (G1's took 46 min at 6.25 GiB)
+#   rank      A14: Arbace's bin/j2g-rank over the analyze report and the reference's class logs (R2:
+#             ref/junit-closure-g2-jdk26.edn, bin/ref-g2 junit) into WORK/rank.edn; refused while R2 is not recorded
+# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE (javac's tool),
+# ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, JDK (jdk26u's git tree at the platform's pin, default /root/jdk26u), RUN_G2_WORK
+# (default the store's work/run-g2), TEST_G2_WORK (bin/test-g2's, where its plan is made).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+work=${RUN_G2_WORK:-$ARBACE_GHIDRA_STORE/work/run-g2}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+missing=${RUN_G2_MISSING:-'^(db|generic|ghidra|util|utilities|help|resources|log|junit|org/junit|org/hamcrest|org/apache|com/google|org/bouncycastle|javax/xml|org/xml|org/w3c|com/sun/org/apache|jdk/xml|RefJUnit)'}
+log() { echo "run-g2: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --root jdk26u=${JDK:-/root/jdk26u} --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+
+step_analyze() {
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }
+  "$repo/bin/fetch-deps" --check >&2 || return 1
+  local d=$work/program jp=$work/java-project t0=$SECONDS
+  TEST_G2_WORK=$work "$repo/bin/test-g2" plan >&2
+  # the read as --build-program makes it, then j2g's analysis alone over its forms and resources
+  JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-200} "$arbace/bin/java-project" read "$d/program.edn" "$jp" --no-classes $(java_args) \
+    > "$work/analyze-read.log" 2>&1 || { tail -20 "$work/analyze-read.log" >&2; log "analyze: the read failed ($work/analyze-read.log)"; return 1; }
+  log "analyze: read in $((SECONDS - t0)) s"
+  local res=() a
+  for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  # the plan's :outside (A8, A8b) and :jdk-extra's variants (A15), as --build-program passes them
+  if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
+  (cd "$arbace" && J2G_MISSING=$missing /usr/bin/time -v bin/j2g --program --entry RefJUnitG2 \
+     --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
+    > "$work/analyze.log" 2>&1 || true
+  grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true
+  [ -f "$work/analyze/report.edn" ] || { log "analyze: no report ($work/analyze.log)"; return 1; }
+  log "analyze: $work/analyze/report.edn ($((SECONDS - t0)) s in all)"
+}
+
+step_rank() {
+  local r=$repo/ref/junit-closure-g2-jdk26.edn
+  [ -f "$work/analyze/report.edn" ] || { log "rank: no analyze report (bin/run-g2 analyze)"; return 1; }
+  [ -f "$r" ] || { log "rank: no reference class logs $r (R2: bin/ref-g2 junit, the main host's)"; return 1; }
+  "$arbace/bin/j2g-rank" "$work/rank.edn" "$work/analyze/report.edn" "$r" >&2
+  log "rank: $work/rank.edn"
+}
+
+for s in "$@"; do
+  case $s in
+    analyze) step_analyze ;;
+    rank) step_rank ;;
+    *) usage ;;
+  esac
+done

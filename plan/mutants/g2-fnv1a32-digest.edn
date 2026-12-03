@@ -1,0 +1,16 @@
+;; G2's M4 (plan/G2.md §6.2; Arbace's A20, GH20 (a)): the sensitivity control's mutant record, for Arbace's
+;; bin/arbace-go --build-program WORK/program --mutant plan/mutants/g2-fnv1a32-digest.edn over job 7's kept program
+;; (bin/test-g2 build keeps it: ARBACE_PROGRAM_KEEP=1, programs/junitg2/j2g/prog). DRAFT, written before the kept program
+;; exists: :package, :receiver and :func follow J2G-SPEC §4.4's names (a program class's package is arbace/lang, names.ae's
+;; pkg-of; the method digest(byte[],int,int)int mangled Digest_B1_I_I__I) and are to be confirmed against j2g/prog; no
+;; :sha256 yet (optional): the first --mutant run's applied record (.mutant.edn, :before-sha256) gives it, then pinned here.
+;; Target: generic.hash.FNV1a32MessageDigest's digest(byte[],int,int), which MessageDigest.digest() calls. In the pinned
+;; tree only FNV1a32MessageDigestFactory and generic.hash.FNV1a32MessageDigestTest name the class, so the mutant must fail
+;; that class's testBasicValues and testLongEquivalence (each digests through it) and leave the other 139 classes'
+;; verdicts as the original's: a narrow control (the panic is reached only by the test that measures the hash).
+{:name "g2-fnv1a32-digest"
+ :package "arbace/lang"
+ :receiver "FNV1a32MessageDigest"
+ :func "Digest_B1_I_I__I"
+ :rewrite :panic
+ :why "FNV1a32MessageDigest.digest(byte[],int,int) panics: FNV1a32MessageDigestTest's digesting methods must fail, no other class's verdict changes"}

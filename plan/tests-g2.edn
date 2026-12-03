@@ -1,0 +1,66 @@
+;; G2's tests (plan/G2.md §5): what the G2 test program takes of plan/softwaremodeling.edn and adds to it, which bin/test-g2 plan
+;; merges into the program's program.edn. Data only.
+;;
+;; - :keep-modules: the base plan's modules kept, DB's transitive :deps (unchanged, so the read's cache is G1's).
+;; - :main-class: bin/ref-g2.d/junit/RefJUnitG2, the reference's own listener (G1's RefJUnit, and a last line naming the modules
+;;   the Application found): RefJUnitG2 OUT CLASS, one EDN line a method into OUT; one run a class (Gradle's forkEvery = 1), the
+;;   classes plan/tests-g2.classes (bin/census-g2's: DB's and Generic's).
+;; - :properties: bin/ref-g2 junit's -D options, their paths relative to the run's working directory (WORK/junit-tmp; the
+;;   private copy of Ghidra's tree WORK/junit-tree, bin/test-g2 classpath). java.class.path names the Gradle layout's
+;;   directories inside the private tree's modules (build/classes/java/{test,main}, build/resources/{test,main}), so that
+;;   GhidraApplicationLayout and ClasspathFilter find the same modules as the reference, whose class path has the same
+;;   directories, filled (plan/G2.md §1.7, §4.2). One path for both sets: DB's test runtime path with Generic's test
+;;   classes (Generic's tests see DB's module too, on both sides; a decision of this plan, not Gradle's per-project path).
+;; - :replace: Generic's binary junit and hamcrest jars out (its compileOnly class path): JUnit and both hamcrests are
+;;   modules of sources (A10), which Generic depends on as its compileOnly does, hamcrest 2.2 first.
+;; - :add-modules: hamcrest 2.2 from its sources jar (with the demo's variant patches/hamcrest-2.2-javac.patch, a candidate for
+;;   the user's decision: plan/G2.md §10), before hamcrest-core 1.3 in the plan's order, as the reference's class
+;;   path has them (GH14 (a): a class of both is hamcrest 2.2's, Arbace's A16, WORK/classes.shadowed); JUnit 4.13.2 and
+;;   hamcrest-core 1.3 with Arbace's two variants (test/programs/junit4/patches/; JUnit compiled against hamcrest-core
+;;   1.3, as Maven resolves it); Generic's and DB's test sets; the listener.
+;; - bouncycastle (GH16 (a), plan/BC.md): Generic's three binary jars out, bcprov, bcutil and bcpkix 1.86 modules of sources in
+;;   their place (:add-module-files, plan/bc/modules.edn, made by bin/bc-roots), each cut by A3 from Ghidra's names and, for
+;;   bcprov, BouncyCastleProvider's $Mappings and service classes ghidra.net reaches on "BC", which the provider loads by
+;;   name: rooted for j2g by bcprov's resources, plan/bc/resources' native-image reflect-config.json (A6).
+;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
+;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
+;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
+{:name "junitg2"
+ :main-class RefJUnitG2
+ :keep-modules ["log4j-api" "log4j-core" "guava" "Utility" "Generic" "DB"]
+ :classes "tests-g2.classes"
+ :properties {"java.class.path" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/DB/build/classes/java/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/classes/java/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/resources/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/DB/build/classes/java/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/classes/java/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/resources/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Utility/build/classes/java/main"
+              "log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+              "ghidra.test.property.batch.mode" "true"
+              "ghidra.test.property.parallel.mode" "false"
+              "ghidra.test.property.output.dir" "out"
+              "ghidra.test.property.report.dir" "report"
+              "SystemUtilities.isTesting" "true"
+              "machine.name" "ref-g2"
+              "java.io.tmpdir" "."
+              "user.home" "home"
+              "user.data.dir" "home/.ghidra/.ghidra-ref-g2-Test"
+              "cpu.core.override" "8"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"
+              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"}
+ :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"
+                                         "org.bouncycastle:bcpkix-jdk18on:1.86" "org.bouncycastle:bcprov-jdk18on:1.86"
+                                         "org.bouncycastle:bcutil-jdk18on:1.86"]
+                      :add-deps ["hamcrest" "junit" "bcprov" "bcpkix"]}}
+ :add-module-files ["bc/modules.edn"]
+ :jdk-extra-from "xml-g2.edn"
+ :add-modules
+ [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
+   :patches ["$repo/patches/hamcrest-2.2-javac.patch"]}
+  {:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
+   :patches ["$arbace/test/programs/junit4/patches/hamcrest-core-1.3-javac.patch"]}
+  {:name "junit" :artifact "junit:junit:4.13.2" :deps ["hamcrest-core"]
+   :patches ["$arbace/test/programs/junit4/patches/junit-4.13.2-jdk18.patch"]}
+  {:name "Generic.test" :src ["$ghidra/Ghidra/Framework/Generic/src/test/java"]
+   :resources ["$ghidra/Ghidra/Framework/Generic/src/test/resources"]
+   :deps ["Generic" "hamcrest" "junit"]}
+  {:name "DB.test" :src ["$ghidra/Ghidra/Framework/DB/src/test/java"] :deps ["DB" "hamcrest" "junit"]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g2.d/junit"] :deps ["junit" "log4j-api" "Generic"]}]}

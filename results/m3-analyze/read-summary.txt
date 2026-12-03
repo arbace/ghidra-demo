@@ -1,0 +1,8 @@
+  bcprov: forms: 1248 Java files, 1248 converted, 0 failed, 0 javac errors (52 s, 7 processes, peak 1.45 GiB)
+  bcutil: forms: 38 Java files, 38 converted, 0 failed, 0 javac errors (2 s, 1 process, peak 0.80 GiB)
+  bcpkix: forms: 98 Java files, 98 converted, 0 failed, 0 javac errors (3 s, 1 process, peak 0.96 GiB)
+  Generic: forms: 437 Java files, 437 converted, 0 failed, 0 javac errors (21 s, 3 processes, peak 1.71 GiB)
+  DB: forms: 97 Java files, 97 converted, 0 failed, 0 javac errors (7 s, 1 process, peak 1.19 GiB)
+  Generic.test: forms: 89 Java files, 89 converted, 0 failed, 0 javac errors (10 s, 1 process, peak 1.77 GiB)
+  DB.test: forms: 22 Java files, 22 converted, 0 failed, 0 javac errors (6 s, 1 process, peak 1.19 GiB)
+  refjunit: forms: 2 Java files, 2 converted, 0 failed, 0 javac errors (3 s, 1 process, peak 0.97 GiB)

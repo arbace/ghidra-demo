@@ -11,6 +11,8 @@ import org.junit.runner.*;
 import org.junit.runner.notification.*;
 
 public class RefJUnit {
+  // G2's hook (bin/ref-g2.d/junit/RefJUnitG2.java): called with OUT and the class after the run, before OUT is closed
+  public static java.util.function.BiConsumer<PrintWriter, String> after;
   static String q(String s) {
     if (s == null) return "nil";
     StringBuilder b = new StringBuilder("\"");
@@ -70,6 +72,7 @@ public class RefJUnit {
     Result r = core.run(c);
     System.setOut(real);
     real.println("junit: " + cls + " run " + r.getRunCount() + " failed " + r.getFailureCount() + " ignored " + r.getIgnoreCount());
+    if (after != null) after.accept(out, cls);
     out.close();
     System.exit(0);
   }

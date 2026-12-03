@@ -1,0 +1,8 @@
+;; A14's ranking (bin/j2g-rank): each run's stubs on its path by cause, and the causes ranked by the runs that meet
+;; them alone (:sole), then by the runs that meet them (:runs). Written by bin/j2g-rank.
+{:runs 2 :blocked 1
+ :ranking
+ [{:cause [:world "a method not in the closed world"], :runs 1, :sole 1, :classes ["com/sun/crypto/provider/GaloisCounterMode"]}]
+ :per-run
+ [{:run "control-gcm.txt", :loaded 2, :causes {[:world "a method not in the closed world"] ["com/sun/crypto/provider/GaloisCounterMode"]}}
+  {:run "control-clean.txt", :loaded 1, :causes {}}]}
