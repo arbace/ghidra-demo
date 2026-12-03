@@ -18,6 +18,16 @@
 ;;   jdk26u's GetField.get; the root $arbace is Arbace's checkout); the listener; SoftwareModeling's test and test.slow
 ;;   sets with the test resources. The reference's class path also had hamcrest 2.2 first; no class of G1's 34 nor
 ;;   Generic's main sources names a hamcrest type, so it is left out (JUnit 4.13.2 does not compile against it).
+;; - SoftwareModeling's msv, xsdlib and isorelax binary jars taken out of its class path, and four modules of sources in
+;;   their place, with java.xml as :jdk-extra (Arbace's A15): exactly plan/g3.edn's on G3's branch g3a (1068a89; plan/G3.md §5,
+;;   §8, GX1 (a), GX2), the same coordinates, :resources, :deps and :closure, no patches. msv is msv:msv:20050913-r1680, trunk
+;;   r1680, cut from com.sun.msv.verifier.jarv.TheFactoryImpl; xsdlib, isorelax and relaxngDatatype whole (:optional ["**"]),
+;;   from their own releases; the sources jars are bin/fetch-msv-sources's (g3a; pin/msv-sources.edn), in the store's
+;;   deps/maven. java.xml cut from G2's five roots with its two variants. Why (job 4's round 2, plan/G1.md §13): SolverTest's
+;;   Application configures log4j from XML (java.xml's DOM and XInclude), then SleighLanguageProvider's SleighLanguageValidator
+;;   validates the .ldefs and .pspec files by msv's RELAX NG (SAX); as binary jars and outside the world both were stubs.
+;;   Here, not in plan/softwaremodeling.edn: job 3's (SleighCompile) and G3's worlds are unchanged (G3 adds the same by
+;;   plan/g3.edn).
 {:main-class RefJUnit
  :properties {"java.class.path" "$work/junit-cp"
               "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
@@ -37,9 +47,17 @@
               "user.language" "en"
               "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"}
  :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"]
-                      :add-deps ["junit"]}}
+                      :add-deps ["junit"]}
+           "SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
+                               :add-deps ["msv" "xsdlib" "isorelax"]}}
  :add-modules
- [{:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
+ [{:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar
+   :deps ["xsdlib" "isorelax" "relaxngDatatype"]
+   :closure {:roots ["com.sun.msv.verifier.jarv.TheFactoryImpl"]}}
+  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
+  {:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
    :patches ["$arbace/test/programs/junit4/patches/hamcrest-core-1.3-javac.patch"]}
   {:name "junit" :artifact "junit:junit:4.13.2" :deps ["hamcrest-core"]
    :patches ["$arbace/test/programs/junit4/patches/junit-4.13.2-jdk18.patch"]}
@@ -48,4 +66,12 @@
    :deps ["SoftwareModeling" "junit"]}
   {:name "SoftwareModeling.test-slow" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test.slow/java"]
    :deps ["SoftwareModeling.test"]}
-  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit"] :deps ["junit" "log4j-api"]}]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit"] :deps ["junit" "log4j-api"]}]
+ :jdk-extra [{:module "java.xml"
+              :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                "javax.xml.parsers.SAXParserFactory"
+                                "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+              :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                         "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]}

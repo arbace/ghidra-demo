@@ -88,6 +88,7 @@ for name, rep in add[K('replace')].items():
     md[K('artifacts')] = [a for a in md.get(K('artifacts'), []) if a[1] not in rm]
     md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
 j[K('modules')] = mods + add[K('add-modules')]
+if K('jdk-extra') in add: j[K('jdk-extra')] = add[K('jdk-extra')]
 out[K('java')] = j
 open(sys.argv[3], 'w').write(';; Made by bin/test-g1 plan from plan/softwaremodeling.edn and plan/tests-g1.edn: not to be edited.\n' + write(out) + '\n')
 PY
