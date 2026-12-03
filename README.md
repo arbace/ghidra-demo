@@ -21,6 +21,11 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   (JUnit 4, hamcrest), with the transitive ones Gradle's compile class path resolves: each artifact's role, the
   modules that declare it, its licence; jar, sources jar and POM pinned by size and SHA-256. `bin/fetch-deps
   [--check|--record]`.
+- `pin/msv-sources.edn` (GX1): the sources of xsdlib, isorelax and relaxngDatatype 20050913, which Maven Central lacks, from
+  their projects' own releases (four archives pinned by size and SHA-256, with the archives' licences and copies of the binary
+  jars checked); `bin/fetch-msv-sources [--check|--record|--prove]` fetches them into the store's `deps/msv-sources/` and makes
+  the three sources jars in `deps/maven/` (`bin/fetch-deps` runs it); `--prove` writes `ref/msv-sources-proof.edn`.
+  Licences: `LICENSES.md`.
 - The store (never committed): `ARBACE_GHIDRA_STORE`, by default the directory holding this clone when it is Arbace's
   `.tmp/ghidra/repo` (else `/root/arbace/.tmp/ghidra`): `src/` the tarball and its tree, `deps/maven/` the artifacts in
   Maven's layout.
@@ -114,4 +119,11 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   - **The three-way check.** 3,947 of 3,984 positions agree with AX4c, and the 37 others are classed (APX, FWAIT).
   - **The run.** The program plan and `bin/run-g3` are written; its build is a night slot. Its judge passes the JDK's own
     second run, 88 of 88, with both controls failing.
-  - **Open:** GX1, the sources of msv's three binary-only companions.
+  - **GX1, decided (a), the user 2026-12-03:** the sources of msv's three binary-only companions, from their projects' own
+    releases: msv's trunk r1680 on GitHub (xmlark/msv) for xsdlib, and SourceForge's ISO-RELAX 2003_01_08 and RELAX NG
+    datatype 2001_10_11 (`pin/msv-sources.edn`, `bin/fetch-msv-sources`, which `bin/fetch-deps` runs; licences in
+    `LICENSES.md`). The proof compiles them by jdk26u's javac and holds each class to the binary jar's
+    (`ref/msv-sources-proof.edn`). relaxngDatatype is 16/16 equal, isorelax 52/58 (6 left out on purpose, not loaded), and
+    xsdlib 118/118. All 48 classes the runs load are equal, and the negative control fails as it must.
+  - **Open:** GX2, msv's own module. Maven Central's sources jar differs from msv-20050913.jar in 9 classes (7 loaded),
+    while r1680's sources are 516 of 516 equal (plan/G3.md §8).

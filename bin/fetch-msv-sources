@@ -1,0 +1,157 @@
+#!/bin/bash
+# bin/fetch-msv-sources [--check | --record | --prove]: GX1's sources (pin/msv-sources.edn; plan/G3.md §8), the sources of the
+# three libraries Ghidra 12.2 pins as binary jars alone (xsdlib, isorelax, relaxngDatatype 20050913), from their projects' own
+# origins, into the store's deps/msv-sources/ID/FILE (one directory an archive; nothing in them is run), and the three sources
+# jars made from them into the store's deps/maven/ beside the binary jars (where plan/g3.edn's modules read them, A2).
+#   (default)  fetches each archive that is missing, checks every archive's size and SHA-256 (a download that differs is
+#              deleted and the run fails), checks that the archives' own copies of the binary jars are pin/maven.edn's,
+#              makes the sources jars and checks them against the pin
+#   --check    no network: the same checks, the sources jars made again and compared
+#   --record   (by hand) the sources jars' sizes and digests written into the pin
+#   --prove    the proof (light: three javac runs, seconds): the sources jars unpacked into the store's work/gx1, compiled
+#              by the JDK's javac (--release 8 -g, the oldest target the JDK keeps), each class held to the binary jar's as
+#              data (bin/lib/gx1.py compare: members, the code's references and constants, lines), the classes the JDK runs
+#              of G3 load (ref/msv-loaded-jdk26.txt, from bin/ref-g3's class logs) all required equal; then the negative
+#              control: one string constant of a loaded class's source changed must make that class differ. Writes
+#              ref/msv-sources-proof.edn
+# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk, never the system default.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+pin=$repo/pin/msv-sources.edn
+adir=$ARBACE_GHIDRA_STORE/deps/msv-sources
+mvn=$ARBACE_GHIDRA_STORE/deps/maven
+mode=fetch
+case "${1:-}" in --check) mode=check ;; --record) mode=record ;; --prove) mode=prove ;; "") ;; *) sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2 ;; esac
+log() { echo "fetch-msv-sources: $*" >&2; }
+py() { python3 -I "$repo/bin/lib/gx1.py" "$@"; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+field() { sed -n "s/.*:$1 \"\\([^\"]*\\)\".*/\\1/p" <<<"$2"; }
+bad=0
+
+# the archives
+while IFS= read -r l; do
+  id=$(field id "$l"); f=$(field file "$l"); url=$(field url "$l"); want=$(field sha256 "$l")
+  size=$(sed 's/.*:size \([0-9]*\).*/\1/' <<<"$l")
+  d=$adir/$id; mkdir -p "$d"
+  if [ ! -f "$d/$f" ]; then
+    if [ $mode = check ] || [ $mode = prove ]; then log "missing $id/$f"; bad=$((bad+1)); continue; fi
+    log "fetching $url"
+    curl -sS -f -L -o "$d/.$f.part" "$url" || { rm -f "${d:?}/.${f:?}.part"; log "cannot fetch $url"; bad=$((bad+1)); continue; }
+    mv "$d/.$f.part" "$d/$f"
+  fi
+  s=$(stat -c %s "$d/$f"); h=$(sha "$d/$f")
+  if [ "$s" != "$size" ] || [ "$h" != "$want" ]; then
+    log "$id/$f: size $s sha256 $h, pinned size $size sha256 $want: refused (deleted)"; rm -f "${d:?}/${f:?}"; bad=$((bad+1))
+  fi
+done < <(grep -o '{:id "[^"]*" [^}]*}' "$pin")
+[ $bad = 0 ] || { log "$bad archives refused or missing"; exit 1; }
+
+# the archives' own copies of the binary jars, the proof's class path and the licences
+while IFS= read -r l; do
+  a=$(field archive "$l"); m=$(field member "$l"); want=$(field sha256 "$l")
+  h=$(py member "$adir" "$a" "$m" | sha256sum | cut -d' ' -f1)
+  [ "$h" = "$want" ] || { log "$a!$m: sha256 $h, pinned $want"; bad=$((bad+1)); }
+done < <(grep -o '{:archive "[^"]*" :member "[^"]*" :sha256 "[^"]*"' "$pin")
+for j in isorelax relaxngDatatype; do
+  p=msv/$j/20050913/$j-20050913.jar
+  want=$(grep -o "{:path \"$p\" [^}]*" "$repo/pin/maven.edn" | sed 's/.*:sha256 "\([0-9a-f]*\)".*/\1/')
+  grep -q "\"$want\"" "$pin" || { log "pin/maven.edn's $p ($want) is not the archives' copy"; bad=$((bad+1)); }
+done
+[ $bad = 0 ] || exit 1
+
+# the sources jars
+made=$(py make-jars "$adir" "$mvn")
+if [ $mode = record ]; then
+  cp "$pin" "$pin.new"
+  while read -r p s h n _; do
+    sed -i "s|{:path \"$p\" \\(:from \"[^\"]*\"\\) :size [0-9]* :sha256 \"[0-9a-f]*\"}|{:path \"$p\" \\1 :size $s :sha256 \"$h\"}|" "$pin.new"
+  done <<<"$made"
+  mv "$pin.new" "$pin"; log "recorded the sources jars into pin/msv-sources.edn"; exit 0
+fi
+while read -r p s h n _; do
+  l=$(grep -o "{:path \"$p\" [^}]*}" "$pin")
+  [ "$(field sha256 "$l")" = "$h" ] && [ "$(sed 's/.*:size \([0-9]*\).*/\1/' <<<"$l")" = "$s" ] \
+    || { log "$p: made size $s sha256 $h, pinned $(field sha256 "$l")"; bad=$((bad+1)); }
+done <<<"$made"
+[ $bad = 0 ] || exit 1
+log "4 archives and 3 sources jars equal to the pin"
+[ $mode = prove ] || exit 0
+
+# ---------------------------------------------------------------- the proof
+JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+javac=$JDK_HOME/bin/javac
+[ -x "$javac" ] || { log "no JDK at $JDK_HOME"; exit 1; }
+w=$ARBACE_GHIDRA_STORE/work/gx1
+rm -rf "${w:?}"; mkdir -p "$w"/{src,classes,jar,cp}
+for j in xsdlib isorelax relaxngDatatype; do
+  (mkdir -p "$w/src/$j" && cd "$w/src/$j" && unzip -q "$mvn/msv/$j/20050913/$j-20050913-sources.jar")
+  (mkdir -p "$w/jar/$j" && cd "$w/jar/$j" && unzip -q "$mvn/msv/$j/20050913/$j-20050913.jar")
+done
+py extract-member "$adir" msv-r1680 shared/lib/xercesImpl.jar "$w/cp/xercesImpl.jar"
+py extract-member "$adir" msv-r1680 shared/lib/ant.jar "$w/cp/ant.jar"
+py extract-member "$adir" msv-r1680 shared/lib/resolver.jar "$w/cp/resolver.jar"
+jc() { "$javac" -J-XX:-UsePerfData -J-Xmx1g --release 8 -g -nowarn -proc:none -encoding ISO-8859-1 -Xlint:none "$@" 2>&1 | grep -v '^Note: ' || true; }
+# isorelax: jp.gr.xml.relax.swift needs the Swift RELAX Verifier (no pin holds it); org.iso_relax.jaxp's
+# ValidatingDocumentBuilderFactory extends JAXP 1.1's DocumentBuilderFactory, whose abstract getFeature (JAXP 1.3, Java 5)
+# it does not implement: both left out, listed as :expected-absent
+EXPECTED_ABSENT=(jp/gr/xml/relax/swift/ org/iso_relax/jaxp/ValidatingDocumentBuilderFactory)
+(cd "$w/src/relaxngDatatype" && find . -name '*.java' | sort > ../relaxngDatatype.list)
+(cd "$w/src/isorelax" && find . -name '*.java' | grep -v '/jp/gr/xml/relax/swift/\|/ValidatingDocumentBuilderFactory.java' | sort > ../isorelax.list)
+(cd "$w/src/xsdlib" && find . -name '*.java' | sort > ../xsdlib.list)
+(cd "$w/src/relaxngDatatype" && jc -d "$w/classes/relaxngDatatype" @../relaxngDatatype.list)
+(cd "$w/src/isorelax" && jc -cp "$w/cp/ant.jar" -d "$w/classes/isorelax" @../isorelax.list)
+(cd "$w/src/xsdlib" && jc -cp "$w/classes/relaxngDatatype:$w/cp/xercesImpl.jar" -d "$w/classes/xsdlib" @../xsdlib.list)
+# msv itself, beside them (not GX1's question: G1 reads its sources jar from Maven Central): that jar's sources, and r1680's
+mcp=$w/classes/xsdlib:$w/classes/isorelax:$w/classes/relaxngDatatype:$w/cp/xercesImpl.jar:$w/cp/resolver.jar
+(mkdir -p "$w/src/msv-maven" && cd "$w/src/msv-maven" && unzip -q "$mvn/msv/msv/20050913/msv-20050913-sources.jar")
+(mkdir -p "$w/jar/msv" && cd "$w/jar/msv" && unzip -q "$mvn/msv/msv/20050913/msv-20050913.jar")
+py extract-tree "$adir" msv-r1680 msv/src/ "$w/src/msv-r1680" >/dev/null
+for v in msv-maven msv-r1680; do
+  (cd "$w/src/$v" && find . -name '*.java' | sort > "../$v.list" && jc -cp "$mcp" -d "$w/classes/$v" "@../$v.list")
+done
+loaded=$repo/ref/msv-loaded-jdk26.txt
+rw=${REF_G3_WORK:-$ARBACE_GHIDRA_STORE/work/g3/ref}
+if ls "$rw"/run1/*.classload >/dev/null 2>&1; then
+  { echo "# the classes of msv, xsdlib, isorelax and relaxngDatatype the JDK runs of G3 load (bin/ref-g3 export's class logs, both languages)"
+    cat "$rw"/run1/*.classload | grep -o '\] \(org\.relaxng\|org\.iso_relax\|com\.sun\.msv\.\|jp\.gr\.xml\|com\.sun\.xml\.util\)[^ ]*' \
+      | sed 's/^\] //' | sort -u; } > "$loaded"
+fi
+grep -v '^#' "$loaded" > "$w/loaded.txt"
+rc=0
+for j in relaxngDatatype isorelax xsdlib; do
+  ea=(); if [ $j = isorelax ]; then for e in "${EXPECTED_ABSENT[@]}"; do ea+=(--expected-absent "$e"); done; fi
+  py compare "$w/jar/$j" "$w/classes/$j" "$w/$j.edn" "$j" --loaded "$w/loaded.txt" "${ea[@]}" || rc=1
+done
+py compare "$w/jar/msv" "$w/classes/msv-r1680" "$w/msv-r1680.edn" "msv (r1680's msv/src)" --loaded "$w/loaded.txt" || rc=1
+# Maven Central's msv-20050913-sources.jar is not the binary jar's source: recorded, not required
+py compare "$w/jar/msv" "$w/classes/msv-maven" "$w/msv-maven.edn" "msv (Maven Central's msv-20050913-sources.jar)" --loaded "$w/loaded.txt" || true
+# the negative control: DatatypeLibraryLoader's "META-INF/services/" made "META-INF/servicez/"
+cp -a "$w/src/relaxngDatatype" "$w/src/control"; cp -a "$w/classes/relaxngDatatype" "$w/classes/control"
+f=$w/src/control/org/relaxng/datatype/helpers/DatatypeLibraryLoader.java
+grep -q '"META-INF/services/"' "$f" || { log "control: the constant is not in $f"; exit 1; }
+sed -i 's|"META-INF/services/"|"META-INF/servicez/"|' "$f"
+(cd "$w/src/control" && jc -cp "$w/classes/control" -d "$w/classes/control" org/relaxng/datatype/helpers/DatatypeLibraryLoader.java)
+if py compare "$w/jar/relaxngDatatype" "$w/classes/control" "$w/control.edn" control --loaded "$w/loaded.txt" > "$w/control.out"; then
+  log "control: the changed constant was not seen: the proof is broken"; rc=1; ctl=false
+else
+  ctl=true; log "control: $(grep -c ':result :differs' "$w/control.edn") class differs with the changed constant, as it must"
+fi
+{
+  echo ";; GX1's proof (plan/G3.md §8; bin/fetch-msv-sources --prove): the sources jars made from pin/msv-sources.edn's archives,"
+  echo ";; compiled by jdk26u's javac (--release 8 -g; the jars' classes are 45.3 and 46.0, a 2001-2005 javac's, so no byte can match),"
+  echo ";; each class held to the binary jar's as data by bin/lib/gx1.py compare (its header: what is compared and each"
+  echo ";; normalization, every one an old compiler's idiom). :loaded the classes the JDK runs of G3 load (ref/msv-loaded-jdk26.txt)."
+  echo "{:jdk \"$("$JDK_HOME/bin/java" -XX:-UsePerfData -version 2>&1 | head -1 | sed 's/"/\\"/g')\""
+  echo " :javac [\"--release\" \"8\" \"-g\" \"-proc:none\" \"-encoding\" \"ISO-8859-1\"]"
+  echo " :expected-absent {\"jp.gr.xml.relax.swift.*\" \"needs the Swift RELAX Verifier, which no pin holds; not loaded by the runs\""
+  echo "                   \"org.iso_relax.jaxp.ValidatingDocumentBuilderFactory\" \"written against JAXP 1.1: misses getFeature, abstract since JAXP 1.3; not loaded by the runs\"}"
+  echo " :msv \"beside GX1: msv's own jar against r1680's msv/src (required equal) and against Maven Central's msv-20050913-sources.jar, which G1 reads (recorded: it is not the jar's source)\""
+  echo " :control {:changed \"org.relaxng.datatype.helpers.DatatypeLibraryLoader's \\\"META-INF/services/\\\"\" :fails $ctl}"
+  echo " :libraries"
+  echo " ["
+  for j in relaxngDatatype isorelax xsdlib msv-r1680 msv-maven; do grep -v '^;;' "$w/$j.edn" | sed 's/^/  /'; done
+  echo " ]}"
+} > "$repo/ref/msv-sources-proof.edn"
+log "proof: ref/msv-sources-proof.edn"
+exit $rc
