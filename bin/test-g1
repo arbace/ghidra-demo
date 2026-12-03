@@ -3,13 +3,14 @@
 # built by Arbace with JUnit 4.13.2 from its sources (A10) and run on the Go build, each method judged by its own
 # JUnit verdict against the JDK's run (ref/junit-softwaremodeling-jdk26.edn). STEPs:
 #   plan    WORK/program/program.edn: plan/softwaremodeling.edn with plan/tests-g1.edn's additions merged (the test
-#           program's :main-class, :properties, Generic's JUnit as a module, the added modules), :name junitg1
+#           program's :main-class, :properties with their paths made absolute under WORK, Generic's JUnit as a module, the
+#           added modules), :name junitg1
 #   build   Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
 #           executable WORK/junitg1. Heavy (one whole-program j2g): night
-#   classpath  WORK/junit-cp, the directory plan/tests-g1.edn's java.class.path names (relative to the working directory):
+#   classpath  WORK/junit-cp, the directory plan/tests-g1.edn's java.class.path names ($work/junit-cp, absolute):
 #           Ghidra/application.properties and SoftwareModeling's test resources, from the pinned tree (not committed)
 #   run     each class in its own process, as bin/ref-g1 junit: a private copy of Ghidra's tree (WORK/junit-tree), the
-#           working directory WORK/junit-tmp (the program's properties name both relative to it), RefJUnit OUT CLASS;
+#           working directory WORK/junit-tmp (the program's properties name both by absolute paths), RefJUnit OUT CLASS;
 #           each process started only while MemAvailable >= TEST_G1_MIN_GIB (8): results/junit-softwaremodeling-go.edn
 #   judge   every method's line against the reference's: the result (:pass for all 377 there) and what it wrote to
 #           System.out (size and SHA-256); then the negative control: the reference with one method's result changed
@@ -42,7 +43,7 @@ wait_mem() {
 
 step_plan() {
   mkdir -p "$work/program"
-  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/tests-g1.edn" "$work/program/program.edn" <<'PY'
+  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/tests-g1.edn" "$work/program/program.edn" "$work" "$top" <<'PY'
 # A small reader of the two plans' shapes (maps, vectors, strings, keywords, numbers, symbols), and the merge written
 # back as EDN: only what plan/tests-g1.edn's comment says it adds or replaces.
 import re, sys
@@ -74,7 +75,11 @@ def write(x, ind=0):
     return x[1]
 K = lambda k: ('sym', ':' + k)
 base = read(open(sys.argv[1]).read()); add = read(open(sys.argv[2]).read())
-out = {K('name'): ('str', 'junitg1'), K('main-class'): add[K('main-class')], K('properties'): add[K('properties')]}
+# the properties' paths absolute under WORK (plan/tests-g1.edn's comment): $work, $tmp (WORK/junit-tmp), $tree (WORK/junit-tree/TOP)
+work, top = sys.argv[4], sys.argv[5]
+subst = lambda v: v.replace('$tmp', work + '/junit-tmp').replace('$tree', work + '/junit-tree/' + top).replace('$work', work)
+props = {k: (('str', subst(v[1])) if v[0] == 'str' else v) for k, v in add[K('properties')].items()}
+out = {K('name'): ('str', 'junitg1'), K('main-class'): add[K('main-class')], K('properties'): props}
 j = base[K('java')]
 mods = j[K('modules')]
 for name, rep in add[K('replace')].items():

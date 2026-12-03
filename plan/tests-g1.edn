@@ -3,9 +3,11 @@
 ;;
 ;; - :main-class: bin/ref-g1.d/junit/RefJUnit, the reference's own listener (the same runner on both sides): RefJUnit OUT
 ;;   CLASS, one EDN line a method into OUT. One run a class, as Gradle's forkEvery = 1 and bin/ref-g1 junit.
-;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g1 junit's -D options, their paths relative to the run's
-;;   working directory, which is laid out as the reference's (WORK/junit-tmp the working directory, WORK/junit-tree the
-;;   private copy of Ghidra's tree): the same values as there. java.io.tmpdir "." is the reference's $tmp.
+;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g1 junit's -D options, absolute as there: bin/test-g1 plan
+;;   replaces $work with WORK, $tmp with WORK/junit-tmp (the run's working directory, the reference's $tmp) and $tree with
+;;   WORK/junit-tree/TOP (the private copy of Ghidra's tree), laid out as the reference's. Absolute because Ghidra requires it:
+;;   ApplicationUtilities.getSystemPropertyFile throws FileNotFoundException for a relative java.io.tmpdir (job 4's round 1,
+;;   2026-12-03: SolverTest's three Application tests; plan/G1.md §13). The executable is bound to its WORK.
 ;; - java.class.path: a real directory, WORK/junit-cp (bin/test-g1 classpath: Ghidra's Ghidra/application.properties and the test
 ;;   resources, made from the pinned tree, not committed), because GhidraApplicationLayout (SolverTest) resolves each class-path
 ;;   entry as a java.io.File and looks for application.properties in it or a parent; Arbace's own entries by name are no files.
@@ -17,17 +19,17 @@
 ;;   sets with the test resources. The reference's class path also had hamcrest 2.2 first; no class of G1's 34 nor
 ;;   Generic's main sources names a hamcrest type, so it is left out (JUnit 4.13.2 does not compile against it).
 {:main-class RefJUnit
- :properties {"java.class.path" "../junit-cp"
-              "log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+ :properties {"java.class.path" "$work/junit-cp"
+              "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
               "ghidra.test.property.batch.mode" "true"
               "ghidra.test.property.parallel.mode" "false"
-              "ghidra.test.property.output.dir" "out"
-              "ghidra.test.property.report.dir" "report"
+              "ghidra.test.property.output.dir" "$tmp/out"
+              "ghidra.test.property.report.dir" "$tmp/report"
               "SystemUtilities.isTesting" "true"
               "machine.name" "ref-g1"
-              "java.io.tmpdir" "."
-              "user.home" "home"
-              "user.data.dir" "home/.ghidra/.ghidra-ref-g1-Test"
+              "java.io.tmpdir" "$tmp"
+              "user.home" "$tmp/home"
+              "user.data.dir" "$tmp/home/.ghidra/.ghidra-ref-g1-Test"
               "cpu.core.override" "8"
               "java.awt.headless" "true"
               "file.encoding" "UTF8"
