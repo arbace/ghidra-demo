@@ -22,6 +22,8 @@
 ;;   their place (:add-module-files, plan/bc/modules.edn, made by bin/bc-roots), each cut by A3 from Ghidra's names and, for
 ;;   bcprov, BouncyCastleProvider's $Mappings and service classes ghidra.net reaches on "BC", which the provider loads by
 ;;   name: rooted for j2g by bcprov's resources, plan/bc/resources' native-image reflect-config.json (A6).
+;; - the libraries the JDK's runs load (plan/G2.md §11.4, bin/libs-g2): commons-lang3, commons-collections4 and commons-io as
+;;   modules of sources (jdom2 not: plan/G2.md §11.7) (plan/libs/modules.edn, G1's rule for guava), their binary jars out of Generic's :artifacts.
 ;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
 ;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
 ;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
@@ -48,9 +50,12 @@
               "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"}
  :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"
                                          "org.bouncycastle:bcpkix-jdk18on:1.86" "org.bouncycastle:bcprov-jdk18on:1.86"
-                                         "org.bouncycastle:bcutil-jdk18on:1.86"]
-                      :add-deps ["hamcrest" "junit" "bcprov" "bcpkix"]}}
- :add-module-files ["bc/modules.edn"]
+                                         "org.bouncycastle:bcutil-jdk18on:1.86"
+                                         "org.apache.commons:commons-lang3:3.20.0"
+                                         "org.apache.commons:commons-collections4:4.6.0"
+                                         "commons-io:commons-io:2.19.0"]
+                      :add-deps ["hamcrest" "junit" "bcprov" "bcpkix" "commons-lang3" "commons-collections4" "commons-io"]}}
+ :add-module-files ["bc/modules.edn" "libs/modules.edn"]
  :jdk-extra-from "xml-g2.edn"
  :add-modules
  [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
