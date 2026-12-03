@@ -1,0 +1,58 @@
+;; bin/g3-corpus.d/corpus.ae: G3's binary corpus (GH12) made by Arbace's assembly crop alone, in one process an architecture,
+;; evaluated on Arbace's stage 0 with ARBACE_PATH at an Arbace checkout (its arbace.asm.* namespaces, AX4 and AR4): each listed
+;; assembly file assembled into an ELF64 relocatable object (arbace.asm.amd64.obj, arbace.asm.arm64.obj: llvm-mc 23.1.5's
+;; bytes, by the crop's object check), each listed run test assembled and linked into a static executable as the crop's run
+;; check builds it (arbace.asm.link/build-tests: lld's layout), and, for amd64, every code section of each object and
+;; executable decoded by AX4c's decoder (arbace.asm.amd64.decode, LLVM's X86 disassembler rebuilt from the table) one
+;; instruction after another, as decode-all reads a byte stream. Demo glue: it calls Arbace's public functions, changes
+;; nothing of Arbace. Arguments: ARCH OBJ-LIST RUN-LIST MUSL-DIR OUT (lists NAME<tab>PATH).
+(ns g3.corpus
+  (:require [arbace.string :as str]
+            [arbace.asm.elf :as elf]))
+
+(defn- rows [lst] (for [l (str/split-lines (slurp lst)) :when (seq l)] (str/split l #"\t")))
+(defn- hex [bs] (apply str (map #(format "%02x" (bit-and (long %) 0xff)) bs)))
+(defn- write-bytes [^String path ^bytes b] (java.nio.file.Files/write (.toPath (java.io.File. path)) b (make-array java.nio.file.OpenOption 0)))
+
+(defn- ax4c
+  "AX4c's listing of the ELF64 file at PATH: SECTION<tab>OFFSET<tab>SIZE<tab>HEX<tab>TEXT a line, OFFSET in the section,
+  hexadecimal; TEXT LLVM's AT&T text, or <invalid>."
+  [path]
+  (let [d-all (requiring-resolve 'arbace.asm.amd64.decode/decode-all)
+        tbl (requiring-resolve 'arbace.asm.amd64.asm/table)
+        t* (requiring-resolve 'arbace.asm.amd64.asm/*t*)
+        pt* (requiring-resolve 'arbace.asm.amd64.print/*t*)
+        pinst (requiring-resolve 'arbace.asm.amd64.print/print-inst)
+        t (tbl)]
+    (with-bindings {t* t pt* t}
+      (apply str
+             (for [s (:sections (elf/read-file path))
+                   :when (pos? (bit-and (long (:flags s)) 0x4))
+                   :let [bs (mapv #(bit-and (long %) 0xff) (:data s))]
+                   e (d-all bs 64)
+                   :let [off (long (:off e)) size (max 1 (long (:size e)))]]
+               (str (:name s) "\t" (format "%x" off) "\t" size "\t" (hex (subvec bs off (min (count bs) (+ off size)))) "\t"
+                    (if (:fail e) "<invalid>" (str/replace (pinst (:inst e) (:mi e) (:flags e) 64) #"[\t\n]" " ")) "\n"))))))
+
+(defn -main [arch obj-list run-list musl out]
+  (let [amd64? (= arch "amd64")
+        assemble (requiring-resolve (if amd64? 'arbace.asm.amd64.obj/assemble-file 'arbace.asm.arm64.obj/assemble-file))
+        build (requiring-resolve 'arbace.asm.link/build-tests)
+        link-arch (requiring-resolve 'arbace.asm.link/*arch*)
+        aarch64 (when-not amd64? @(requiring-resolve 'arbace.asm.link/aarch64))
+        odir (str out "/obj") edir (str out "/exe") ddir (str out "/ax4c")]
+    (doseq [d [odir edir ddir]] (.mkdirs (java.io.File. ^String d)))
+    (doseq [[n p] (rows obj-list)]
+      (let [r (try (assemble p) (catch Throwable e {:error (str e)}))]
+        (if (:bytes r)
+          (write-bytes (str odir "/" n ".o") (:bytes r))
+          (println (str "g3-corpus: " n " not assembled: " (pr-str (dissoc r :bytes)))))))
+    (if amd64? (build run-list edir musl) (with-bindings {link-arch aarch64} (build run-list edir musl arch)))
+    (when amd64?
+      (doseq [[dir ext] [[odir ".o"] [edir ""]]
+              ^java.io.File f (sort-by #(.getName ^java.io.File %) (.listFiles (java.io.File. ^String dir)))
+              :let [n (.getName f)]
+              :when (and (.isFile f) (str/ends-with? n ext) (not (str/ends-with? n ".tsv")))]
+        (spit (str ddir "/" (if (= ext ".o") n (str n ".exe")) ".tsv") (ax4c (.getPath f)))))
+    (println (str "g3-corpus: " arch " done"))
+    (shutdown-agents)))

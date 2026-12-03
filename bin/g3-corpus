@@ -1,0 +1,97 @@
+#!/bin/bash
+# bin/g3-corpus [--check]: G3's binary corpus (GH12; plan/G3.md §3), Arbace's own AX4 and AR4 objects and static executables,
+# made by Arbace's assembly crop on Arbace's stage 0 (no assembler, linker or compiler of the host), into the store's
+# work/g3/corpus/{amd64,arm64}/{obj,exe} (never committed), with AX4c's decoding of every amd64 code section beside them
+# (ax4c/NAME.tsv), and their SHA-256 in pin/g3-corpus.edn. Light: one Arbace process an architecture, under 1.5 GiB, about two
+# minutes each.
+#   the objects:      musl 1.2.6's x86-64 (32) and aarch64 (13) .s files, the crop's synthetic object tests (test/asm/obj 8,
+#                     test/asm/obj-arm64 3); each object's SHA-256 also checked against llvm-mc 23.1.5's recorded one
+#                     (Arbace's test/asm/records/obj-*-llvm-mc-23.1.5.edn): the corpus is llvm-mc's bytes
+#   the executables:  the crop's run tests (test/asm/run 19, test/asm/run-arm64 18) that link (the link-error tests
+#                     refused), linked by Arbace's static linker as the crop's run check links them
+# --check: make the corpus again into a scratch directory and require every SHA-256 of pin/g3-corpus.edn (the corpus's
+# determinism and its pin); nothing written in the repository.
+# ARBACE (default /root/arbace): the Arbace checkout whose crop makes it; ARBACE_HOST_EXE (default ARBACE's
+# target/seed/amd64/arbace): the stage 0 that runs it; the musl tree is ARBACE's .tmp/asm/src/musl-1.2.6 (bin/repr-asm corpus
+# extract, pinned there).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+A=${ARBACE:-/root/arbace}
+exe=${ARBACE_HOST_EXE:-$A/target/seed/amd64/arbace}
+musl=$A/.tmp/asm/src/musl-1.2.6
+[ -x "$exe" ] || { echo "g3-corpus: no stage 0 at $exe" >&2; exit 1; }
+[ -d "$musl/src" ] || { echo "g3-corpus: no musl tree at $musl (bin/repr-asm corpus extract in $A)" >&2; exit 1; }
+check=0; [ "${1:-}" = --check ] && check=1
+if [ $check = 1 ]; then out=$ARBACE_GHIDRA_STORE/work/g3/corpus-check; else out=$ARBACE_GHIDRA_STORE/work/g3/corpus; fi
+rm -rf "$out"; mkdir -p "$out/lists"
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+# the lists, NAME<tab>PATH, in a fixed order (names as the crop's object records name them)
+for arch in amd64 arm64; do
+  if [ $arch = amd64 ]; then m=x86_64 syn=$A/test/asm/obj run=$A/test/asm/run; else m=aarch64 syn=$A/test/asm/obj-arm64 run=$A/test/asm/run-arm64; fi
+  : > "$out/lists/$arch-obj.list"
+  (cd "$musl" && ls crt/$m/*.s src/*/$m/*.s) | LC_ALL=C sort | while read -r p; do
+    n=${p%.s}; printf '%s\t%s\n' "${n//\//-}" "$musl/$p"; done >> "$out/lists/$arch-obj.list"
+  for p in $(ls "$syn"/*.s | LC_ALL=C sort); do n=${p##*/}; printf 'syn-%s\t%s\n' "${n%.s}" "$p"; done >> "$out/lists/$arch-obj.list"
+  for p in $(ls "$run"/*.s | LC_ALL=C sort); do n=${p##*/}; printf '%s\t%s\n' "${n%.s}" "$p"; done > "$out/lists/$arch-run.list"
+done
+
+for arch in amd64 arm64; do
+  ( cd "$A" && REPR_ASM_TABLE=$A/asm/amd64/table.edn ARBACE_PATH=$A:$repo/bin/g3-corpus.d GOMEMLIMIT=1500MiB \
+      "$exe" -e "(load-file \"$repo/bin/g3-corpus.d/corpus.ae\")" -e "(g3.corpus/-main \"$arch\" \"$out/lists/$arch-obj.list\" \"$out/lists/$arch-run.list\" \"$musl\" \"$out/$arch\")" ) \
+    > "$out/$arch.log" 2>&1 || { cat "$out/$arch.log" >&2; exit 1; }
+  grep -q "g3-corpus: $arch done" "$out/$arch.log" || { cat "$out/$arch.log" >&2; exit 1; }
+done
+
+# the manifest: ARCH KIND NAME BYTES SHA256 SOURCE LLVM-MC (the object's SHA-256 against llvm-mc's record: = or ≠ or -)
+declare -A mc
+for r in "$A"/test/asm/records/obj-{musl,synthetic,a64-musl,a64-synthetic}-llvm-mc-23.1.5.edn; do
+  b=${r##*/obj-}; b=${b%-llvm-mc-23.1.5.edn}
+  case $b in musl) a=amd64 p= ;; synthetic) a=amd64 p=syn- ;; a64-musl) a=arm64 p= ;; a64-synthetic) a=arm64 p=syn- ;; esac
+  while read -r n s; do mc[$a/$p$n]=$s; done < <(sed -n 's/^ *"\([^"]*\)" {:sha256 "\([0-9a-f]*\)".*/\1 \2/p' "$r")
+done
+man=$out/manifest.tsv; : > "$man"
+for arch in amd64 arm64; do
+  while IFS=$'\t' read -r n p; do
+    f=$out/$arch/obj/$n.o
+    [ -f "$f" ] || { echo "g3-corpus: $arch/$n: no object" >&2; exit 1; }
+    s=$(sha "$f"); m=${mc[$arch/$n]:--}; [ "$m" = - ] || { [ "$m" = "$s" ] && m="=" || m="≠"; }
+    printf '%s\tobj\t%s\t%s\t%s\t%s\t%s\n' $arch "$n" "$(stat -c %s "$f")" "$s" "${p#$A/}" "$m" >> "$man"
+  done < "$out/lists/$arch-obj.list"
+  while IFS=$'\t' read -r n p; do
+    f=$out/$arch/exe/$n; [ -f "$f" ] || continue
+    printf '%s\texe\t%s\t%s\t%s\t%s\t-\n' $arch "$n" "$(stat -c %s "$f")" "$(sha "$f")" "${p#$A/}" >> "$man"
+  done < "$out/lists/$arch-run.list"
+done
+if grep -q $'\t≠$' "$man"; then echo "g3-corpus: objects differ from llvm-mc's record:" >&2; grep $'\t≠$' "$man" >&2; exit 1; fi
+
+pin=$repo/pin/g3-corpus.edn
+if [ $check = 1 ]; then
+  [ -f "$pin" ] || { echo "g3-corpus --check: no $pin" >&2; exit 1; }
+  bad=0
+  while IFS=$'\t' read -r a k n b s p m; do
+    grep -q "\"$a/$k/$n\" {:bytes $b :sha256 \"$s\"" "$pin" || { echo "g3-corpus --check: $a/$k/$n differs from the pin" >&2; bad=1; }
+  done < "$man"
+  [ "$(grep -c ':sha256' "$pin")" = "$(wc -l < "$man")" ] || { echo "g3-corpus --check: the pin lists $(grep -c ':sha256' "$pin") files, the run made $(wc -l < "$man")" >&2; bad=1; }
+  [ $bad = 0 ] && echo "g3-corpus --check: $(wc -l < "$man") files equal to pin/g3-corpus.edn"
+  exit $bad
+fi
+{
+  echo ";; G3's binary corpus (GH12; plan/G3.md §3), written by bin/g3-corpus: Arbace's AX4 (amd64) and AR4 (arm64) objects and static"
+  echo ";; executables, made by Arbace's assembly crop on its stage 0 from the files named (no host tool), kept in the store's"
+  echo ";; work/g3/corpus (never committed). :llvm-mc \"=\": the object's SHA-256 is llvm-mc 23.1.5's recorded one (Arbace's"
+  echo ";; test/asm/records/); executables have no outside reference (Arbace's linker, lld's layout). Read with the Clojure reader."
+  printf '{:arbace {:commit "%s" :stage0-sha256 "%s"}\n' "$(git -C "$A" rev-parse HEAD)" "$(sha "$exe")"
+  printf ' :musl {:dir "musl-1.2.6" :pin "Arbace test/asm/corpora.edn :musl-1.2.6"}\n'
+  printf ' :counts {'
+  for a in amd64 arm64; do for k in obj exe; do printf '"%s/%s" %s ' $a $k "$(awk -F'\t' -v a=$a -v k=$k '$1==a && $2==k' "$man" | wc -l)"; done; done | sed 's/ $//'
+  printf '}\n :files\n {'
+  first=1
+  while IFS=$'\t' read -r a k n b s p m; do
+    [ $first = 1 ] || printf '\n  '; first=0
+    printf '"%s/%s/%s" {:bytes %s :sha256 "%s" :source "%s" :llvm-mc "%s"}' $a $k "$n" "$b" "$s" "$p" "$m"
+  done < "$man"
+  printf '}}\n'
+} > "$pin"
+echo "g3-corpus: $(wc -l < "$man") files ($(awk -F'\t' '$7=="="' "$man" | wc -l) objects equal to llvm-mc's record) into $out; pin/g3-corpus.edn"

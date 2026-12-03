@@ -1,0 +1,241 @@
+#!/bin/bash
+# bin/ref-g3 [STEP...]: G3's reference on the JDK (plan/G3.md §4), the oracle tier: run by hand, never a check's dependency.
+# Approved by the user, 2026-11-10 (JDK runs of Ghidra for the references). The launcher, launcher/src/ArbaceSleighExport.java
+# (the demo's own, plan/G3.md §2), over G3's corpus (pin/g3-corpus.edn, made by bin/g3-corpus). STEPs, in order by default:
+#   tree      the private Ghidra tree the runs see: the pinned tree copied into W/tree (the Application's development layout
+#             is found from it on the class path; Ghidra writes its .sla.lock files there), x86-64.sla and AARCH64.sla put in
+#             from G1's reference work tree, each checked against ref/sla-jdk26.edn's SHA-256 (no language compiled here);
+#             G1's reference classes (W1, the store's work/g1) checked against ref/classes-jdk26.edn first
+#   compile   javac over the launcher against G1's reference classes (SoftwareModeling's runtime class path)
+#   export    the launcher on the JDK, one JVM a language over every corpus file of its architecture (x86:LE:64:default over
+#             amd64's, AARCH64:LE:64:v8A over arm64's), -Xlog:class+load,class+init: W/run1/ARCH/NAME.export, and the run's
+#             closure ref/disasm-closure-jdk26.edn (the step closure alone: made again from run1's class logs)
+#   controls  determinism and path independence (the same runs again over a second copy of the tree at another path, into
+#             W/run2: every export equal), crossed pairs (each export against the next file's SHA-256 must differ), seeded
+#             mutants of the input (each object with its first code byte's low bit flipped, W/mut: every export must differ
+#             from its original's), release mode (Utility's classes in a jar, so that Ghidra's SystemUtilities sees a jar: class
+#             resource, as on Arbace: every export equal, W/release-run), the judge's own control (bin/lib/g3.py judge over run2 passes, control-crossed fails)
+#   decode3   the three-way decode check's JDK side: run1's x86-64 exports against AX4c's listings (bin/g3-corpus's ax4c/):
+#             ref/decode3-g3.edn
+#   record    ref/disasm-jdk26.edn: the identity, the corpus's pin, the launcher's digest, each language's load and run, each
+#             file's export SHA-256 with its counts, and the controls' results
+# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build), never the system default. Each JVM
+# at most -Xmx3g, with -XX:-UsePerfData (nothing written to /tmp), one at a time, each started only while MemAvailable >=
+# REF_G3_MIN_GIB (16) GiB; user.home and java.io.tmpdir in the work tree. Work tree: REF_G3_WORK (default the store's
+# work/g3/ref); the exports stay there, never committed (their SHA-256 are).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+. "$repo/bin/lib/ghidra-cp.bash"
+JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+java=$JDK_HOME/bin/java
+javac=$JDK_HOME/bin/javac
+[ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g3: no JDK at $JDK_HOME" >&2; exit 1; }
+v=$("$java" -XX:-UsePerfData -version 2>&1 | sed -n '1s/^[^"]*"\([0-9]*\).*/\1/p')
+[ "$v" = 26 ] || { echo "ref-g3: $JDK_HOME is Java $v, not 26" >&2; exit 1; }
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+src=$ARBACE_GHIDRA_STORE/src/$top
+W1=${REF_G1_WORK:-$ARBACE_GHIDRA_STORE/work/g1}
+work=${REF_G3_WORK:-$ARBACE_GHIDRA_STORE/work/g3/ref}
+corpus=${G3_CORPUS:-$ARBACE_GHIDRA_STORE/work/g3/corpus}
+ref=$repo/ref
+min_gib=${REF_G3_MIN_GIB:-16}
+mkdir -p "$work"; work=$(cd "$work" && pwd)
+py() { python3 -I "$repo/bin/lib/g3.py" "$@"; }
+log() { echo "ref-g3: $*" >&2; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+now_ms() { local t=$EPOCHREALTIME; echo $(( ${t%.*} * 1000 + 10#${t#*.} / 1000 )); }
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+lang_of() { case $1 in amd64) echo "x86:LE:64:default" ;; arm64) echo "AARCH64:LE:64:v8A" ;; esac; }
+sla_of() { case $1 in amd64) echo "Ghidra/Processors/x86/data/languages/x86-64.sla" ;; arm64) echo "Ghidra/Processors/AARCH64/data/languages/AARCH64.sla" ;; esac; }
+corpus_files() { # corpus_files ARCH: the corpus's files of ARCH in the manifest's order
+  awk -F'\t' -v a="$1" -v c="$corpus" '$1 == a { print c "/" a "/" $2 "/" $3 ($2 == "obj" ? ".o" : "") }' "$corpus/manifest.tsv"
+}
+
+step_tree() { # tree DIR: a private copy of the pinned tree at DIR/ghidra-..., with the two .sla
+  local d=$1 a s rel want
+  [ -d "$src/Ghidra" ] || { log "no pinned tree at $src (bin/fetch-ghidra)"; return 1; }
+  rm -rf "$d"; mkdir -p "$d"; cp -a "$src" "$d/"
+  for a in amd64 arm64; do
+    rel=$(sla_of $a)
+    s=$W1/sleigh/run1/ghidra/$rel
+    want=$(grep -o "{:spec \"${rel%.sla}.slaspec\" [^}]*" "$ref/sla-jdk26.edn" | sed -n 's/.*:sha256 "\([0-9a-f]*\)".*/\1/p')
+    [ -f "$s" ] && [ "$(sha "$s")" = "$want" ] || { log "$s is not ref/sla-jdk26.edn's ($want)"; return 1; }
+    cp "$s" "$d/$top/$rel"
+  done
+}
+step_compile() {
+  local r
+  r=$(py verify-classes "$ref/classes-jdk26.edn" "$W1") || { log "G1's reference classes in $W1 differ from ref/classes-jdk26.edn: $r"; return 1; }
+  log "G1's reference classes: $r equal to ref/classes-jdk26.edn"
+  echo "$r" > "$work/classes-verified"
+  rm -rf "$work/launcher"; mkdir -p "$work/launcher"
+  "$javac" -J-XX:-UsePerfData -J-Xmx1g -source 25 -target 25 -g -nowarn -proc:none -encoding UTF-8 -d "$work/launcher" \
+    -cp "$(cp_runtime "$W1")" "$repo/launcher/src/ArbaceSleighExport.java"
+}
+run_lang() { # run_lang TREE OUT ARCH [FILES...]: one JVM, the launcher over FILES (default the corpus's files of ARCH) into OUT/ARCH
+  local tree=$1 out=$2 a=$3 t0 cp files
+  shift 3
+  if [ $# -gt 0 ]; then files=("$@"); else mapfile -t files < <(corpus_files "$a"); fi
+  cp=$work/launcher:$(cp_runtime "$W1"):$tree/$top/Ghidra/Framework/SoftwareModeling/src/main/resources
+  # G3_RELEASE=1: Utility's classes from a jar, so SystemUtilities' class resource is a jar: URL and Ghidra takes release mode,
+  # as on Arbace, whose class resources are jar: URLs naming the executable (jrt's ClassPathResources, A5)
+  [ "${G3_RELEASE:-0}" = 1 ] && cp=${cp/$W1\/classes\/Utility:/$work\/release\/Utility.jar:}
+  rm -rf "$out/$a"; mkdir -p "$out/$a" "$out/home-$a" "$out/tmp-$a"
+  local xlog=()
+  [ "${G3_XLOG:-0}" = 1 ] && xlog=("-Xlog:class+load=info:file=$out/$a.classload" "-Xlog:class+init=info:file=$out/$a.classinit")
+  wait_mem; t0=$(now_ms)
+  (cd "$out/tmp-$a" && /usr/bin/time -v -o "$out/$a.time" "$java" -XX:-UsePerfData -Xmx3g "-Duser.home=$out/home-$a" \
+      "-Djava.io.tmpdir=$out/tmp-$a" -Djava.awt.headless=true -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en \
+      "${xlog[@]}" -cp "$cp" ArbaceSleighExport "$(lang_of "$a")" "$out/$a" "${files[@]}") > "$out/$a.stdout" 2> "$out/$a.stderr" \
+    || { cat "$out/$a.stderr" >&2; log "the $a run failed"; return 1; }
+  echo $(( $(now_ms) - t0 )) > "$out/$a.wall-ms"
+}
+step_export() {
+  local a
+  [ -f "$corpus/manifest.tsv" ] || { log "no corpus (bin/g3-corpus)"; return 1; }
+  "$repo/bin/g3-corpus" --check >&2
+  [ -d "$work/tree/$top" ] || step_tree "$work/tree"
+  [ -d "$work/launcher" ] || step_compile
+  for a in amd64 arm64; do G3_XLOG=1 run_lang "$work/tree" "$work/run1" $a; done
+  step_closure
+}
+step_closure() { # the run's closure from run1's class logs
+  local a
+  for a in amd64 arm64; do
+    py closure "$work/run1/$a.classload" "$work/run1/$a.classinit" "$work/run1/$a.closure.edn" "$(lang_of $a)"
+  done
+  { echo ";; G3's run-time closure on the JDK (bin/ref-g3 export): the launcher's runs, one map a language; see bin/lib/g3.py closure."
+    echo "["; cat "$work/run1/amd64.closure.edn" "$work/run1/arm64.closure.edn" | grep -v '^;;'; echo "]"; } > "$ref/disasm-closure-jdk26.edn"
+}
+step_controls() {
+  local a f n m d=0 c=0
+  [ -d "$work/run1/amd64" ] || step_export
+  # determinism and path independence: a second tree at another path, the same runs
+  step_tree "$work/elsewhere/a/deeper/path"
+  for a in amd64 arm64; do run_lang "$work/elsewhere/a/deeper/path" "$work/run2" $a; done
+  : > "$work/controls.tsv"
+  for a in amd64 arm64; do
+    while read -r f; do
+      n=$(basename "$f").export; c=$((c + 1))
+      if cmp -s "$work/run1/$a/$n" "$work/run2/$a/$n"; then echo -e "determinism\t$a/$n\tequal" >> "$work/controls.tsv"
+      else echo -e "determinism\t$a/$n\tdiffers" >> "$work/controls.tsv"; d=$((d + 1)); fi
+    done < <(corpus_files $a)
+    # stdout's summary lines (its log lines name the tree's path and the load's time)
+    cmp -s <(grep ' :instructions ' "$work/run1/$a.stdout") <(grep ' :instructions ' "$work/run2/$a.stdout") \
+      && echo -e "determinism-stdout\t$a\tequal" >> "$work/controls.tsv" || echo -e "determinism-stdout\t$a\tdiffers" >> "$work/controls.tsv"
+  done
+  log "determinism: $((c - d)) of $c exports equal"
+  # seeded mutants of the input
+  for a in amd64 arm64; do
+    rm -rf "$work/mut-in/$a"; py mutate "$corpus/manifest.tsv" "$corpus" "$work/mut-in/$a" $a > /dev/null
+    run_lang "$work/tree" "$work/mut" $a "$work"/mut-in/$a/*.o
+    for f in "$work"/mut-in/$a/*.o; do
+      n=$(basename "$f").export
+      if cmp -s "$work/run1/$a/$n" "$work/mut/$a/$n"; then echo -e "mutant\t$a/$n\tequal" >> "$work/controls.tsv"
+      else echo -e "mutant\t$a/$n\tdiffers" >> "$work/controls.tsv"; fi
+    done
+  done
+  # release mode (the mode Arbace's class resources give): the same runs with Utility's classes in a jar, every export equal
+  rm -rf "$work/release"; mkdir -p "$work/release"
+  "$JDK_HOME/bin/jar" -J-XX:-UsePerfData --create --file "$work/release/Utility.jar" --date 2026-01-01T00:00:00Z -C "$W1/classes/Utility" .
+  for a in amd64 arm64; do
+    G3_RELEASE=1 G3_XLOG=1 run_lang "$work/tree" "$work/release-run" $a
+    grep -q 'ghidra.util.SystemUtilities source: .*/release/Utility.jar$' "$work/release-run/$a.classload" \
+      || { log "release: SystemUtilities was not loaded from the jar"; return 1; }
+    while read -r f; do
+      n=$(basename "$f").export
+      if cmp -s "$work/run1/$a/$n" "$work/release-run/$a/$n"; then echo -e "release\t$a/$n\tequal" >> "$work/controls.tsv"
+      else echo -e "release\t$a/$n\tdiffers" >> "$work/controls.tsv"; fi
+    done < <(corpus_files $a)
+  done
+  log "release mode: $(grep -c '^release	.*	equal$' "$work/controls.tsv") of $(grep -c '^release	' "$work/controls.tsv") exports equal"
+}
+step_decode3() { py decode3 "$work/run1/amd64" "$corpus/amd64/ax4c" "$corpus/manifest.tsv" "$ref/decode3-g3.edn"; }
+
+rss() { sed -n 's/.*Maximum resident set size (kbytes): //p' "$1"; }
+summary_of() { grep "^$1 :instructions" "$2" | sed "s/^$1 //"; }
+step_record() {
+  local f=$ref/disasm-jdk26.edn a n first x h jc jok
+  local det_n det_eq mut_n mut_diff cross_n cross_diff rel_n rel_eq
+  rel_n=$(grep -c '^release	' "$work/controls.tsv" || true); rel_eq=$(grep -c '^release	.*	equal$' "$work/controls.tsv" || true)
+  det_n=$(grep -c '^determinism	' "$work/controls.tsv"); det_eq=$(grep -c '^determinism	.*	equal$' "$work/controls.tsv")
+  mut_n=$(grep -c '^mutant	' "$work/controls.tsv"); mut_diff=$(grep -c '^mutant	.*	differs$' "$work/controls.tsv")
+  # crossed pairs: each export's SHA-256 against the next file's (same architecture)
+  cross_n=0 cross_diff=0
+  for a in amd64 arm64; do
+    mapfile -t xs < <(corpus_files $a)
+    for i in "${!xs[@]}"; do
+      x=$(basename "${xs[$i]}").export; n=$(basename "${xs[$(( (i + 1) % ${#xs[@]} ))]}").export
+      cross_n=$((cross_n + 1)); [ "$(sha "$work/run1/$a/$x")" != "$(sha "$work/run1/$a/$n")" ] && cross_diff=$((cross_diff + 1))
+    done
+  done
+  {
+    echo ";; G3's reference (plan/G3.md §4), the oracle tier, by hand (bin/ref-g3): Ghidra 12.2's languages on jdk26u's JDK 26,"
+    echo ";; loaded and run by the demo's launcher (launcher/src/ArbaceSleighExport.java: the Application in its development"
+    echo ";; layout over a private copy of the pinned tree, SleighLanguageProvider's singleton, Ghidra's Disassembler without a"
+    echo ";; Program, a linear sweep of every code section), compiled against G1's reference classes (ref/classes-jdk26.edn), over"
+    echo ";; G3's corpus (pin/g3-corpus.edn: Arbace's own AX4 and AR4 objects and static executables). One JVM a language. One map"
+    echo ";; a file: its export's SHA-256 and bytes and its counts; the exports themselves stay in the store's work/g3/ref/run1"
+    echo ";; (never committed). :controls: determinism and path independence (a second tree at another path, every export"
+    echo ";; equal), crossed pairs (each export against the next file's: must differ), seeded mutants of the input (each object"
+    echo ";; with its first code byte's low bit flipped: its export must differ), release mode (Utility's classes in a jar, so"
+    echo ";; that Ghidra takes release mode as on Arbace: every export equal). Read with the Clojure reader."
+    echo "{:step :disasm"
+    printf ' :jdk {:home "%s" :java-runtime-version "%s" :release-sha256 "%s" :modules-sha256 "%s" :options "-XX:-UsePerfData -Xmx3g"}\n' \
+      "$JDK_HOME" "$(sed -n 's/^JAVA_RUNTIME_VERSION="\(.*\)"/\1/p' "$JDK_HOME/release")" "$(sha "$JDK_HOME/release")" "$(sha "$JDK_HOME/lib/modules")"
+    printf ' :ghidra {:tag "%s" :commit "%s" :tarball-sha256 "%s" :classes "ref/classes-jdk26.edn (%s class files equal)"}\n' \
+      "$(edn_str "$repo/pin/ghidra.edn" tag)" "$(edn_str "$repo/pin/ghidra.edn" commit)" "$(edn_str "$repo/pin/ghidra.edn" sha256)" \
+      "$(cut -d' ' -f1 "$work/classes-verified")"
+    printf ' :launcher {:source "launcher/src/ArbaceSleighExport.java" :sha256 "%s" :class-sha256 "%s"}\n' \
+      "$(sha "$repo/launcher/src/ArbaceSleighExport.java")" "$(sha "$work/launcher/ArbaceSleighExport.class")"
+    printf ' :corpus {:pin "pin/g3-corpus.edn" :sha256 "%s"}\n' "$(sha "$repo/pin/g3-corpus.edn")"
+    printf ' :languages\n ['
+    first=1
+    for a in amd64 arm64; do
+      [ $first = 1 ] || printf '\n  '; first=0
+      printf '{:arch "%s" :language "%s" :sla "%s" :files %s :wall-ms %s :peak-rss-kib %s :load-ms %s}' $a "$(lang_of $a)" "$(sla_of $a)" \
+        "$(corpus_files $a | wc -l)" "$(cat "$work/run1/$a.wall-ms")" "$(rss "$work/run1/$a.time")" \
+        "$(sed -n 's/.*DEBUG Took \([0-9]*\)ms .*/\1/p' "$work/run1/$a.stdout" | head -1)"
+    done
+    printf ']\n :controls {:determinism {:exports %s :equal %s} :crossed-pairs {:pairs %s :differ %s} :mutants {:objects %s :differ %s} :release-mode {:exports %s :equal %s}}\n' \
+      "$det_n" "$det_eq" "$cross_n" "$cross_diff" "$mut_n" "$mut_diff" "$rel_n" "$rel_eq"
+    printf ' :totals {'
+    for a in amd64 arm64; do
+      printf ':%s {:instructions %s :bad %s :pcode-ops %s :refs %s :flow-refs %s} ' $a \
+        $(cat "$work"/run1/$a/*.export | grep '^{:end ' | awk '{for (i = 3; i < NF; i += 2) s[$i] += $(i + 1)} END {printf "%d %d %d %d %d", s[":instructions"], s[":bad"], s[":pcode-ops"], s[":refs"], s[":flow-refs"]}')
+    done | sed 's/ $//'
+    printf '}\n :files\n ['
+    first=1
+    for a in amd64 arm64; do
+      while read -r x; do
+        n=$(basename "$x")
+        h=$work/run1/$a/$n.export
+        [ $first = 1 ] || printf '\n  '; first=0
+        printf '{:file "%s/%s" :export-sha256 "%s" :export-bytes %s %s}' $a "$n" "$(sha "$h")" "$(stat -c %s "$h")" \
+          "$(grep '^{:end ' "$h" | sed 's/^{:end "[^"]*" //; s/}$//')"
+      done < <(corpus_files $a)
+    done
+    printf ']}\n'
+  } > "$f"
+  # the judge's own controls: run2 judged against the record passes, the crossed control fails
+  jok=$(py judge "$f" "$work/run2" | tail -1)
+  jc=$(py control-crossed "$f" "$work/run2" | tail -1) || true
+  log "record: $f; judge over run2: $jok; $jc"
+}
+
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(tree compile export controls decode3 record)
+for s in "${steps[@]}"; do
+  case $s in
+    tree) step_tree "$work/tree" ;; compile) step_compile ;; export) step_export ;; controls) step_controls ;;
+    decode3) step_decode3 ;; record) step_record ;; closure) step_closure ;;
+    *) echo "ref-g3: unknown step $s" >&2; exit 2 ;;
+  esac
+done
