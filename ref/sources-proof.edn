@@ -383,13 +383,13 @@
    :differs [{:class "org.objectweb.asm.util.CheckClassAdapter"}
     {:class "org.objectweb.asm.util.Printer"}]
    :control {:class "org.objectweb.asm.util.CheckFrameAnalyzer" :literal "\"JSR instructions are unsupported\"" :changed-to "\"JSR instructions are unsupported#gx\"" :fails true}}
-  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans ["g4"]
+  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {61 200} :versioned-not-compared 0 :module-info false
    :jar-classes 200 :source-files 132 :source-files-left-out 0
    :counts {:equal 199 :switch-map 1}
    :loaded 3 :loaded-equal 3 :loaded-by-kind {:equal 3}
    :control {:class "aQute.lib.io.ByteBufferInputStream" :literal "\" lim=\"" :changed-to "\" lim=#gx\"" :fails true}}
-  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans ["g4"]
+  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 3 :class-versions {61 1001} :versioned-not-compared 0 :module-info false
    :jar-classes 1001 :source-files 655 :source-files-left-out 36
    :counts {:differs 1 :equal 907 :left-out 76 :package-info 3 :switch-map 17}

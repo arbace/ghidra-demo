@@ -112,17 +112,17 @@
   {:name "slf4j-nop" :artifact "org.slf4j:slf4j-nop:1.7.25" :deps ["slf4j-api"] :closure {:optional ["**"] :roots-from ["slf4j-nop-1.7.25"]}}
   {:name "felix" :artifact "org.apache.felix:org.apache.felix.framework:7.0.5"
    :closure {:optional ["**"] :roots-from ["org.apache.felix.framework-7.0.5"]}}
-  {:name "bnd-util" :artifact "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :closure {:optional ["**"] :roots-from ["biz.aQute.bnd.util-7.0.0"]}}
-  {:name "bndlib" :artifact "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :deps ["bnd-util" "felix" "slf4j-api"]
-   :artifacts ["org.osgi:org.osgi.util.promise:1.3.0"] :closure {:optional ["**"] :roots-from ["biz.aQute.bndlib-7.0.0"]}}
+  ;; bnd's two jars (bndlib, bnd.util) are not modules: release mode loads none of their classes (GX3 (b), plan/G4.md §7:
+  ;; W/analyze/release-classlog, 0 of them over the six ELFs), so Base's references to them stay binary (A8b, below)
   ;; G4's three modules beyond G1's ten (their build.gradle files), whole, as the reference compiles them
   {:name "Emulation" :src ["$ghidra/Ghidra/Framework/Emulation/src/main/java"]
    :deps ["SoftwareModeling" "Generic" "Utility" "asm" "asm-tree" "asm-analysis" "asm-util"]
    :artifacts ["org.ow2.asm:asm-commons:9.7.1"]}
   {:name "Base" :src ["$ghidra/Ghidra/Features/Base/src/main/java" "$javacc"]
    :resources ["$ghidra/Ghidra/Features/Base/src/main/resources"]
-   :deps ["SoftwareModeling" "Emulation" "felix" "bndlib" "bnd-util" "slf4j-api" "slf4j-nop"]
-   :artifacts ["com.github.rotty3000:phidias:0.3.7" "org.osgi:org.osgi.util.promise:1.3.0"
+   :deps ["SoftwareModeling" "Emulation" "felix" "slf4j-api" "slf4j-nop"]
+   :artifacts ["biz.aQute.bnd:biz.aQute.bndlib:7.0.0" "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0"
+               "com.github.rotty3000:phidias:0.3.7" "org.osgi:org.osgi.util.promise:1.3.0"
                "org.codehaus.mojo:animal-sniffer-annotations:1.9" "junit:junit:4.13.2"]}
   {:name "x86" :src ["$ghidra/Ghidra/Processors/x86/src/main/java"] :deps ["Base"]}
   ;; the demo's own launcher and export (no Ghidra edit)

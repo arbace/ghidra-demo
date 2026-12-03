@@ -32,8 +32,8 @@
  {:coord "org.ow2.asm:asm-tree:9.7.1" :plans ["g4"]}
  {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans ["g4"]}
  {:coord "org.ow2.asm:asm-util:9.7.1" :plans ["g4"]}
- {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans ["g4"]}
- {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans ["g4"]}
+ {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
+ {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
  {:coord "org.apache.felix:org.apache.felix.framework:7.0.5" :plans ["g4"]}
  {:coord "com.formdev:flatlaf:3.5.4" :plans ["g4"]}
  {:coord "javax.help:javahelp:2.0.05" :plans ["g4"]}

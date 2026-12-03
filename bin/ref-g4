@@ -27,6 +27,9 @@
 #             mode control; each ELF with its entry's first byte's low bit flipped (W/analyze/mutant-inputs): must differ;
 #             the crossed pairs and a tampered line must fail
 #   release   (only when named; controls makes it) the release layout's tree W/release/ghidra from the tree
+#   releaselog (only when named) the launcher over the release layout (W/release/ghidra, made by release) with
+#             -Xlog:class+load, one JVM an ELF: W/analyze/release-classlog, the classes the program's mode loads (GX3: no class
+#             of bnd's jars, whose loads in development mode come from ClassSearcher's scan of the third-party jars)
 #   record    ref/analyze-jdk26.edn from the runs above
 # The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk only. One JVM at a time, at most -Xmx4g, with
 # -XX:-UsePerfData (nothing in /tmp), each started only while MemAvailable >= REF_G4_MIN_GIB (16) GiB. Work: REF_G4_WORK
@@ -360,6 +363,13 @@ run_one() { # run_one ROUTE DIR NAME [EXTRA...]: one JVM over one ELF into DIR/o
   [ -f "$D/out/$n.export.edn" ] || { log "$route: $n wrote no export (status $st; $D/$n.log)"; tail -30 "$D/$n.log" >&2; return 1; }
   log "$route: $n status $st, $(cat "$D/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB, export $(wc -l < "$D/out/$n.export.edn") lines"
 }
+step_releaselog() {
+  local n D=$work/analyze/release-classlog
+  [ -d "$work/release/ghidra/Ghidra" ] || { log "releaselog: no release tree (ref-g4 release)"; return 1; }
+  rm -rf "$D"; mkdir -p "$D/classlog"
+  for n in $(elf_names); do run_one release "$D" "$n" "-Xlog:class+load=info:file=$D/classlog/$n.classlog:uptime,tags"; done
+  log "releaselog: $D/classlog; bnd's classes loaded: $(cat "$D"/classlog/*.classlog | grep -c 'aQute\.' || true)"
+}
 step_analyze() {
   local n D=$work/analyze/run1
   rm -rf "$D"; mkdir -p "$D/classlog"
@@ -514,5 +524,5 @@ PY
 
 steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(inputs compile tree analyze headless controls record)
 for s in "${steps[@]}"; do
-  case $s in inputs|compile|demo|tree|release|analyze|headless|controls|init|narrow|trace|record) "step_$s" ;; *) echo "ref-g4: unknown step $s" >&2; exit 2 ;; esac
+  case $s in inputs|compile|demo|tree|release|releaselog|analyze|headless|controls|init|narrow|trace|record) "step_$s" ;; *) echo "ref-g4: unknown step $s" >&2; exit 2 ;; esac
 done
