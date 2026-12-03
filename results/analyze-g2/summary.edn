@@ -1,0 +1,6 @@
+;; bin/run-g2 analyze + rank on Arbace next 9d7615fea (2026-12-03), the G2 program with the libraries as stubs and as sources.
+;; Written by hand from the two runs analyze/report.edn; the rank files beside are bin/j2g-rank's own output.
+{
+ :stubs {:modules 15 :files 9081 :classes 16148 :declared-outside 230 :analysis-failures 0 :missing-rows 293}
+ :libs {:modules 18 :files 9497 :classes 16744 :declared-outside 186 :analysis-failures 0 :missing-rows 248}
+ :wall-s {:stubs 7551 :libs 8069 :note "read 981 s / 1210 s, analyze 1565 s / 2367 s, whole 2h05m / 2h14m; peak RSS 4.8 GiB both, under a load of ~120 on 64 cpus"}}
