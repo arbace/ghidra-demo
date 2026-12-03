@@ -20,7 +20,11 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - `pin/maven.edn`: the Maven artifacts of the headless closure, the build-time tools (ANTLR 3, JavaCC) and the tests'
   (JUnit 4, hamcrest), with the transitive ones Gradle's compile class path resolves: each artifact's role, the
   modules that declare it, its licence; jar, sources jar and POM pinned by size and SHA-256. `bin/fetch-deps
-  [--check|--record]`.
+  [--check|--record]`. `bin/fetch-deps --prove` is the sources proof: every library G1-G4's plans build from a sources jar
+  (`plan/sources-proof.edn`) is compiled by jdk26u's javac, and each class is held to the binary jar's by `bin/lib/gx1.py`'s
+  rules. It writes `ref/sources-proof.edn` (plan/G3.md §8). The last run had 34 libraries and 18,173 classes; none of the 2,298
+  classes the runs load differs: 2,277 are equal, 3 are equal but for their casts, 6 are switch maps, and 12 are left out
+  because their sources need libraries no pin holds.
 - `pin/msv-sources.edn` (GX1): the sources of xsdlib, isorelax and relaxngDatatype 20050913, which Maven Central lacks, from
   their projects' own releases (four archives pinned by size and SHA-256, with the archives' licences and copies of the binary
   jars checked); `bin/fetch-msv-sources [--check|--record|--prove]` fetches them into the store's `deps/msv-sources/` and makes
