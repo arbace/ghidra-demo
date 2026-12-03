@@ -28,6 +28,12 @@
 ;;   validates the .ldefs and .pspec files by msv's RELAX NG (SAX); as binary jars and outside the world both were stubs.
 ;;   Here, not in plan/softwaremodeling.edn: job 3's (SleighCompile) and G3's worlds are unchanged (G3 adds the same by
 ;;   plan/g3.edn).
+;; - :resource-shadow (Arbace's java-project, ghidra-job4-1203): xsdlib's, isorelax's and msv's binary jars each carry a root
+;;   version.properties (version=20050913, 20030108, 20050913), their build's metadata, read only by msv's command-line Driver
+;;   (ResourceBundle "version"; outside msv's cut, and no driver.textui class loads in the JDK's runs); as on the
+;;   JDK's class path the first module's answers getResource (xsdlib's, the plan's order) and isorelax's, which differs, is listed in
+;;   WORK/resources.shadowed, each kept in its own module's resources. Without it the read stops: a resource outside META-INF in
+;;   two modules that differ is an error (job 4's round 3, 2026-12-03). plan/g3.edn's same modules need it too.
 {:main-class RefJUnit
  :properties {"java.class.path" "$work/junit-cp"
               "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
@@ -67,6 +73,7 @@
   {:name "SoftwareModeling.test-slow" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test.slow/java"]
    :deps ["SoftwareModeling.test"]}
   {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit"] :deps ["junit" "log4j-api"]}]
+ :resource-shadow ["version.properties"]
  :jdk-extra [{:module "java.xml"
               :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
                                 "javax.xml.parsers.SAXParserFactory"

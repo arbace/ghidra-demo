@@ -89,6 +89,7 @@ for name, rep in add[K('replace')].items():
     md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
 j[K('modules')] = mods + add[K('add-modules')]
 if K('jdk-extra') in add: j[K('jdk-extra')] = add[K('jdk-extra')]
+if K('resource-shadow') in add: j[K('resource-shadow')] = add[K('resource-shadow')]
 out[K('java')] = j
 open(sys.argv[3], 'w').write(';; Made by bin/test-g1 plan from plan/softwaremodeling.edn and plan/tests-g1.edn: not to be edited.\n' + write(out) + '\n')
 PY
