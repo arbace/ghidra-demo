@@ -32,6 +32,18 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
   reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
 
+- G3 (`plan/G3.md`): Ghidra's disassembler and p-code over Arbace's own objects.
+  - `census/g3.edn`, made by `bin/census-g3` (static, with G1's machinery, plus the JDK run's closure).
+  - `launcher/src/ArbaceSleighExport.java`: the demo's launcher. It loads a Sleigh language through the Application as Ghidra's
+    `SolverTest` does, and writes one export a file, one line an instruction with its p-code and references (`plan/G3.md` §2).
+  - `bin/g3-corpus [--check]` makes the corpus, Arbace's AX4 and AR4 objects and static executables made by stage 0, with
+    AX4c's listings. `pin/g3-corpus.edn` is its pin.
+  - `bin/ref-g3` is the JDK reference (oracle tier, by hand): `ref/disasm-jdk26.edn`, `ref/disasm-closure-jdk26.edn` and
+    `ref/decode3-g3.edn` (the three-way check against AX4c).
+  - `plan/g3.edn` is the program, as Arbace's `program.edn` additions to `plan/softwaremodeling.edn`.
+  - `bin/run-g3` builds it, runs it and judges it (`bin/lib/g3.py`).
+  - `bin/lib/ghidra-cp.bash` is the reference's runtime class path, as `bin/ref-g1` builds it.
+
 ## Status
 
 - `plan/softwaremodeling.edn`, `plan/tests-g1.edn`, `plan/antlr-tool.edn`: the programs Arbace builds (SleighCompile, the tests with
@@ -93,3 +105,13 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
+- **G3 by day, 2026-12-03** (`plan/G3.md`, branch g3a):
+  - **The census.** No Java program of Ghidra disassembles without the Application. The least of it is `SolverTest`'s, and
+    the launcher's type closure is SleighCompile's 2,809 files exactly.
+  - **The corpus.** 88 files (amd64: 40 objects and 17 executables; arm64: 16 and 15). All 56 objects equal llvm-mc's.
+  - **The reference.** x86-64: 3,967 instructions and 31,287 p-code ops. AArch64: 946 and 2,600. All controls hold:
+    determinism and path independence 88 of 88, crossed pairs 88 of 88, mutants 51 of 51, release mode 88 of 88.
+  - **The three-way check.** 3,947 of 3,984 positions agree with AX4c, and the 37 others are classed (APX, FWAIT).
+  - **The run.** The program plan and `bin/run-g3` are written; its build is a night slot. Its judge passes the JDK's own
+    second run, 88 of 88, with both controls failing.
+  - **Open:** GX1, the sources of msv's three binary-only companions.

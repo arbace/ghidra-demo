@@ -1,0 +1,45 @@
+;; G3's program (plan/G3.md §5): what the disassembly program adds to plan/softwaremodeling.edn, which bin/run-g3 plan merges
+;; into the program's program.edn (one plan of G1's modules and these, not two). Data only; nothing here is built by day.
+;;
+;; - :main-class: the demo's launcher, launcher/src/ArbaceSleighExport.java (the default package, Ghidra's public API alone):
+;;   ArbaceSleighExport LANGUAGE-ID OUTDIR FILE..., one process a language as bin/ref-g3 runs it on the JDK.
+;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g3's -D options, their paths relative to the run's working
+;;   directory WORK/tmp-ARCH (bin/run-g3 run lays it out as the reference's). java.class.path is a real directory of the private
+;;   copy of Ghidra's tree, SoftwareModeling's src/main/resources: GhidraApplicationLayout resolves each class-path entry as a
+;;   java.io.File and walks up to Ghidra/application.properties (the development layout, as on the JDK, whose class path
+;;   ends with that same directory); Arbace's own entries by name are no files.
+;; - :replace: SoftwareModeling's msv jar taken out of its class path, msv a module of sources in its place (A2, A3: msv 20050913's
+;;   sources jar, cut from the one class the validator names, com.sun.msv.verifier.jarv.TheFactoryImpl). The JDK's run loads 203 of
+;;   msv's classes, 28 of xsdlib's, 8 of isorelax's and 12 of relaxngDatatype's (ref/disasm-closure-jdk26.edn); the last three have
+;;   no sources jar in pin/maven.edn (absent on Maven Central at 20050913): they stay binary jars on msv's class path, declared
+;;   outside the world (A8b), and are G3's open decision GX1 (plan/G3.md §6: their sources by a new pin, or class files defined
+;;   at run time, Arbace's JD3).
+;; - :add-modules: msv, and the launcher (its :deps SoftwareModeling, whose closure is the launcher's: census/g3.edn, 2,809 files,
+;;   the same as SleighCompile's).
+;; - :jdk-extra (Arbace's A15): java.xml, cut as G2's plan/xml-g2.edn cuts it (its roots copied here; the same variants): the
+;;   JDK's run loads 248 java.xml classes, log4j-core's XML configuration (DOM, XInclude) and msv's RELAX NG validation (SAX).
+;;   G3 takes G2's cut as it is when G2's branch merges; until then this copy.
+{:name "sleighexport"
+ :main-class ArbaceSleighExport
+ :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
+              "user.home" "home"
+              "java.io.tmpdir" "."
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"}
+ :replace {"SoftwareModeling" {:remove-artifacts ["msv:msv:20050913"]
+                               :add-deps ["msv"]}}
+ :add-modules
+ [{:name "msv" :artifact "msv:msv:20050913" :resources :jar
+   :artifacts ["msv:xsdlib:20050913" "msv:isorelax:20050913" "msv:relaxngDatatype:20050913"]
+   :closure {:roots ["com.sun.msv.verifier.jarv.TheFactoryImpl"]}}
+  {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
+ :jdk-extra [{:module "java.xml"
+              :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                "javax.xml.parsers.SAXParserFactory"
+                                "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+              :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                         "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]}
