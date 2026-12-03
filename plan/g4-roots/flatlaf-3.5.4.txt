@@ -1,5 +1,0 @@
-# the classes of flatlaf-3.5.4.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
-# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
-com.formdev.flatlaf.UIDefaultsLoader
-com.formdev.flatlaf.util.ColorFunctions
-com.formdev.flatlaf.util.SoftCache

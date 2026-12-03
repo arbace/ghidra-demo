@@ -1,4 +1,5 @@
-# the classes of log4j-core-2.26.1.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# the classes of log4j-core-2.26.1.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
 # names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
 org.apache.logging.log4j.core.AbstractLifeCycle
 org.apache.logging.log4j.core.Appender
@@ -122,7 +123,6 @@ org.apache.logging.log4j.core.config.Configuration
 org.apache.logging.log4j.core.config.ConfigurationAware
 org.apache.logging.log4j.core.config.ConfigurationException
 org.apache.logging.log4j.core.config.ConfigurationFactory
-org.apache.logging.log4j.core.config.ConfigurationFileWatcher
 org.apache.logging.log4j.core.config.ConfigurationListener
 org.apache.logging.log4j.core.config.ConfigurationScheduler
 org.apache.logging.log4j.core.config.ConfigurationSource
@@ -292,6 +292,7 @@ org.apache.logging.log4j.core.net.MulticastDnsAdvertiser
 org.apache.logging.log4j.core.net.SocketAddress
 org.apache.logging.log4j.core.net.SocketOptions
 org.apache.logging.log4j.core.net.SocketPerformancePreferences
+org.apache.logging.log4j.core.net.UrlConnectionFactory
 org.apache.logging.log4j.core.net.ssl.AbstractKeyStoreConfiguration
 org.apache.logging.log4j.core.net.ssl.KeyStoreConfiguration
 org.apache.logging.log4j.core.net.ssl.SslConfiguration
@@ -386,7 +387,6 @@ org.apache.logging.log4j.core.util.DefaultShutdownCallbackRegistry
 org.apache.logging.log4j.core.util.DummyNanoClock
 org.apache.logging.log4j.core.util.ExecutorServices
 org.apache.logging.log4j.core.util.FileUtils
-org.apache.logging.log4j.core.util.FileWatcher
 org.apache.logging.log4j.core.util.Integers
 org.apache.logging.log4j.core.util.KeyValuePair
 org.apache.logging.log4j.core.util.Loader
@@ -405,6 +405,7 @@ org.apache.logging.log4j.core.util.TypeUtil
 org.apache.logging.log4j.core.util.WatchEventService
 org.apache.logging.log4j.core.util.WatchManager
 org.apache.logging.log4j.core.util.Watcher
+org.apache.logging.log4j.core.util.WatcherFactory
 org.apache.logging.log4j.core.util.internal.InternalLoggerRegistry
 org.apache.logging.log4j.core.util.internal.SystemUtils
 org.apache.logging.log4j.core.util.internal.instant.InstantFormatter

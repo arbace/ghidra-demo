@@ -28,15 +28,15 @@
  {:coord "org.bouncycastle:bcutil-jdk18on:1.86" :plans ["g2 bc"] :patched true}
  {:coord "org.bouncycastle:bcpkix-jdk18on:1.86" :plans ["g2 bc" "g4"] :patched true}
  {:coord "com.google.code.gson:gson:2.13.2" :plans ["g4"]}
- {:coord "org.ow2.asm:asm:9.7.1" :plans ["g4"]}
- {:coord "org.ow2.asm:asm-tree:9.7.1" :plans ["g4"]}
- {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans ["g4"]}
- {:coord "org.ow2.asm:asm-util:9.7.1" :plans ["g4"]}
+ {:coord "org.ow2.asm:asm:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
+ {:coord "org.ow2.asm:asm-tree:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
+ {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
+ {:coord "org.ow2.asm:asm-util:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
  {:coord "org.apache.felix:org.apache.felix.framework:7.0.5" :plans ["g4"]}
- {:coord "com.formdev:flatlaf:3.5.4" :plans ["g4"]}
+ {:coord "com.formdev:flatlaf:3.5.4" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
  {:coord "javax.help:javahelp:2.0.05" :plans ["g4"]}
- {:coord "org.jgrapht:jgrapht-core:1.5.1" :plans ["g4"]}
- {:coord "org.slf4j:slf4j-api:1.7.25" :plans ["g4"]}
- {:coord "org.slf4j:slf4j-nop:1.7.25" :plans ["g4"]}]
+ {:coord "org.jgrapht:jgrapht-core:1.5.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"}
+ {:coord "org.slf4j:slf4j-api:1.7.25" :plans [] :note "not in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes; only bndlib named it): compared, built by no plan"}
+ {:coord "org.slf4j:slf4j-nop:1.7.25" :plans [] :note "not in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes; only bndlib named it): compared, built by no plan"}]

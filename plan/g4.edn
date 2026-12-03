@@ -9,14 +9,17 @@
 ;; - :add-modules appended after the base's modules;
 ;; - :java :jdk-extra, :outside and :roots-by (A28) replace the base's;
 ;; - a :closure's :roots-from ["JAR" ...] becomes :roots, the lines of plan/g4-roots/JAR.txt (bin/run-g4 roots: the classes of
-;;   each jar the JDK's reference runs loaded; the A3 cut then adds what they name).
+;;   each jar the JDK's reference runs loaded in release mode, the mode the program runs in (bin/ref-g4 releaselog; plan/G4.md
+;;   §7: roots from the mode the program runs in); the A3 cut then adds what they name).
 ;; Paths: $ghidra the pinned tree, $antlr SoftwareModeling's ANTLR output and $javacc Base's JavaCC output (bin/ref-g4
 ;; compile's: the reference's generated sources, as G1's), $repo this repository, $arbace Arbace's checkout (bin/run-g4's
 ;; java_args). The Maven coordinates are pin/maven.edn's; nothing here is unpinned.
 ;;
-;; The libraries: every jar whose classes the reference's runs load is read from its sources jar as a module (A2) and cut
-;; (A3) from the loaded classes, as G1 cut guava; the rest stay binary on the class path, declared outside the world (A8b),
-;; their operations stubs that throw when reached. msv and its companions as G3's plan/g3.edn has them: SoftwareModeling's
+;; The libraries: every jar whose classes the reference's release-mode runs load is read from its sources jar as a module
+;; (A2) and cut (A3) from the loaded classes, as G1 cut guava; the rest stay binary on the class path, declared outside the
+;; world (A8b), their operations stubs that throw when reached: bnd's two jars (GX3 (b)), asm's four, flatlaf and
+;; jgrapht-core, which release mode never loads; slf4j's two are not in the program (no module names them; bndlib did).
+;; msv and its companions as G3's plan/g3.edn has them: SoftwareModeling's
 ;; msv, xsdlib and isorelax jars taken out of its class path and four modules of sources in their place. msv from its trunk
 ;; r1680, the source of msv-20050913.jar (GX2, the main session 2026-12-03: Maven Central's msv sources jar differs in 9
 ;; classes, 7 loaded); xsdlib, isorelax and relaxngDatatype (2005: no sources jar on Maven Central, census/G1.md §5) from
@@ -71,9 +74,7 @@
                               :roots-from ["guava-32.1.3-jre"]}}
            "Generic" {:add-deps ["gson" "jdom2" "commons-collections4" "commons-lang3" "commons-io" "commons-compress"
                                  "bcprov" "bcpkix"]}
-           "Gui" {:add-deps ["flatlaf"]}
            "Help" {:add-deps ["javahelp"]}
-           "Graph" {:add-deps ["jgrapht-core"]}
            "SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
                                :add-deps ["msv" "xsdlib" "isorelax" "relaxngDatatype"]}}
  :add-modules
@@ -89,10 +90,7 @@
   {:name "bcprov" :artifact "org.bouncycastle:bcprov-jdk18on:1.86" :closure {:optional ["**"] :roots-from ["bcprov-jdk18on-1.86"]}}
   {:name "bcpkix" :artifact "org.bouncycastle:bcpkix-jdk18on:1.86" :deps ["bcprov"]
    :artifacts ["org.bouncycastle:bcutil-jdk18on:1.86"] :closure {:optional ["**"] :roots-from ["bcpkix-jdk18on-1.86"]}}
-  {:name "flatlaf" :artifact "com.formdev:flatlaf:3.5.4" :closure {:optional ["**"] :roots-from ["flatlaf-3.5.4"]}}
   {:name "javahelp" :artifact "javax.help:javahelp:2.0.05" :closure {:optional ["**"] :roots-from ["javahelp-2.0.05"]}}
-  {:name "jgrapht-core" :artifact "org.jgrapht:jgrapht-core:1.5.1" :artifacts ["org.jheaps:jheaps:0.13"]
-   :closure {:optional ["**"] :roots-from ["jgrapht-core-1.5.1"]}}
   ;; msv and its companions from the sources jars bin/fetch-msv-sources makes (GX1 (a), GX2), as plan/g3.edn
   {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar
    :closure {:optional ["**"] :roots-from ["relaxngDatatype-20050913"]}}
@@ -101,27 +99,23 @@
    :closure {:optional ["**"] :roots-from ["xsdlib-20050913"]}}
   {:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar :deps ["xsdlib" "isorelax" "relaxngDatatype"]
    :closure {:optional ["**"] :roots-from ["msv-20050913"]}}
-  {:name "asm" :artifact "org.ow2.asm:asm:9.7.1" :closure {:optional ["**"] :roots-from ["asm-9.7.1"]}}
-  {:name "asm-tree" :artifact "org.ow2.asm:asm-tree:9.7.1" :deps ["asm"] :closure {:optional ["**"] :roots-from ["asm-tree-9.7.1"]}}
-  {:name "asm-analysis" :artifact "org.ow2.asm:asm-analysis:9.7.1" :deps ["asm-tree"]
-   :closure {:optional ["**"] :roots-from ["asm-analysis-9.7.1"]}}
-  {:name "asm-util" :artifact "org.ow2.asm:asm-util:9.7.1" :deps ["asm-analysis"] :closure {:optional ["**"] :roots-from ["asm-util-9.7.1"]}}
-  {:name "slf4j-api" :artifact "org.slf4j:slf4j-api:1.7.25" :closure {:optional ["**"] :roots-from ["slf4j-api-1.7.25"]}}
-  ;; slf4j 1.7's binding is a class of the same name in each binding jar (StaticLoggerBinder): the nop jar's, on the class
-  ;; path after the api's, as the reference's
-  {:name "slf4j-nop" :artifact "org.slf4j:slf4j-nop:1.7.25" :deps ["slf4j-api"] :closure {:optional ["**"] :roots-from ["slf4j-nop-1.7.25"]}}
+  ;; Gui's flatlaf and Graph's jgrapht-core with jheaps stay the base's binary :artifacts (release mode loads none of their
+  ;; classes); Emulation's asm jars and Base's bnd and jgrapht jars are binary below
   {:name "felix" :artifact "org.apache.felix:org.apache.felix.framework:7.0.5"
    :closure {:optional ["**"] :roots-from ["org.apache.felix.framework-7.0.5"]}}
   ;; bnd's two jars (bndlib, bnd.util) are not modules: release mode loads none of their classes (GX3 (b), plan/G4.md §7:
-  ;; W/analyze/release-classlog, 0 of them over the six ELFs), so Base's references to them stay binary (A8b, below)
+  ;; W/analyze/release-classlog, 0 of them over the six ELFs), so Base's references to them stay binary (A8b, below); the
+  ;; same for asm's four (Emulation's) and jgrapht-core (Base's BundleHost)
   ;; G4's three modules beyond G1's ten (their build.gradle files), whole, as the reference compiles them
   {:name "Emulation" :src ["$ghidra/Ghidra/Framework/Emulation/src/main/java"]
-   :deps ["SoftwareModeling" "Generic" "Utility" "asm" "asm-tree" "asm-analysis" "asm-util"]
-   :artifacts ["org.ow2.asm:asm-commons:9.7.1"]}
+   :deps ["SoftwareModeling" "Generic" "Utility"]
+   :artifacts ["org.ow2.asm:asm:9.7.1" "org.ow2.asm:asm-tree:9.7.1" "org.ow2.asm:asm-analysis:9.7.1" "org.ow2.asm:asm-util:9.7.1"
+               "org.ow2.asm:asm-commons:9.7.1"]}
   {:name "Base" :src ["$ghidra/Ghidra/Features/Base/src/main/java" "$javacc"]
    :resources ["$ghidra/Ghidra/Features/Base/src/main/resources"]
-   :deps ["SoftwareModeling" "Emulation" "felix" "slf4j-api" "slf4j-nop"]
+   :deps ["SoftwareModeling" "Emulation" "felix"]
    :artifacts ["biz.aQute.bnd:biz.aQute.bndlib:7.0.0" "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0"
+               "org.jgrapht:jgrapht-core:1.5.1" "org.jheaps:jheaps:0.13"
                "com.github.rotty3000:phidias:0.3.7" "org.osgi:org.osgi.util.promise:1.3.0"
                "org.codehaus.mojo:animal-sniffer-annotations:1.9" "junit:junit:4.13.2"]}
   {:name "x86" :src ["$ghidra/Ghidra/Processors/x86/src/main/java"] :deps ["Base"]}

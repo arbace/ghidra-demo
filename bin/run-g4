@@ -3,7 +3,7 @@
 # auto-analysis and the post-script point, no OSGi) built by Arbace into a Go executable and run over the pinned AX4 ELFs
 # (pin/elf-g4.edn), each export judged against the JDK's (ref/analyze-jdk26.edn). Written for the main session to schedule:
 # its build and run are Arbace builds of a Ghidra program, never run by an agent on its own. STEPs:
-#   roots     plan/g4-roots/JAR.txt again from bin/ref-g4's class logs (the classes of each jar the JDK's runs loaded,
+#   roots     plan/g4-roots/JAR.txt again from bin/ref-g4 releaselog's class logs (release mode, the program's: the classes of each jar the JDK's runs loaded,
 #             top-level names): the A3 cuts' roots. Light, seconds
 #   plan      WORK/program/program.edn from plan/softwaremodeling.edn (G1's ten modules and their libraries) and plan/g4.edn
 #             (Emulation, Base, x86, the demo's two classes, the libraries' cuts with plan/g4-roots inlined, java.xml as
@@ -27,7 +27,7 @@
 #             first ELF: its export must be absent or differ. Heavy (Go alone, 5-10 GiB, 10-20 min): night
 # Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE,
 # ARBACE_GHIDRA_STORE, G1_ANTLR and G4_JAVACC (the generated sources: the store's work/g4/gen/antlr and gen/javacc, the
-# reference's), RUN_G4_WORK (default the store's work/run-g4), RUN_G4_ELFS=a,b (those ELFs alone).
+# reference's), RUN_G4_WORK (default the store's work/run-g4), RUN_G4_ELFS=a,b (those ELFs alone), G4_ROOTS_LOGS (roots' class logs, default REF_G4_WORK/analyze/release-classlog/classlog).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
@@ -73,9 +73,11 @@ inputs_check() {
 }
 
 step_roots() {
-  local logs=$refwork/analyze/run1/classlog
-  ls "$logs"/*.classlog > /dev/null 2>&1 || { log "no class logs in $logs (bin/ref-g4 analyze)"; return 1; }
+  # the roots from the mode the program runs in, release (plan/G4.md §7): bin/ref-g4 releaselog's logs
+  local logs=${G4_ROOTS_LOGS:-$refwork/analyze/release-classlog/classlog} f
+  ls "$logs"/*.classlog > /dev/null 2>&1 || { log "no class logs in $logs (bin/ref-g4 release releaselog)"; return 1; }
   mkdir -p "$repo/plan/g4-roots"
+  for f in "$repo/plan/g4-roots"/*.txt; do [ -e "$f" ] && rm -f "${f:?}"; done
   python3 -I - "$repo/plan/g4-roots" "$logs"/*.classlog <<'PY'
 import collections, os, re, sys
 by = collections.defaultdict(set)
@@ -83,10 +85,11 @@ for f in sys.argv[2:]:
     for l in open(f, encoding='utf-8'):
         m = re.search(r'\] (\S+) source: file:\S*/([^/]+)\.jar$', l.rstrip())
         if not m or '$$Lambda' in m.group(1) or '/0x' in m.group(1): continue
+        if not re.search(r'-[0-9]', m.group(2)): continue    # a module's own jar (release mode: MODULE/lib/MODULE.jar), not a library
         by[m.group(2)].add(m.group(1).split('$')[0])
 for j, cs in sorted(by.items()):
     with open(os.path.join(sys.argv[1], j + '.txt'), 'w') as o:
-        o.write("# the classes of %s.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level\n" % j)
+        o.write("# the classes of %s.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'\n# class+load logs), top-level\n" % j)
         o.write("# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.\n")
         for c in sorted(cs): o.write(c + '\n')
     print('run-g4: roots: %s %d' % (j, len(cs)), file=sys.stderr)

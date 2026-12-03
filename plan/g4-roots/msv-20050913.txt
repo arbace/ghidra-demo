@@ -1,4 +1,5 @@
-# the classes of msv-20050913.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# the classes of msv-20050913.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
 # names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
 com.sun.msv.driver.textui.Debug
 com.sun.msv.grammar.AnyNameClass
@@ -43,10 +44,6 @@ com.sun.msv.grammar.util.ExpressionWalker
 com.sun.msv.grammar.util.NameClassCollisionChecker
 com.sun.msv.grammar.util.NameClassComparator
 com.sun.msv.grammar.util.RefExpRemover
-com.sun.msv.grammar.xmlschema.IdentityConstraint
-com.sun.msv.grammar.xmlschema.KeyConstraint
-com.sun.msv.grammar.xmlschema.KeyRefConstraint
-com.sun.msv.grammar.xmlschema.UniqueConstraint
 com.sun.msv.grammar.xmlschema.XMLSchemaGrammar
 com.sun.msv.reader.AbortException
 com.sun.msv.reader.ChildlessState
@@ -115,7 +112,6 @@ com.sun.msv.reader.trex.ng.comp.CompatibilityChecker
 com.sun.msv.reader.trex.ng.comp.DefAttCompatibilityChecker
 com.sun.msv.reader.trex.ng.comp.IDCompatibilityChecker
 com.sun.msv.reader.trex.ng.comp.RELAXNGCompReader
-com.sun.msv.reader.util.ForkContentHandler
 com.sun.msv.reader.util.GrammarLoader
 com.sun.msv.util.DatatypeRef
 com.sun.msv.util.LightStack
@@ -135,7 +131,6 @@ com.sun.msv.verifier.jarv.SchemaImpl
 com.sun.msv.verifier.jarv.TheFactoryImpl
 com.sun.msv.verifier.jarv.VerifierImpl
 com.sun.msv.verifier.jaxp.SAXParserFactoryImpl
-com.sun.msv.verifier.psvi.TypedContentHandler
 com.sun.msv.verifier.regexp.AttributeFeeder
 com.sun.msv.verifier.regexp.AttributePicker
 com.sun.msv.verifier.regexp.AttributePruner

@@ -1,4 +1,5 @@
-# the classes of bcprov-jdk18on-1.86.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# the classes of bcprov-jdk18on-1.86.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
 # names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
 org.bouncycastle.asn1.ASN1Choice
 org.bouncycastle.asn1.ASN1Encodable
@@ -19,12 +20,6 @@ org.bouncycastle.asn1.x500.style.AbstractX500NameStyle
 org.bouncycastle.asn1.x500.style.BCStyle
 org.bouncycastle.asn1.x500.style.RFC4519Style
 org.bouncycastle.asn1.x509.X509ObjectIdentifiers
-org.bouncycastle.crypto.CryptoServiceConstraintsException
-org.bouncycastle.crypto.CryptoServicesConstraints
-org.bouncycastle.crypto.constraints.BitsOfSecurityConstraint
-org.bouncycastle.crypto.constraints.LegacyBitsOfSecurityConstraint
-org.bouncycastle.crypto.constraints.LoggingConstraint
-org.bouncycastle.crypto.constraints.ServicesConstraint
 org.bouncycastle.internal.asn1.misc.MiscObjectIdentifiers
 org.bouncycastle.util.Arrays
 org.bouncycastle.util.Encodable
