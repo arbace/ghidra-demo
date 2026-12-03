@@ -121,7 +121,7 @@ helpers() { # helpers W: the helper classes compiled into W/helpers
   local W=$1 cp
   mkdir -p "$W/helpers"
   cp=$(jar org.antlr:antlr:3.5.2):$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1)
-  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*/*.java
+  "$javac" -J-XX:-UsePerfData -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*/*.java
 }
 
 # --- 1. ANTLR -----------------------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ antlr_run() { # antlr_run W: the generated sources into W/antlr/gen; prints the 
   helpers "$W"
   for g in "${grammars[@]}"; do args+=("ghidra/sleigh/grammar/$g.g"); done
   wait_mem; t0=$(now_ms)
-  (cd "$W/antlr" && "$java" -Xmx3g -cp "$W/helpers:$(jar org.antlr:antlr:3.5.2):$(jar org.antlr:antlr-runtime:3.5.2):$(jar org.antlr:ST4:4.0.8)" \
+  (cd "$W/antlr" && "$java" -Xmx3g -XX:-UsePerfData -cp "$W/helpers:$(jar org.antlr:antlr:3.5.2):$(jar org.antlr:antlr-runtime:3.5.2):$(jar org.antlr:ST4:4.0.8)" \
     AntlrGradle "$src/Ghidra/Framework/SoftwareModeling/src/main/antlr" "$out" "${args[@]}") > "$W/antlr/antlr.out" 2>&1 \
     || { cat "$W/antlr/antlr.out" >&2; return 1; }
   echo $(( $(now_ms) - t0 )) > "$W/antlr/wall-ms"
@@ -199,7 +199,7 @@ javac_set() { # javac_set W NAME OUTDIR CLASSPATH SRCDIR... : one javac run, its
   local m=${name%%.*}
   [ -n "${addexports[$name]:-}" ] && ex=(--add-exports "${addexports[$name]}")
   wait_mem; t0=$(now_ms)
-  /usr/bin/time -v -o "$W/javac/$name.time" "$javac" -J-Xmx3g "${javac_opts[@]}" "${ex[@]}" -d "$out" -cp "$cp" \
+  /usr/bin/time -v -o "$W/javac/$name.time" "$javac" -J-XX:-UsePerfData -J-Xmx3g "${javac_opts[@]}" "${ex[@]}" -d "$out" -cp "$cp" \
     @"$W/javac/$name.files" > "$W/javac/$name.out" 2>&1 || { tail -40 "$W/javac/$name.out" >&2; return 1; }
   echo $(( $(now_ms) - t0 )) > "$W/javac/$name.wall-ms"
 }
@@ -285,7 +285,7 @@ sleigh_run() { # sleigh_run W TREE: every processor module of TREE/ghidra/Ghidra
     wait_mem
     log "sleigh: $m"
     t0=$(now_ms)
-    (cd "$d" && "$java" -Xmx2048M "${xo[@]//%m/$m}" -cp "$cp" \
+    (cd "$d" && "$java" -Xmx2048M -XX:-UsePerfData "${xo[@]//%m/$m}" -cp "$cp" \
       ghidra.pcodeCPort.slgh_compile.SleighCompile -i ./build/tmp/sleighArgs.txt "-DBaseDir=$T/" -a ./data/languages 2>&1 \
       | while IFS= read -r l; do printf '%s\t%s\n' "$EPOCHREALTIME" "$l"; done) > "$T/log/$m.out"
     echo $(( $(now_ms) - t0 )) > "$T/log/$m.wall-ms"
@@ -468,7 +468,7 @@ junit_run() { # junit_run W OUT: every class in its own JVM, one EDN line a meth
   while IFS= read -r c; do
     wait_mem
     t0=$(now_ms)
-    (cd "$tmp" && "$java" -Xmx3g -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
+    (cd "$tmp" && "$java" -Xmx3g -XX:-UsePerfData -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
       "-Dlog4j.configurationFile=$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml" \
       -Dghidra.test.property.batch.mode=true -Dghidra.test.property.parallel.mode=false \
       "-Dghidra.test.property.output.dir=$tmp/out" "-Dghidra.test.property.report.dir=$tmp/report" \

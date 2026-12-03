@@ -180,7 +180,7 @@
   {:class "ghidra.async.AsyncReferenceTest" :method "testDebouncedUnchanged" :result :pass :stdout-bytes 0 :stdout-sha256 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   {:class "ghidra.async.AsyncReferenceTest" :method "testDebouncer" :result :flaky-jdk :stdout-bytes 14 :stdout-sha256 "20d1b54277e9ff5147e720a75441d1b0f0f931b42a951a1fd3cc22e9d1e9fd06"}
   {:class "ghidra.async.AsyncReferenceTest" :method "testListener" :result :pass :stdout-bytes 0 :stdout-sha256 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
-  {:class "ghidra.async.AsyncReferenceTest" :method "testManyChanges" :result :pass :stdout-bytes 14 :stdout-sha256 "2537db963e31d16830aab45b7a16a7dd0bba44e6e7cc5adbcad4d532ee228e71"}
+  {:class "ghidra.async.AsyncReferenceTest" :method "testManyChanges" :result :flaky-jdk :stdout-bytes 14 :stdout-sha256 "2537db963e31d16830aab45b7a16a7dd0bba44e6e7cc5adbcad4d532ee228e71"}
   {:class "ghidra.async.AsyncReferenceTest" :method "testWaitChanged" :result :pass :stdout-bytes 0 :stdout-sha256 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   {:class "ghidra.async.AsyncReferenceTest" :method "testWaitValue" :result :pass :stdout-bytes 0 :stdout-sha256 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   {:class "ghidra.async.AsyncReferenceTest" :modules nil}

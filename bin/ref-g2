@@ -105,12 +105,12 @@ step_probes() {
       *.java) name=$(basename "$p" .java)
         if [ -n "$dry" ]; then echo "  javac probe $name: ${javac_opts[*]} $p"; continue; fi
         mkdir -p "$W/$name"; st=0
-        "$javac" -J-Xmx512m "${javac_opts[@]}" -d "$W/$name" "$p" > "$W/$name.out" 2>&1 || st=$? ;;
+        "$javac" -J-XX:-UsePerfData -J-Xmx512m "${javac_opts[@]}" -d "$W/$name" "$p" > "$W/$name.out" 2>&1 || st=$? ;;
       *) name=${p%%:*}; hj=$(jar "${p#*:}"); hj=${hj%.jar}-sources.jar
         if [ -n "$dry" ]; then echo "  javac probe $name: ${javac_opts[*]} (every file of $hj, unpatched)"; continue; fi
         rm -rf "$W/$name.src"; mkdir -p "$W/$name.src" "$W/$name"; (cd "$W/$name.src" && unzip -q "$hj")
         find "$W/$name.src" -name '*.java' ! -name module-info.java | LC_ALL=C sort > "$W/$name.files"; st=0
-        "$javac" -J-Xmx1g "${javac_opts[@]}" -d "$W/$name" @"$W/$name.files" > "$W/$name.out" 2>&1 || st=$? ;;
+        "$javac" -J-XX:-UsePerfData -J-Xmx1g "${javac_opts[@]}" -d "$W/$name" @"$W/$name.files" > "$W/$name.out" 2>&1 || st=$? ;;
     esac
     rows+=("$(printf '  {:probe "%s" :accepted %s :errors %d}' "$name" "$([ $st = 0 ] && echo true || echo false)" "$(grep -c ': error:' "$W/$name.out" || true)")")
     log "probes: $name: $([ $st = 0 ] && echo accepted || echo rejected)"
@@ -134,7 +134,7 @@ step_probes() {
 g2_helpers() { # the listeners (RefJUnit, RefJUnitG2) compiled into W/helpers against junit and Utility's and Generic's classes
   local W=$1
   mkdir -p "$W/helpers"
-  run "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1):$W/classes/Utility:$W/classes/Generic" \
+  run "$javac" -J-XX:-UsePerfData -J-Xmx512m -nowarn -d "$W/helpers" -cp "$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1):$W/classes/Utility:$W/classes/Generic" \
     "$repo/bin/ref-g1.d/junit/RefJUnit.java" "$repo/bin/ref-g2.d/junit/RefJUnitG2.java"
 }
 # the in-tree class path entries (plan/tests-g2.edn's java.class.path, relative to junit-tmp) made absolute in tree T
@@ -154,7 +154,7 @@ lay_out() {
 }
 jvm_opts() { # jvm_opts TMP TREE CLASSLOG: bin/ref-g1 junit's options, machine.name ref-g2, the class logs
   local tmp=$1 tree=$2 cl=$3
-  printf '%s\n' -Xmx3g -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
+  printf '%s\n' -Xmx3g -XX:-UsePerfData -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
     "-Xlog:class+load=info,class+init=info:file=$cl" \
     "-Dlog4j.configurationFile=$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml" \
     -Dghidra.test.property.batch.mode=true -Dghidra.test.property.parallel.mode=false \
@@ -284,16 +284,19 @@ step_controls() {
   local W=$work i
   if [ -n "$dry" ]; then echo "  controls: junit again into $W/again1 and $W/again2 (their own trees, the same compile), then the marks"; return 0; fi
   for r in junit-db-jdk26.edn junit-generic-jdk26.edn junit-softwaremodeling-g2-jdk26.edn; do [ -f "$ref/$r" ] || step_junit; done
+  # REF_G2_NORERUN=1: the passes already made (W, again1, again2) are not run again; REF_G2_EXTRA_RUNS: more passes' work trees
+  # (each with its junit.lines, junit-sm.lines and junit-tree.written, as a pass of bin/ref-g2 junit leaves them), compared too
   for i in 1 2; do
+    [ -z "${REF_G2_NORERUN:-}" ] || continue
     mkdir -p "$W/again$i"; rm -rf "$W/again$i/classes" "$W/again$i/resources" "$W/again$i/g1"
     cp -a "$W/classes" "$W/resources" "$W/again$i/"
     mkdir -p "$W/again$i/g1"; cp -a "$W/g1/classes" "$W/again$i/g1/"
     g2_run "$W/again$i" "$W/again$i/junit.lines" "$repo/plan/tests-g2.classes"
     sm_run "$W/again$i" "$W/again$i/junit-sm.lines"
   done
-  python3 -I - "$ref" "$W" <<'PY'
+  python3 -I - "$ref" "$W" ${REF_G2_EXTRA_RUNS:-} <<'PY'
 import os, re, sys
-ref, W = sys.argv[1], sys.argv[2]
+ref, W, extra = sys.argv[1], sys.argv[2], sys.argv[3:]
 pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) ')
 def rows(f):
     out = {}
@@ -301,7 +304,7 @@ def rows(f):
         m = pat.search(l)
         if m: out[(m.group(1), m.group(2))] = l.strip()
     return out
-dirs = (W, W + '/again1', W + '/again2')
+dirs = (W, W + '/again1', W + '/again2') + tuple(extra)
 runs = [{**rows(os.path.join(d, 'junit.lines')), **rows(os.path.join(d, 'junit-sm.lines'))} for d in dirs]
 keys = set().union(*runs)
 flaky = sorted(k for k in keys if len({r.get(k) for r in runs}) > 1)
@@ -314,10 +317,10 @@ for name in ('junit-db-jdk26.edn', 'junit-generic-jdk26.edn', 'junit-softwaremod
     open(p, 'w').write('\n'.join(ls) + '\n')
 written = [open(os.path.join(d, 'junit-tree.written')).read() for d in dirs]
 with open(os.path.join(ref, 'controls-g2-jdk26.edn'), 'w') as f:
-    f.write(';; G2\'s reference R3 (plan/G2.md §4.3, GH18 (a)): R2 three times; a method whose row differs is :flaky-jdk in the\n')
+    f.write(';; G2\'s reference R3 (plan/G2.md §4.3, GH18 (a)): R2 %d times; a method whose row differs is :flaky-jdk in the\n' % len(dirs))
     f.write(';; references; the tree\'s written files compared; the judge\'s controls (bin/test-g2 judge-selftest) over the references.\n')
     f.write(';; Written by bin/ref-g2 controls, by hand.\n')
-    f.write('{:step :controls-g2 :methods %d :flaky-jdk [%s] :tree-written-same %s}\n' % (
+    f.write('{:step :controls-g2 :passes %d :methods %d :flaky-jdk [%s] :tree-written-same %s}\n' % (len(dirs),
         len(keys), ' '.join('"%s.%s"' % k for k in flaky), 'true' if len(set(written)) == 1 else 'false'))
 print('ref-g2 controls: %d methods, %d :flaky-jdk, the tree written the same: %s' % (len(keys), len(flaky), len(set(written)) == 1))
 PY
