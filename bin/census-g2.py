@@ -13,7 +13,12 @@
 #   :hamcrest-22      the hamcrest types the class names that hamcrest 2.2's jar has and hamcrest-core 1.3's lacks (GH14);
 #   :xml, :desktop, :security
 #                     the JDK classes of java.xml, java.desktop, and java.security / javax.net.ssl / javax.crypto /
-#                     javax.security the class itself names, and the bouncycastle classes (A15, GH16).
+#                     javax.security the class itself names, and the bouncycastle classes (A15, GH16);
+#   :needs            what a run needs (L1b, 2026-12-03): :app-init (an AbstractGenericTest base: the Application initialized in
+#                     the development test layout, with log4j-core's XML configuration), :closure-flags (G1's reach flags counted
+#                     over the closure's files: ServiceLoader, class resources, reflection, ...), :rules (JUnit rules and fixtures
+#                     of the class and of its Ghidra base chain), :resources (the class's own resource reads), :unresolved-roots
+#                     (the closure's imports no pinned artifact and no JDK class resolves, by package root).
 import sys, os, re, zipfile, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +63,12 @@ JUNIT = {
   'junit5': r'\borg\s*\.\s*junit\s*\.\s*jupiter\b',
 }
 JUNIT_RE = {k: re.compile(v) for k, v in JUNIT.items()}
+NEED_FLAGS = ('service-loader', 'class-resources', 'reflection', 'class-for-name', 'class-loader', 'annotations-at-runtime',
+              'system-properties', 'environment', 'processes', 'system-exit', 'threads', 'zip', 'jmx', 'serialization', 'references',
+              'native-methods')
+RULE_FEATS = ('rule', 'class-rule', 'rule-chain', 'test-name', 'test-watcher', 'temporary-folder', 'timeout-rule',
+              'expected-exception-rule', 'run-with', 'parameterized', 'category', 'before-class', 'after-class')
+RES_RE = re.compile(r'\b(getResourceAsStream|getResources?|getTestDataFile|getModuleFile|getModuleDataFile|ResourceManager|getTestDirectoryPath|TemporaryFolder|createTempFile|createTempDirectory|createTempDir)\b')
 APP_BASES = {'generic.test.AbstractGenericTest', 'ghidra.test.AbstractGhidraHeadlessIntegrationTest',
              'ghidra.test.AbstractGhidraHeadedIntegrationTest', 'generic.test.AbstractGuiTest'}
 TEST_SETS = ('test', 'test.slow', 'test.processors', 'pcodeTest', 'cspecTest')
@@ -104,7 +115,25 @@ for fqn, mod, sset, p, a in rows:
             elif k == 'jdk': jdk_mods[jdk[r]] += 1
     for f in seen:
         if kind_of(f) == 'dep' and f in dep_src: arts[dep_src[f][0]] += 1
+    # what the class needs at run time (plan/G2.md §6.1, L1b): G1's reach flags counted over the closure's files (the Ghidra
+    # files and the sources modules the closure follows), the JUnit rules of the class and of its base chain, the resources
+    # the test class itself reads, and the closure's imports that resolve to no pinned artifact and no JDK class
+    cf = collections.Counter(); unres = collections.Counter()
+    for f in seen:
+        fa = facts.get(f)
+        if not fa: continue
+        for fl in fa['flags']:
+            if fl in NEED_FLAGS: cf[fl] += 1
+        for u in fa['unresolved-imports']: unres['.'.join(u.split('.')[:2])] += 1
+    rule_feats = collections.Counter()
+    for x in [fqn] + [c for c in chain if c in ghidra]:
+        xb = analyze(x)['body']
+        for k in RULE_FEATS:
+            if JUNIT_RE[k].search(xb): rule_feats[k] += 1
     classes.append({
+        'needs': {'app-init': base_of(chain) in ('generic-test',), 'gtest': 'generic.test.AbstractGTest' in chain,
+                  'closure-flags': dict(sorted(cf.items())), 'rules': sorted(rule_feats),
+                  'resources': sorted(set(RES_RE.findall(body))), 'unresolved-roots': dict(sorted(unres.items()))},
         'class': fqn, 'module': mod, 'set': sset, 'tests': feats['test-methods'],
         'abstract': bool(re.search(r'\babstract\s+class\s+' + re.escape(fqn.rsplit('.', 1)[1]) + r'\b', body)),
         'base': base_of(chain), 'chain': chain,
@@ -159,7 +188,19 @@ for mod, sets in (('DB', ('test',)), ('Generic', ('test',)), ('SoftwareModeling'
     arts = collections.Counter(a for c in cs if runnable(c) for a in c['artifacts'])
     w('   :artifacts-named {%s}' % ' '.join('%s %d' % (q(a), n) for a, n in sorted(arts.items())))
     jm = collections.Counter(m for c in cs if runnable(c) for m in c['jdk-modules'])
-    w('   :jdk-modules {%s}}' % ' '.join('%s %d' % (q(a), n) for a, n in sorted(jm.items())))
+    w('   :jdk-modules {%s}' % ' '.join('%s %d' % (q(a), n) for a, n in sorted(jm.items())))
+    # the runnable G2 classes' needs, counted a class: app-init (an AbstractGenericTest: Application.initializeApplication in the
+    # development test layout, log4j-core's XML configuration), the closure flags (classes with at least one closure file that
+    # carries it), the rules, the own resource reads
+    rn = [c for c in cs if in_g2(c)]
+    nf = collections.Counter(f for c in rn for f in c['needs']['closure-flags'])
+    nr = collections.Counter(r for c in rn for r in c['needs']['rules'])
+    ns = collections.Counter(r for c in rn for r in c['needs']['resources'])
+    nu = collections.Counter(r for c in rn for r in c['needs']['unresolved-roots'])
+    w('   :needs-summary {:classes %d :app-init %d :closure-flags {%s} :rules {%s} :resources {%s} :unresolved-roots {%s}}}' % (
+        len(rn), sum(1 for c in rn if c['needs']['app-init']), ' '.join(':%s %d' % kv for kv in sorted(nf.items())),
+        ' '.join(':%s %d' % kv for kv in sorted(nr.items())), ' '.join('%s %d' % (q(k), v) for k, v in sorted(ns.items())),
+        ' '.join('%s %d' % (q(k), v) for k, v in sorted(nu.items()))))
 w(' ]')
 w(' :g2 ' + vec([c['class'] for c in classes if in_g2(c)]))
 w(' :g3 ' + vec([c['class'] for c in classes if c['module'] == 'SoftwareModeling' and runnable(c) and c['base'] == 'generic-test' and c['language-loader']]))
@@ -170,6 +211,10 @@ for c in classes:
         q(c['class']), q(c['module']), q(c['set']), c['tests'], str(c['abstract']).lower(), c['base'], vec(c['chain']), kws(c['features'])))
     w('   :closure-ghidra %d :closure-modules %s :artifacts %s :jdk-modules %s :flags %s' % (
         c['closure-ghidra'], vec(c['closure-modules']), vec(c['artifacts']), vec(c['jdk-modules']), kws(c['flags'])))
+    nd = c['needs']
+    w('   :needs {:app-init %s :gtest %s :rules %s :resources %s :closure-flags {%s} :unresolved-roots {%s}}' % (
+        str(nd['app-init']).lower(), str(nd['gtest']).lower(), kws(nd['rules']), vec(nd['resources']),
+        ' '.join(':%s %d' % kv for kv in nd['closure-flags'].items()), ' '.join('%s %d' % (q(k), v) for k, v in nd['unresolved-roots'].items())))
     w('   :language-loader %s :hamcrest-22 %s :xml %s :desktop %s :security %s :g2 %s}' % (
         vec(c['language-loader']), vec(c['hamcrest-22']), vec(c['xml']), vec(c['desktop']), vec(c['security']), str(in_g2(c)).lower()))
 w(' ]}')
