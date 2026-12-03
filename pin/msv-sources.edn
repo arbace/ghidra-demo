@@ -47,4 +47,11 @@
  :sources-jars
  [{:path "msv/xsdlib/20050913/xsdlib-20050913-sources.jar" :from "msv-r1680 xsdlib/src/**.java, with msv-r1721-datetype as com/sun/msv/datatype/xsd/DateType.java" :size 324670 :sha256 "4711a1a9891f3f34f5f131a48ef96933bdeebf403e31edb75ccb28c8ad10fd64"}
   {:path "msv/isorelax/20050913/isorelax-20050913-sources.jar" :from "isorelax-20030108 src.zip's **.java" :size 171044 :sha256 "43409e68bfc2299b80c6341ebc8f4aa0ee2de59a0e065671ec684fa52d62abdc"}
-  {:path "msv/relaxngDatatype/20050913/relaxngDatatype-20050913-sources.jar" :from "relaxngDatatype-20011011 src/**.java" :size 27892 :sha256 "70fa16663452ba8b0db3646026aa69da31704bec848554fcb31573db4b832e1f"}]}
+  {:path "msv/relaxngDatatype/20050913/relaxngDatatype-20050913-sources.jar" :from "relaxngDatatype-20011011 src/**.java" :size 27892 :sha256 "70fa16663452ba8b0db3646026aa69da31704bec848554fcb31573db4b832e1f"}
+  {:path "msv/msv/20050913-r1680/msv-20050913-r1680-sources.jar" :from "msv-r1680 msv/src/**.java (GX2)" :size 1502926 :sha256 "9d32eccc0bd2e40a0a979692a436c89eab4951b37f93e7ad5176e12b4ca0abf6"}]
+ ;; GX2 (decided by the main session, 2026-12-03, within GX1's approval: no new fetch): msv from r1680, the binary jar's source
+ ;; (516 of 516 classes equal); Maven Central's msv-20050913-sources.jar differs in 9 classes, 7 of them loaded by G3's runs. Its
+ ;; sources jar takes the coordinate msv:msv:20050913-r1680, with a copy of pin/maven.edn's msv-20050913.jar as its binary jar
+ ;; (the module's resources, :resources :jar)
+ :binary-copies
+ [{:path "msv/msv/20050913-r1680/msv-20050913-r1680.jar" :from "msv/msv/20050913/msv-20050913.jar" :sha256 "14be3a550e508433b4fe10775d540e9eb58b3ef04ed7456bc7c7d285c90c87a2"}]}

@@ -472,6 +472,15 @@ def java_entries(adir):
         for n in z.namelist():
             if n.startswith('src/') and n.endswith('.java'): r[n[len('src/'):]] = z.read(n)
     out['msv/relaxngDatatype/20050913/relaxngDatatype-20050913-sources.jar'] = r
+    # GX2 (the main session, 2026-12-03): msv itself from r1680, msv-20050913.jar's source (Maven Central's sources jar is
+    # not: 9 classes differ), under its own coordinate msv:msv:20050913-r1680 beside a copy of the binary jar
+    m = {}
+    with tarfile.open(archive(adir, 'msv-r1680')) as t:
+        for mm in t.getmembers():
+            n = mm.name[len(MSV_TOP):]
+            if mm.isfile() and n.startswith('msv/src/') and n.endswith('.java'):
+                m[n[len('msv/src/'):]] = t.extractfile(mm).read()
+    out['msv/msv/20050913-r1680/msv-20050913-r1680-sources.jar'] = m
     return out
 def make_jars(adir, repo):
     for path, ents in java_entries(adir).items():

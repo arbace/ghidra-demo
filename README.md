@@ -125,5 +125,6 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     `LICENSES.md`). The proof compiles them by jdk26u's javac and holds each class to the binary jar's
     (`ref/msv-sources-proof.edn`). relaxngDatatype is 16/16 equal, isorelax 52/58 (6 left out on purpose, not loaded), and
     xsdlib 118/118. All 48 classes the runs load are equal, and the negative control fails as it must.
-  - **Open:** GX2, msv's own module. Maven Central's sources jar differs from msv-20050913.jar in 9 classes (7 loaded),
-    while r1680's sources are 516 of 516 equal (plan/G3.md §8).
+  - **GX2, decided by the main session on 2026-12-03:** msv is built from r1680, the binary jar's source (516 of 516
+    classes equal), as `msv:msv:20050913-r1680`. Maven Central's msv sources jar differs in 9 classes, 7 of them loaded
+    (plan/G3.md §8).

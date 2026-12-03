@@ -2,7 +2,8 @@
 # bin/fetch-msv-sources [--check | --record | --prove]: GX1's sources (pin/msv-sources.edn; plan/G3.md §8), the sources of the
 # three libraries Ghidra 12.2 pins as binary jars alone (xsdlib, isorelax, relaxngDatatype 20050913), from their projects' own
 # origins, into the store's deps/msv-sources/ID/FILE (one directory an archive; nothing in them is run), and the three sources
-# jars made from them into the store's deps/maven/ beside the binary jars (where plan/g3.edn's modules read them, A2).
+# jars made from them into the store's deps/maven/ beside the binary jars (where plan/g3.edn's modules read them, A2); and
+# (GX2) msv's own from r1680, msv:msv:20050913-r1680's sources jar beside a copy of msv-20050913.jar.
 #   (default)  fetches each archive that is missing, checks every archive's size and SHA-256 (a download that differs is
 #              deleted and the run fails), checks that the archives' own copies of the binary jars are pin/maven.edn's,
 #              makes the sources jars and checks them against the pin
@@ -75,7 +76,15 @@ while read -r p s h n _; do
     || { log "$p: made size $s sha256 $h, pinned $(field sha256 "$l")"; bad=$((bad+1)); }
 done <<<"$made"
 [ $bad = 0 ] || exit 1
-log "4 archives and 3 sources jars equal to the pin"
+# GX2: msv's r1680 sources jar's coordinate holds a copy of the pinned binary jar (the module's :resources :jar)
+while IFS= read -r l; do
+  p=$(field path "$l"); from=$(field from "$l"); want=$(field sha256 "$l")
+  [ -f "$mvn/$from" ] || { log "no $from (bin/fetch-deps)"; exit 1; }
+  [ "$(sha "$mvn/$from")" = "$want" ] || { log "$from: not the pinned bytes"; exit 1; }
+  mkdir -p "$(dirname "$mvn/$p")"
+  if [ ! -f "$mvn/$p" ] || [ "$(sha "$mvn/$p")" != "$want" ]; then cp "$mvn/$from" "$mvn/$p.part"; mv "$mvn/$p.part" "$mvn/$p"; fi
+done < <(grep -o '{:path "[^"]*" :from "[^"]*" :sha256 "[^"]*"}' "$pin")
+log "4 archives, 4 sources jars and the binary jar's copy equal to the pin"
 [ $mode = prove ] || exit 0
 
 # ---------------------------------------------------------------- the proof
@@ -105,8 +114,8 @@ EXPECTED_ABSENT=(jp/gr/xml/relax/swift/ org/iso_relax/jaxp/ValidatingDocumentBui
 # msv itself, beside them (not GX1's question: G1 reads its sources jar from Maven Central): that jar's sources, and r1680's
 mcp=$w/classes/xsdlib:$w/classes/isorelax:$w/classes/relaxngDatatype:$w/cp/xercesImpl.jar:$w/cp/resolver.jar
 (mkdir -p "$w/src/msv-maven" && cd "$w/src/msv-maven" && unzip -q "$mvn/msv/msv/20050913/msv-20050913-sources.jar")
+(mkdir -p "$w/src/msv-r1680" && cd "$w/src/msv-r1680" && unzip -q "$mvn/msv/msv/20050913-r1680/msv-20050913-r1680-sources.jar")
 (mkdir -p "$w/jar/msv" && cd "$w/jar/msv" && unzip -q "$mvn/msv/msv/20050913/msv-20050913.jar")
-py extract-tree "$adir" msv-r1680 msv/src/ "$w/src/msv-r1680" >/dev/null
 for v in msv-maven msv-r1680; do
   (cd "$w/src/$v" && find . -name '*.java' | sort > "../$v.list" && jc -cp "$mcp" -d "$w/classes/$v" "@../$v.list")
 done
@@ -123,7 +132,7 @@ for j in relaxngDatatype isorelax xsdlib; do
   ea=(); if [ $j = isorelax ]; then for e in "${EXPECTED_ABSENT[@]}"; do ea+=(--expected-absent "$e"); done; fi
   py compare "$w/jar/$j" "$w/classes/$j" "$w/$j.edn" "$j" --loaded "$w/loaded.txt" "${ea[@]}" || rc=1
 done
-py compare "$w/jar/msv" "$w/classes/msv-r1680" "$w/msv-r1680.edn" "msv (r1680's msv/src)" --loaded "$w/loaded.txt" || rc=1
+py compare "$w/jar/msv" "$w/classes/msv-r1680" "$w/msv-r1680.edn" "msv (r1680's msv/src: msv-20050913-r1680-sources.jar, GX2)" --loaded "$w/loaded.txt" || rc=1
 # Maven Central's msv-20050913-sources.jar is not the binary jar's source: recorded, not required
 py compare "$w/jar/msv" "$w/classes/msv-maven" "$w/msv-maven.edn" "msv (Maven Central's msv-20050913-sources.jar)" --loaded "$w/loaded.txt" || true
 # the negative control: DatatypeLibraryLoader's "META-INF/services/" made "META-INF/servicez/"
@@ -146,7 +155,7 @@ fi
   echo " :javac [\"--release\" \"8\" \"-g\" \"-proc:none\" \"-encoding\" \"ISO-8859-1\"]"
   echo " :expected-absent {\"jp.gr.xml.relax.swift.*\" \"needs the Swift RELAX Verifier, which no pin holds; not loaded by the runs\""
   echo "                   \"org.iso_relax.jaxp.ValidatingDocumentBuilderFactory\" \"written against JAXP 1.1: misses getFeature, abstract since JAXP 1.3; not loaded by the runs\"}"
-  echo " :msv \"beside GX1: msv's own jar against r1680's msv/src (required equal) and against Maven Central's msv-20050913-sources.jar, which G1 reads (recorded: it is not the jar's source)\""
+  echo " :gx2 \"decided (the main session, 2026-12-03): msv from r1680, the binary jar's source (its sources jar msv-20050913-r1680-sources.jar, required equal); Maven Central's msv-20050913-sources.jar differs in 9 classes (7 loaded): recorded, not required\""
   echo " :control {:changed \"org.relaxng.datatype.helpers.DatatypeLibraryLoader's \\\"META-INF/services/\\\"\" :fails $ctl}"
   echo " :libraries"
   echo " ["

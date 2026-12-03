@@ -9,8 +9,9 @@
 ;;   java.io.File and walks up to Ghidra/application.properties (the development layout, as on the JDK, whose class path
 ;;   ends with that same directory); Arbace's own entries by name are no files.
 ;; - :replace: SoftwareModeling's msv, xsdlib and isorelax jars taken out of its class path, four modules of sources in their
-;;   place (A2, A3): msv from Maven Central's msv 20050913 sources jar, cut from the one class the validator names,
-;;   com.sun.msv.verifier.jarv.TheFactoryImpl; xsdlib, isorelax and relaxngDatatype (relaxngDatatype runtimeOnly in Ghidra's
+;;   place (A2, A3): msv from msv's trunk r1680, the source of msv-20050913.jar (GX2, decided by the main session
+;;   2026-12-03: bin/fetch-msv-sources makes its sources jar under the coordinate msv:msv:20050913-r1680, beside a copy of the
+;;   binary jar), cut from the one class the validator names, com.sun.msv.verifier.jarv.TheFactoryImpl; xsdlib, isorelax and relaxngDatatype (relaxngDatatype runtimeOnly in Ghidra's
 ;;   build, msv's and xsdlib's dependency) from the sources jars bin/fetch-msv-sources makes from their projects' own releases
 ;;   (GX1, decided (a), the user 2026-12-03; pin/msv-sources.edn), each taken whole by G1's rule for artifacts (:optional
 ;;   ["**"]: what fails to compile is left out, A3: isorelax's jp.gr.xml.relax.swift and ValidatingDocumentBuilderFactory,
@@ -36,7 +37,7 @@
  :replace {"SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
                                :add-deps ["msv" "xsdlib" "isorelax"]}}
  :add-modules
- [{:name "msv" :artifact "msv:msv:20050913" :resources :jar
+ [{:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar
    :deps ["xsdlib" "isorelax" "relaxngDatatype"]
    :closure {:roots ["com.sun.msv.verifier.jarv.TheFactoryImpl"]}}
   {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar :closure {:optional ["**"]}}

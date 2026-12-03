@@ -6,7 +6,7 @@
  :javac ["--release" "8" "-g" "-proc:none" "-encoding" "ISO-8859-1"]
  :expected-absent {"jp.gr.xml.relax.swift.*" "needs the Swift RELAX Verifier, which no pin holds; not loaded by the runs"
                    "org.iso_relax.jaxp.ValidatingDocumentBuilderFactory" "written against JAXP 1.1: misses getFeature, abstract since JAXP 1.3; not loaded by the runs"}
- :msv "beside GX1: msv's own jar against r1680's msv/src (required equal) and against Maven Central's msv-20050913-sources.jar, which G1 reads (recorded: it is not the jar's source)"
+ :gx2 "decided (the main session, 2026-12-03): msv from r1680, the binary jar's source (its sources jar msv-20050913-r1680-sources.jar, required equal); Maven Central's msv-20050913-sources.jar differs in 9 classes (7 loaded): recorded, not required"
  :control {:changed "org.relaxng.datatype.helpers.DatatypeLibraryLoader's \"META-INF/services/\"" :fails true}
  :libraries
  [
@@ -217,7 +217,7 @@
     {:class "com.sun.msv.datatype.xsd.regex.XercesImpl" :result :equal :loaded false :members true :refs true :lines true :methods 2 :jar-version "46.0"}
     {:class "com.sun.msv.datatype.xsd.regex.XercesImpl$1" :result :equal :loaded false :members true :refs true :lines false :methods 2 :jar-version "46.0"}
     {:class "com.sun.xml.util.XmlChars" :result :equal :loaded false :members true :refs true :lines false :methods 9 :jar-version "46.0"}]}
-  {:library "msv (r1680's msv/src)" :jar-classes 516 :source-classes 516 :anonymous-renamed 13
+  {:library "msv (r1680's msv/src: msv-20050913-r1680-sources.jar, GX2)" :jar-classes 516 :source-classes 516 :anonymous-renamed 13
    :results {:equal 516}
    :lines-equal 334 :loaded-by-the-runs 203 :loaded-equal 203
    :method-lines {:jar-subset 241 :jar-superset 8 :other 61 :same 2776}
