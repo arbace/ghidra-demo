@@ -7,10 +7,13 @@ LIBS = [  # (module name, coordinate, package prefix) in the order the plan read
     ('commons-lang3', 'org.apache.commons:commons-lang3:3.20.0', 'org.apache.commons.lang3.'),
     ('commons-collections4', 'org.apache.commons:commons-collections4:4.6.0', 'org.apache.commons.collections4.'),
     ('commons-io', 'commons-io:commons-io:2.19.0', 'org.apache.commons.io.'),
+    ('jdom2', 'org.jdom:jdom2:2.0.6.1', 'org.jdom2.'),
 ]
-# jdom2 is left out: the JDK's runs load one class of it (the interface XMLReaderJDOMFactory), and a cut of it fails: its files
-# reach XPathFactory, JaxenXPathFactory and so org.jaxen (jaxen:jaxen:1.2.0, optional in jdom2's POM, not pinned), which takes
-# JDOMConstants, Element and Namespace out in turn (A3's report, 2026-12-03). It stays a binary jar outside the world (A8b).
+# jdom2 (GX4: decided, the main session, 2026-12-03: the jaxen cut): the JDK's runs load one class of it (XMLReaderJDOMFactory); its
+# XPathFactory names JaxenXPathFactory and so org.jaxen (jaxen:jaxen:1.2.0, optional in jdom2's POM, not pinned), which A3's cascade
+# takes JDOMConstants and the roots out with. A3 has no exclusion, only the cascade, so the cut is a dependency patch, the way the
+# demo's others are (hamcrest's, bouncycastle's): patches/jdom2-2.0.6.1-jaxen-cut.patch names the default factory by its class name.
+PATCHES = {'jdom2': ['$repo/patches/jdom2-2.0.6.1-jaxen-cut.patch']}
 pin = open(args['pin'], encoding='utf-8').read()
 for _, c, _ in LIBS:
     assert '{:coord "%s"' % c in pin, 'not pinned: ' + c
@@ -52,6 +55,7 @@ for name, coord, pre in LIBS:
     roots = sorted({n.split('$')[0] for n in loaded if n.startswith(pre) and '/' not in n} | named[name])
     assert roots, name
     out.append(' {:name "%s" :artifact "%s"' % (name, coord))
+    if name in PATCHES: out.append('  :patches [%s]' % ' '.join('"%s"' % x for x in PATCHES[name]))
     out.append('  :closure {:roots [%s]}}' % ('\n                    '.join('"%s"' % r for r in roots)).replace('[', '[', 1))
     print('libs-g2: %s: %d loaded classes, %d named by Ghidra -> %d roots' % (name, sum(1 for n in loaded if n.startswith(pre)), len(named[name]), len(roots)), file=sys.stderr)
 out.append(']')

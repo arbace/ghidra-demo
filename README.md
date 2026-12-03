@@ -99,7 +99,7 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
   world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
 - **G2's A14 run, 2026-12-03** (`plan/G2.md` §11.7, `results/analyze-g2/`): `bin/run-g2 analyze` and `rank` on Arbace next, 0 analysis failures with the
-  libraries as stubs and as sources (commons-lang3, collections4 and io as modules of sources remove 3 of 9 causes; jdom2 needs jaxen, unpinned).
+  libraries as stubs and as sources (commons-lang3, collections4 and io as modules of sources remove 3 of 9 causes; jdom2 with the jaxen cut, GX4, by a dependency patch).
 - **G2's light pieces, 2026-11-17** (`plan/G2.md` §10; Arbace `h-g2-arbace`): the census (140 classes, 1,385 `@Test` lines; 23
   SoftwareModeling classes load a language), `bin/ref-g2` written and its class path checked against Gradle's, A16 and A18 in
   Arbace, `bin/test-g2` with its judge's controls, the test sets read (both fronts and without javac equal); javac on Arbace's
