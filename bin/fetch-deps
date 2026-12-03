@@ -4,6 +4,11 @@
 #   (default)  fetches each file of :files that is missing and checks every file's size and SHA-256 against the
 #              pin; a download that differs is deleted and the run fails (nothing unpinned is kept).
 #   --check    no network: every pinned file present and equal.
+# Both then run bin/fetch-msv-sources (--check): GX1's sources jars, which pin/maven.edn records :absent.
+#   --prove [--only ARTIFACT,...]  (light: one javac at a time, -J-Xmx3g, each at MemAvailable >= 16 GiB; about 10 minutes)
+#              the sources proof: every library G1-G4's plans build from a sources jar (plan/sources-proof.edn) compiled
+#              by jdk26u's javac and each class held to the binary jar's by bin/lib/gx1.py's rules, the classes the JDK
+#              runs load marked, a negative control a library; writes ref/sources-proof.edn (bin/lib/prove_sources.py)
 #   --record   (re-pinning only, by hand) fetches every artifact's kinds (:jar :sources :pom by default; an
 #              artifact's :kinds narrows them) and rewrites :files with their sizes and digests; a kind the
 #              repository does not have (HTTP 404) is recorded {:path ... :absent true}.
@@ -18,7 +23,13 @@ base=$(edn_str "$pin" repository)
 store=$ARBACE_GHIDRA_STORE/deps/maven
 mkdir -p "$store"
 mode=fetch
-case "${1:-}" in --check) mode=check ;; --record) mode=record ;; --record-new) mode=record-new ;; "") ;; *) echo "usage: bin/fetch-deps [--check|--record|--record-new]" >&2; exit 2 ;; esac
+case "${1:-}" in --check) mode=check ;; --record) mode=record ;; --record-new) mode=record-new ;; --prove) mode=prove ;; "") ;; *) echo "usage: bin/fetch-deps [--check|--record|--record-new|--prove [--only ARTIFACT,...]]" >&2; exit 2 ;; esac
+if [ $mode = prove ]; then
+  # the sources proof: no network, the pinned files checked first
+  "$0" --check
+  shift
+  exec python3 -I "$repo/bin/lib/prove_sources.py" "$ARBACE_GHIDRA_STORE" "$repo" "$@"
+fi
 
 get() { # get PATH DEST: 0 fetched, 4 not found (404), else fails
   local code
@@ -90,3 +101,6 @@ done < "$list"
 rm -f "$list"
 echo "fetch-deps: $n files equal to the pin, $absent absent in the repository, $bad refused or missing"
 [ $bad = 0 ]
+# the three sources jars Maven Central lacks (msv's xsdlib, isorelax, relaxngDatatype; GX1), made from their projects' own
+# releases by bin/fetch-msv-sources (pin/msv-sources.edn) into the same layout
+if [ $mode = check ]; then "$repo/bin/fetch-msv-sources" --check; else "$repo/bin/fetch-msv-sources"; fi

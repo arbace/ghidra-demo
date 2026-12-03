@@ -1,0 +1,54 @@
+;; G3's program (plan/G3.md §5): what the disassembly program adds to plan/softwaremodeling.edn, which bin/run-g3 plan merges
+;; into the program's program.edn (one plan of G1's modules and these, not two). Data only; nothing here is built by day.
+;;
+;; - :main-class: the demo's launcher, launcher/src/ArbaceSleighExport.java (the default package, Ghidra's public API alone):
+;;   ArbaceSleighExport LANGUAGE-ID OUTDIR FILE..., one process a language as bin/ref-g3 runs it on the JDK.
+;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g3's -D options, their paths relative to the run's working
+;;   directory WORK/tmp-ARCH (bin/run-g3 run lays it out as the reference's). java.class.path is a real directory of the private
+;;   copy of Ghidra's tree, SoftwareModeling's src/main/resources: GhidraApplicationLayout resolves each class-path entry as a
+;;   java.io.File and walks up to Ghidra/application.properties (the development layout, as on the JDK, whose class path
+;;   ends with that same directory); Arbace's own entries by name are no files.
+;; - :replace: SoftwareModeling's msv, xsdlib and isorelax jars taken out of its class path, four modules of sources in their
+;;   place (A2, A3): msv from msv's trunk r1680, the source of msv-20050913.jar (GX2, decided by the main session
+;;   2026-12-03: bin/fetch-msv-sources makes its sources jar under the coordinate msv:msv:20050913-r1680, beside a copy of the
+;;   binary jar), cut from the one class the validator names, com.sun.msv.verifier.jarv.TheFactoryImpl; xsdlib, isorelax and relaxngDatatype (relaxngDatatype runtimeOnly in Ghidra's
+;;   build, msv's and xsdlib's dependency) from the sources jars bin/fetch-msv-sources makes from their projects' own releases
+;;   (GX1, decided (a), the user 2026-12-03; pin/msv-sources.edn), each taken whole by G1's rule for artifacts (:optional
+;;   ["**"]: what fails to compile is left out, A3: isorelax's jp.gr.xml.relax.swift and ValidatingDocumentBuilderFactory,
+;;   xsdlib's regex.XercesImpl, none loaded by the runs). The JDK's run loads 203 of msv's classes, 28 of xsdlib's, 8 of
+;;   isorelax's and 12 of relaxngDatatype's (ref/disasm-closure-jdk26.edn): bin/fetch-msv-sources --prove holds the 48 of the
+;;   three equal to the binary jars' (ref/msv-sources-proof.edn; plan/G3.md §8, GX1). The binary jars' resources stay
+;;   (:resources :jar). Maven Central's msv sources jar is not msv-20050913.jar's source (9 classes differ, 7 of them loaded);
+;;   msv trunk r1680's are (516 of 516): plan/G3.md §8, GX2.
+;; - :add-modules: msv, xsdlib, isorelax, relaxngDatatype, and the launcher (its :deps SoftwareModeling, whose closure is the launcher's: census/g3.edn, 2,809 files,
+;;   the same as SleighCompile's).
+;; - :jdk-extra (Arbace's A15): java.xml, cut as G2's plan/xml-g2.edn cuts it (its roots copied here; the same variants): the
+;;   JDK's run loads 248 java.xml classes, log4j-core's XML configuration (DOM, XInclude) and msv's RELAX NG validation (SAX).
+;;   G3 takes G2's cut as it is when G2's branch merges; until then this copy.
+{:name "sleighexport"
+ :main-class ArbaceSleighExport
+ :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
+              "user.home" "home"
+              "java.io.tmpdir" "."
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"}
+ :replace {"SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
+                               :add-deps ["msv" "xsdlib" "isorelax"]}}
+ :add-modules
+ [{:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar
+   :deps ["xsdlib" "isorelax" "relaxngDatatype"]
+   :closure {:roots ["com.sun.msv.verifier.jarv.TheFactoryImpl"]}}
+  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
+  {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
+ :jdk-extra [{:module "java.xml"
+              :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                "javax.xml.parsers.SAXParserFactory"
+                                "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+              :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                         "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]}

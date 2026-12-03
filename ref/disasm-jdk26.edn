@@ -1,0 +1,109 @@
+;; G3's reference (plan/G3.md §4), the oracle tier, by hand (bin/ref-g3): Ghidra 12.2's languages on jdk26u's JDK 26,
+;; loaded and run by the demo's launcher (launcher/src/ArbaceSleighExport.java: the Application in its development
+;; layout over a private copy of the pinned tree, SleighLanguageProvider's singleton, Ghidra's Disassembler without a
+;; Program, a linear sweep of every code section), compiled against G1's reference classes (ref/classes-jdk26.edn), over
+;; G3's corpus (pin/g3-corpus.edn: Arbace's own AX4 and AR4 objects and static executables). One JVM a language. One map
+;; a file: its export's SHA-256 and bytes and its counts; the exports themselves stay in the store's work/g3/ref/run1
+;; (never committed). :controls: determinism and path independence (a second tree at another path, every export
+;; equal), crossed pairs (each export against the next file's: must differ), seeded mutants of the input (each object
+;; with its first code byte's low bit flipped: its export must differ), release mode (Utility's classes in a jar, so
+;; that Ghidra takes release mode as on Arbace: every export equal). Read with the Clojure reader.
+{:step :disasm
+ :jdk {:home "/root/jdk26u/build/linux-x86_64-server-release/images/jdk" :java-runtime-version "26.0.2.1-internal-adhoc.root.jdk26u" :release-sha256 "90f1db6006eb15eb1b38f58171e0aade33eaa17795b498d2a2931895c8debb68" :modules-sha256 "964302572e9f6a96a5d1d7e9de118a5793218b2e1aa74c14bd23453805b41984" :options "-XX:-UsePerfData -Xmx3g"}
+ :ghidra {:tag "Ghidra_12.2_build" :commit "8ca9077040cc43cd790babcfccf19475622a3e9a" :tarball-sha256 "ade4fd6e277a10c82db4e75ff5acaeedb3113ef0c7d126ea2c8b38c37128f3c3" :classes "ref/classes-jdk26.edn (6009 class files equal)"}
+ :launcher {:source "launcher/src/ArbaceSleighExport.java" :sha256 "ef127cc712d0c2737118d11051de8edb478cb4aa8f9be506da75486479ccb966" :class-sha256 "ac7e7ba8bb51694867c489c6111b3ecc23e1f87aed3ff5f9a6ce4a998ac97554"}
+ :corpus {:pin "pin/g3-corpus.edn" :sha256 "805b1bdefb090ce499eb7126816951eacdcd7f295b2b20749e57b4cbc6076c57"}
+ :languages
+ [{:arch "amd64" :language "x86:LE:64:default" :sla "Ghidra/Processors/x86/data/languages/x86-64.sla" :files 57 :wall-ms 3853 :peak-rss-kib 370300 :load-ms 997}
+  {:arch "arm64" :language "AARCH64:LE:64:v8A" :sla "Ghidra/Processors/AARCH64/data/languages/AARCH64.sla" :files 31 :wall-ms 4159 :peak-rss-kib 236556 :load-ms 728}]
+ :controls {:determinism {:exports 88 :equal 88} :crossed-pairs {:pairs 88 :differ 88} :mutants {:objects 51 :differ 51} :release-mode {:exports 88 :equal 88}}
+ :totals {:amd64 {:instructions 3967 :bad 15 :pcode-ops 31287 :refs 257 :flow-refs 213} :arm64 {:instructions 946 :bad 0 :pcode-ops 2600 :refs 139 :flow-refs 139}}
+ :files
+ [{:file "amd64/crt-x86_64-crti.o" :export-sha256 "404c0ea94807086446525e2e28d4dcf699308d556f9316a86106c23a2a7295d4" :export-bytes 909 :instructions 2 :bad 0 :pcode-ops 6 :refs 0 :flow-refs 0}
+  {:file "amd64/crt-x86_64-crtn.o" :export-sha256 "c61dc1d7681e4b6b7ceb36760607bfa7d7ca49b9e9b37506e430c857726cdf06" :export-bytes 1498 :instructions 4 :bad 0 :pcode-ops 14 :refs 0 :flow-refs 0}
+  {:file "amd64/src-fenv-x86_64-fenv.o" :export-sha256 "a9517d46ef6ba1ace2dad07ac564d6f63b22bcadda42fc1aa47a949da6c7c90d" :export-bytes 39206 :instructions 69 :bad 0 :pcode-ops 487 :refs 3 :flow-refs 3}
+  {:file "amd64/src-ldso-x86_64-dlsym.o" :export-sha256 "4ffd4957bde33ee7ccd85d3e214a38aba57a0e664030aa84b247e9ce704cf276" :export-bytes 784 :instructions 2 :bad 0 :pcode-ops 3 :refs 1 :flow-refs 1}
+  {:file "amd64/src-ldso-x86_64-tlsdesc.o" :export-sha256 "f257f1a984ce1e35e60da0b91d23c32765a5aeb1ae5487ad7d5a935262a86463" :export-bytes 5656 :instructions 13 :bad 0 :pcode-ops 61 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-__invtrigl.o" :export-sha256 "8b5c8b41a9648d4492e6cdcfb8196c58d7bda8433bc49f3dbda70ea8fe7c8970" :export-bytes 257 :instructions 0 :bad 0 :pcode-ops 0 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-acosl.o" :export-sha256 "13db3160ba948e65b8becaf45e6356d705b4f04ceef6be5d586b66bc5e026345" :export-bytes 4857 :instructions 11 :bad 0 :pcode-ops 63 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-asinl.o" :export-sha256 "0c1aab59e08b238858d25567da439258c5e38e8a61073d1ae66a2b4a873306b7" :export-bytes 4355 :instructions 9 :bad 0 :pcode-ops 57 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-atan2l.o" :export-sha256 "309d39a19adc299ce3136081fc09713f8d81040769883a9a9af0358733e3eb15" :export-bytes 2642 :instructions 4 :bad 0 :pcode-ops 34 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-atanl.o" :export-sha256 "1b99baca1b54463a0751786906bd4fb36249bbe495ca4b26bcc65351c2597c41" :export-bytes 2517 :instructions 4 :bad 0 :pcode-ops 33 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-ceill.o" :export-sha256 "d3fec6ab5ac75644453f2659725d8a558494f2e61f74c1a5960e2d199fe866f2" :export-bytes 247 :instructions 0 :bad 0 :pcode-ops 0 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-exp2l.o" :export-sha256 "9623fa9c2096226007473be588d21301f51507a179550b18a35bf3e4188b404c" :export-bytes 40201 :instructions 75 :bad 0 :pcode-ops 536 :refs 8 :flow-refs 8}
+  {:file "amd64/src-math-x86_64-expl.o" :export-sha256 "630184df690c96689949399421c0bad036a2fb95b37b68da6cf469c194475075" :export-bytes 33334 :instructions 67 :bad 0 :pcode-ops 440 :refs 4 :flow-refs 4}
+  {:file "amd64/src-math-x86_64-expm1l.o" :export-sha256 "d296196b6e63eff6ed0735d65aba3284fdca519274b2ce95bbf9e7cd4830fdcc" :export-bytes 249 :instructions 0 :bad 0 :pcode-ops 0 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-floorl.o" :export-sha256 "bed80d8b0677ecdfd5e9cbb48990a345c6f82e4fc8be6f2967c7bcbbcef24588" :export-bytes 5765 :instructions 16 :bad 0 :pcode-ops 61 :refs 2 :flow-refs 2}
+  {:file "amd64/src-math-x86_64-log10l.o" :export-sha256 "bf6b012dbf05434179f68127b507c10f0630d761726409d83f852896a7d18deb" :export-bytes 2594 :instructions 4 :bad 0 :pcode-ops 34 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-log1pl.o" :export-sha256 "8a8a2d54148bae6a99320e74aea1015f978a8c0900e494d5fbd3f6e3187c2754" :export-bytes 7128 :instructions 12 :bad 0 :pcode-ops 94 :refs 1 :flow-refs 1}
+  {:file "amd64/src-math-x86_64-log2l.o" :export-sha256 "24c4291cf132fe3455db5a7614d0365c4685ad7f781dd03a0a630d12ff24aa26" :export-bytes 2573 :instructions 4 :bad 0 :pcode-ops 34 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-logl.o" :export-sha256 "3bf6c4af645f2cbd17b82e5f3cf7f55456b2f485cd6258fdc9b7ac757df3c936" :export-bytes 2590 :instructions 4 :bad 0 :pcode-ops 34 :refs 0 :flow-refs 0}
+  {:file "amd64/src-math-x86_64-truncl.o" :export-sha256 "f43e082c15f54e6a715e07b420ed8dd9f6fe1e2e6c5fb1fac6c881e456b11d13" :export-bytes 249 :instructions 0 :bad 0 :pcode-ops 0 :refs 0 :flow-refs 0}
+  {:file "amd64/src-process-x86_64-vfork.o" :export-sha256 "9425c2e8906e3639ecf37d09cf748145da63c0dd28c0bc9bafe603531d2a6be0" :export-bytes 1699 :instructions 6 :bad 0 :pcode-ops 13 :refs 1 :flow-refs 1}
+  {:file "amd64/src-setjmp-x86_64-longjmp.o" :export-sha256 "fe1029e87ec64c83b634e35c3a48efd6293156279b65e8348a63434ea304a2ea" :export-bytes 5397 :instructions 11 :bad 0 :pcode-ops 59 :refs 0 :flow-refs 0}
+  {:file "amd64/src-setjmp-x86_64-setjmp.o" :export-sha256 "01511106385f1d3cc7df44236607768bfb041a7c3c653f3a225fec4feaabd25d" :export-bytes 4211 :instructions 12 :bad 0 :pcode-ops 40 :refs 0 :flow-refs 0}
+  {:file "amd64/src-signal-x86_64-restore.o" :export-sha256 "91b4684fb60b75f363d530bfdfddab2e4a8dc370d84060d7e0a638cffdfeb56c" :export-bytes 773 :instructions 3 :bad 0 :pcode-ops 4 :refs 0 :flow-refs 0}
+  {:file "amd64/src-signal-x86_64-sigsetjmp.o" :export-sha256 "5e092e9b162ed5ea50a2d12d4085b84a22bdd499a532bd64efdacc7d34971552" :export-bytes 4258 :instructions 12 :bad 0 :pcode-ops 36 :refs 4 :flow-refs 4}
+  {:file "amd64/src-string-x86_64-memcpy.o" :export-sha256 "48b3a1225d9a3b5e5bb626ee3576a8a0b7fe05b7afa0b4030757835e98a3a374" :export-bytes 12404 :instructions 18 :bad 0 :pcode-ops 151 :refs 5 :flow-refs 5}
+  {:file "amd64/src-string-x86_64-memmove.o" :export-sha256 "83fdebce4197f7ef5db416eaaf52a8cadd8d127d794b70f537b2014f064874cd" :export-bytes 5178 :instructions 12 :bad 0 :pcode-ops 55 :refs 1 :flow-refs 1}
+  {:file "amd64/src-string-x86_64-memset.o" :export-sha256 "7ad91ca3462ff4ea6325ee1bf10b6a2f703e06491f8b9e6f001d6335c2ac2422" :export-bytes 27738 :instructions 56 :bad 0 :pcode-ops 304 :refs 9 :flow-refs 9}
+  {:file "amd64/src-thread-x86_64-__set_thread_area.o" :export-sha256 "aaca61a9801c11f6b789be9bad08d8f56b7a9b97ed02d9e4a92e5fd743c242fb" :export-bytes 1266 :instructions 5 :bad 0 :pcode-ops 9 :refs 0 :flow-refs 0}
+  {:file "amd64/src-thread-x86_64-__unmapself.o" :export-sha256 "55812a505a6862ddde90dd5b8747d3ca856c73805fe729c786ad8f3e3a6a3719" :export-bytes 1732 :instructions 5 :bad 0 :pcode-ops 17 :refs 0 :flow-refs 0}
+  {:file "amd64/src-thread-x86_64-clone.o" :export-sha256 "736a372ab51b20bb11ccb007fbacc10cc00f4ac7e3251f7e5720261ca4f4257d" :export-bytes 8154 :instructions 23 :bad 0 :pcode-ops 91 :refs 1 :flow-refs 1}
+  {:file "amd64/src-thread-x86_64-syscall_cp.o" :export-sha256 "a26b2a1dbc62742883ccf256125f9fd7fcd42cca3743d609c97ee87af5a47994" :export-bytes 4196 :instructions 15 :bad 0 :pcode-ops 36 :refs 2 :flow-refs 2}
+  {:file "amd64/syn-apx-relocs.o" :export-sha256 "eba66ee769370a4a9c9388e292ef26f16c4405cc541d476facec4bf5018361b7" :export-bytes 15009 :instructions 28 :bad 12 :pcode-ops 164 :refs 10 :flow-refs 0}
+  {:file "amd64/syn-branches.o" :export-sha256 "3b66d7778dea78bb5a272ff6279b44bb76620f7f02dd7ad34f29dffaf110a392" :export-bytes 24141 :instructions 159 :bad 0 :pcode-ops 107 :refs 16 :flow-refs 16}
+  {:file "amd64/syn-cfi.o" :export-sha256 "4f6fb951ec53c53e1fd35a5ec320a185678e4475b8e53f78e159a4f7844992d0" :export-bytes 38423 :instructions 380 :bad 0 :pcode-ops 28 :refs 0 :flow-refs 0}
+  {:file "amd64/syn-data.o" :export-sha256 "92b92571474fc9dcae5399c50aaeabd6ff386ec10829f75c1878f8f3e11631db" :export-bytes 221 :instructions 0 :bad 0 :pcode-ops 0 :refs 0 :flow-refs 0}
+  {:file "amd64/syn-debug-line.o" :export-sha256 "26efaaf2ad4aa6729e076b7b362b96f2951bf39deff231ee0eab790502a8a3b2" :export-bytes 1903082 :instructions 1854 :bad 3 :pcode-ops 24681 :refs 1 :flow-refs 1}
+  {:file "amd64/syn-nops.o" :export-sha256 "e7d06096f33a90ee109744f2c9277777614489626e2adc7d317ec44deb496405" :export-bytes 5470 :instructions 21 :bad 0 :pcode-ops 40 :refs 1 :flow-refs 1}
+  {:file "amd64/syn-relocs.o" :export-sha256 "8af41fdee01f7654c1047e15f54e7afaff505016b494f0cd8151f504ceafaf89" :export-bytes 8014 :instructions 29 :bad 0 :pcode-ops 63 :refs 14 :flow-refs 1}
+  {:file "amd64/syn-sections.o" :export-sha256 "67ba91279bcda5c20705c4369e14364b12694b3413f9962949e3a2bffbbc4c4e" :export-bytes 1765 :instructions 7 :bad 0 :pcode-ops 12 :refs 0 :flow-refs 0}
+  {:file "amd64/calls" :export-sha256 "bec6a352938733538488925cd332816fd13b7131ac20120a9058456faa7ef52c" :export-bytes 16716 :instructions 48 :bad 0 :pcode-ops 163 :refs 8 :flow-refs 8}
+  {:file "amd64/comdat" :export-sha256 "995527811b41d47276a1059b954cf884a5c9e27948abbf9aa2af65ef2b961d7e" :export-bytes 13089 :instructions 38 :bad 0 :pcode-ops 124 :refs 9 :flow-refs 8}
+  {:file "amd64/data-bss" :export-sha256 "038f85326d557d0b613bd653c058471de3d2cc513a988210774104fe8d56ddb5" :export-bytes 22039 :instructions 52 :bad 0 :pcode-ops 226 :refs 14 :flow-refs 10}
+  {:file "amd64/eh-frame" :export-sha256 "8f47ac95c8a73f0588da9bf5bb69d9d743a61b94e2a50d5d0102439b9259c6fc" :export-bytes 13581 :instructions 39 :bad 0 :pcode-ops 137 :refs 5 :flow-refs 5}
+  {:file "amd64/exit-status" :export-sha256 "b5c6ab068ad252b409463bfdb2459b63e31489c8f02a617f3431c6a9a2bad4cf" :export-bytes 838 :instructions 3 :bad 0 :pcode-ops 5 :refs 0 :flow-refs 0}
+  {:file "amd64/linker-symbols" :export-sha256 "dcc11c4d072717ed4999a25320cb190b60461d8137c8d3226bc98da1963e9348" :export-bytes 21006 :instructions 57 :bad 0 :pcode-ops 209 :refs 10 :flow-refs 9}
+  {:file "amd64/loop-sum" :export-sha256 "959591421fccfc7b799c268307c28e61a5c9a550bbeb08d40033fb0247920cc5" :export-bytes 29777 :instructions 173 :bad 0 :pcode-ops 167 :refs 7 :flow-refs 7}
+  {:file "amd64/macros" :export-sha256 "19205828018447f2dbb526b2e85c60f1e125c58d5ee743c6efa4fabe541cdc90" :export-bytes 35223 :instructions 69 :bad 0 :pcode-ops 394 :refs 10 :flow-refs 10}
+  {:file "amd64/merge-strings" :export-sha256 "aa60f1e572c3c8dbbbbf6c1684d07710e45faf15ea85e9536c1f719e4e5542d3" :export-bytes 13848 :instructions 40 :bad 0 :pcode-ops 128 :refs 9 :flow-refs 8}
+  {:file "amd64/musl-crti" :export-sha256 "494a52ddca0f1e8590f7678c0522ea40e70312c027bf85aba47a59818910bd76" :export-bytes 15791 :instructions 46 :bad 0 :pcode-ops 152 :refs 8 :flow-refs 8}
+  {:file "amd64/musl-setjmp" :export-sha256 "b32789f9f935a51f0c5c6f61fc3c096ee891465640416ac6d9c07ff5541c226c" :export-bytes 25560 :instructions 72 :bad 0 :pcode-ops 249 :refs 11 :flow-refs 11}
+  {:file "amd64/musl-string" :export-sha256 "f66a1d6cca447997e02ed70945146c3f54427683812c1e9db2a7af35139dc616" :export-bytes 64473 :instructions 149 :bad 0 :pcode-ops 679 :refs 28 :flow-refs 26}
+  {:file "amd64/p4-hello" :export-sha256 "e0c75ad0bf4732a140f492a59b90c7f4b9618b3e496fa97ff707f749a2246234" :export-bytes 1731 :instructions 8 :bad 0 :pcode-ops 12 :refs 0 :flow-refs 0}
+  {:file "amd64/relocs-data" :export-sha256 "0706639cc1261e7f0a1a132eb03d2a913572ea951dbb7fb21acb809156602443" :export-bytes 23183 :instructions 59 :bad 0 :pcode-ops 228 :refs 17 :flow-refs 11}
+  {:file "amd64/tls" :export-sha256 "28c33e723440c2f333bd098a7da16d371289a69c8ca93eb8462089ec23faa056" :export-bytes 18334 :instructions 53 :bad 0 :pcode-ops 173 :refs 9 :flow-refs 9}
+  {:file "amd64/two-objects" :export-sha256 "e379fc220aed414b35cf5a25e485e554971be32978d9597f41bfc0ae0b76ed6e" :export-bytes 23093 :instructions 65 :bad 0 :pcode-ops 214 :refs 20 :flow-refs 14}
+  {:file "amd64/weak" :export-sha256 "553c5905a145304f50d763f02b35b4a4b34d3845537fc205492da3a8821c8df7" :export-bytes 13448 :instructions 40 :bad 0 :pcode-ops 126 :refs 8 :flow-refs 8}
+  {:file "arm64/crt-aarch64-crti.o" :export-sha256 "8e37c1f416feeb36ef5941431b2b260ecb22411ce793ea10d3dcf06b9f22e481" :export-bytes 1687 :instructions 4 :bad 0 :pcode-ops 14 :refs 0 :flow-refs 0}
+  {:file "arm64/crt-aarch64-crtn.o" :export-sha256 "ae7a85721a87fc156e4f642e25acaac2518e01b5361e1f506f4c5ff9c0f33c25" :export-bytes 1761 :instructions 4 :bad 0 :pcode-ops 18 :refs 0 :flow-refs 0}
+  {:file "arm64/src-fenv-aarch64-fenv.o" :export-sha256 "87056f323440fd44ddb6b8d04054ac72b90238f737627ebf58ac31e7adb71e8d" :export-bytes 8866 :instructions 39 :bad 0 :pcode-ops 78 :refs 1 :flow-refs 1}
+  {:file "arm64/src-ldso-aarch64-dlsym.o" :export-sha256 "9ad570c20928c229909d273e87056ae9dc597e0c14df1dcde6b807237bbf7474" :export-bytes 705 :instructions 2 :bad 0 :pcode-ops 2 :refs 1 :flow-refs 1}
+  {:file "arm64/src-ldso-aarch64-tlsdesc.o" :export-sha256 "f295dddddfc729731311fd00efc5be5e02666fad76d4014cfc4d05964f8ab34e" :export-bytes 4322 :instructions 12 :bad 0 :pcode-ops 43 :refs 0 :flow-refs 0}
+  {:file "arm64/src-process-aarch64-vfork.o" :export-sha256 "3ee1d525bf8a23e03eadfe1568056a8e24d0986f5377afdb85babde5d12a96c1" :export-bytes 1179 :instructions 5 :bad 0 :pcode-ops 5 :refs 1 :flow-refs 1}
+  {:file "arm64/src-setjmp-aarch64-longjmp.o" :export-sha256 "dbc3034e8df8494b93e77c33478055db2ca2448032a3cb38f7d008c5b643a167" :export-bytes 7686 :instructions 15 :bad 0 :pcode-ops 97 :refs 0 :flow-refs 0}
+  {:file "arm64/src-setjmp-aarch64-setjmp.o" :export-sha256 "5fa8b8607cf8a051d2dca88a9d84e579e05650994822038c613e85f0a751e07f" :export-bytes 5783 :instructions 14 :bad 0 :pcode-ops 58 :refs 0 :flow-refs 0}
+  {:file "arm64/src-signal-aarch64-restore.o" :export-sha256 "aa58f5745f0d207e6b4490f2ebfc6fefd1cf33034ead9536a80a1556a532f0b1" :export-bytes 614 :instructions 2 :bad 0 :pcode-ops 2 :refs 0 :flow-refs 0}
+  {:file "arm64/src-signal-aarch64-sigsetjmp.o" :export-sha256 "08d7e626b6c2290a7821d55498d4d20f13ac4918ca8a0d405b799b7aeca3cf18" :export-bytes 2759 :instructions 10 :bad 0 :pcode-ops 16 :refs 3 :flow-refs 3}
+  {:file "arm64/src-thread-aarch64-__unmapself.o" :export-sha256 "0886057915df0f663400d9de5040cb55f93f53e167c58ecfc65e9e2c32ca1d16" :export-bytes 932 :instructions 4 :bad 0 :pcode-ops 4 :refs 0 :flow-refs 0}
+  {:file "arm64/src-thread-aarch64-clone.o" :export-sha256 "ad93c28f58468bf09939b5ae0f9ae200077e911c9bbc318e01b42374b71ce4d4" :export-bytes 4217 :instructions 15 :bad 0 :pcode-ops 36 :refs 1 :flow-refs 1}
+  {:file "arm64/src-thread-aarch64-syscall_cp.o" :export-sha256 "fa07e30716082f8cd4bffcf1e9565ccf74c95a438bee2df12f06ea5859913f65" :export-bytes 2632 :instructions 12 :bad 0 :pcode-ops 16 :refs 2 :flow-refs 2}
+  {:file "arm64/syn-cfi.o" :export-sha256 "a397bae0be389cb0f4dc26451758e63a5d400fa724263826948434287f548d65" :export-bytes 3203 :instructions 10 :bad 0 :pcode-ops 32 :refs 0 :flow-refs 0}
+  {:file "arm64/syn-data.o" :export-sha256 "f51caeeaae744a216ee02cba242ff298a29ccbdda7e644d30b53d8322cfe25c9" :export-bytes 1296 :instructions 7 :bad 0 :pcode-ops 5 :refs 0 :flow-refs 0}
+  {:file "arm64/syn-relocs.o" :export-sha256 "dfc08d2300038e298035da95947155c433f59743d7d6f9078112dc3ac869b5b2" :export-bytes 9048 :instructions 32 :bad 0 :pcode-ops 74 :refs 7 :flow-refs 7}
+  {:file "arm64/calls" :export-sha256 "79579ef758ffa05bd0c7299205c70f75e1de339405c861512a45757a43207cff" :export-bytes 15223 :instructions 52 :bad 0 :pcode-ops 130 :refs 8 :flow-refs 8}
+  {:file "arm64/comdat" :export-sha256 "2a9056f73cb3a6b4f4921a9219297f4b298998ae79847caf07881eacf00c12fb" :export-bytes 11921 :instructions 41 :bad 0 :pcode-ops 96 :refs 9 :flow-refs 9}
+  {:file "arm64/data-bss" :export-sha256 "b75d0f23a0e3985ef5709bbc145af510a6e814ca9771f522c32efdcf348a320b" :export-bytes 13849 :instructions 48 :bad 0 :pcode-ops 113 :refs 8 :flow-refs 8}
+  {:file "arm64/eh-frame" :export-sha256 "0b64ccc5affcb68e9297a77422a74d82c598a8c65700b7adfd8ebb85cb530715" :export-bytes 14112 :instructions 45 :bad 0 :pcode-ops 127 :refs 7 :flow-refs 7}
+  {:file "arm64/exit-status" :export-sha256 "79185172314f62da96e399fdd828ce3320c063e643cbd9a191653f4e9e19cd41" :export-bytes 768 :instructions 3 :bad 0 :pcode-ops 3 :refs 0 :flow-refs 0}
+  {:file "arm64/linker-symbols" :export-sha256 "a10594472eb2c60119773b9484b41d1a1dc0bf0827af39d9fee442b07803fa6f" :export-bytes 19738 :instructions 61 :bad 0 :pcode-ops 181 :refs 8 :flow-refs 8}
+  {:file "arm64/loop-sum" :export-sha256 "af3c1ea9510d1dfd3fc839212868ca9cc4ac200081950d6dab0f69099516ab6d" :export-bytes 16291 :instructions 53 :bad 0 :pcode-ops 139 :refs 10 :flow-refs 10}
+  {:file "arm64/merge-strings" :export-sha256 "6444ad2d9ee6f4dec2f5946780410d0699d32a1fc709feddd74ecbb74fa8235b" :export-bytes 14639 :instructions 47 :bad 0 :pcode-ops 127 :refs 8 :flow-refs 8}
+  {:file "arm64/musl-crti" :export-sha256 "dc2376f7a5dc726261baed4bba0369daed031bf8907a41be6484eae1b7257c22" :export-bytes 16639 :instructions 52 :bad 0 :pcode-ops 148 :refs 9 :flow-refs 9}
+  {:file "arm64/musl-setjmp" :export-sha256 "dd9d7b941f57433189882a601a2dd6701679594798969f4d219d8da332a4cb52" :export-bytes 29885 :instructions 85 :bad 0 :pcode-ops 293 :refs 13 :flow-refs 13}
+  {:file "arm64/p4-hello" :export-sha256 "ba3216e5b6996d957006d81d527eba58e25136272e90b39a4934e4b234b4aaca" :export-bytes 2180 :instructions 9 :bad 0 :pcode-ops 15 :refs 0 :flow-refs 0}
+  {:file "arm64/relocs-data" :export-sha256 "5b2b0c350cab9228b416d3a27be9c070794899ee0cdd72a04b7121856dc7aa7d" :export-bytes 27515 :instructions 79 :bad 0 :pcode-ops 261 :refs 12 :flow-refs 12}
+  {:file "arm64/tls" :export-sha256 "347c8b87116a69f49ebfb2312e84702f04b3b33ebdf9cdac9ae20183a1abb726" :export-bytes 18329 :instructions 59 :bad 0 :pcode-ops 162 :refs 8 :flow-refs 8}
+  {:file "arm64/two-objects" :export-sha256 "cbb2792c535da0a911272caf9b0c0e1ebfee5539faa9f7f2d5c6eb51fd624adc" :export-bytes 23633 :instructions 79 :bad 0 :pcode-ops 201 :refs 14 :flow-refs 14}
+  {:file "arm64/weak" :export-sha256 "2609e9d2fadd2df74fc4487d0a2df3c634ea0ecc0d2e8fcb0ce7ea74c74eb12e" :export-bytes 12840 :instructions 46 :bad 0 :pcode-ops 104 :refs 9 :flow-refs 9}]}

@@ -20,7 +20,16 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - `pin/maven.edn`: the Maven artifacts of the headless closure, the build-time tools (ANTLR 3, JavaCC) and the tests'
   (JUnit 4, hamcrest), with the transitive ones Gradle's compile class path resolves: each artifact's role, the
   modules that declare it, its licence; jar, sources jar and POM pinned by size and SHA-256. `bin/fetch-deps
-  [--check|--record]`.
+  [--check|--record]`. `bin/fetch-deps --prove` is the sources proof: every library G1-G4's plans build from a sources jar
+  (`plan/sources-proof.edn`) is compiled by jdk26u's javac, and each class is held to the binary jar's by `bin/lib/gx1.py`'s
+  rules. It writes `ref/sources-proof.edn` (plan/G3.md §8). The last run had 34 libraries and 18,173 classes; none of the 2,298
+  classes the runs load differs: 2,277 are equal, 3 are equal but for their casts, 6 are switch maps, and 12 are left out
+  because their sources need libraries no pin holds.
+- `pin/msv-sources.edn` (GX1): the sources of xsdlib, isorelax and relaxngDatatype 20050913, which Maven Central lacks, from
+  their projects' own releases (four archives pinned by size and SHA-256, with the archives' licences and copies of the binary
+  jars checked); `bin/fetch-msv-sources [--check|--record|--prove]` fetches them into the store's `deps/msv-sources/` and makes
+  the three sources jars in `deps/maven/` (`bin/fetch-deps` runs it); `--prove` writes `ref/msv-sources-proof.edn`.
+  Licences: `LICENSES.md`.
 - The store (never committed): `ARBACE_GHIDRA_STORE`, by default the directory holding this clone when it is Arbace's
   `.tmp/ghidra/repo` (else `/root/arbace/.tmp/ghidra`): `src/` the tarball and its tree, `deps/maven/` the artifacts in
   Maven's layout.
@@ -43,6 +52,18 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     analyzers, reflective and native sites, threads, the project's files, the tree's files read).
   - `plan/g4.edn` (with `plan/g4-roots/`) is the program, as additions to `plan/softwaremodeling.edn`; `bin/run-g4` builds,
     runs and judges it (written, not run); `plan/mutants/g4-pcodeop-tostring.edn` is its sensitivity control.
+
+- G3 (`plan/G3.md`): Ghidra's disassembler and p-code over Arbace's own objects.
+  - `census/g3.edn`, made by `bin/census-g3` (static, with G1's machinery, plus the JDK run's closure).
+  - `launcher/src/ArbaceSleighExport.java`: the demo's launcher. It loads a Sleigh language through the Application as Ghidra's
+    `SolverTest` does, and writes one export a file, one line an instruction with its p-code and references (`plan/G3.md` §2).
+  - `bin/g3-corpus [--check]` makes the corpus, Arbace's AX4 and AR4 objects and static executables made by stage 0, with
+    AX4c's listings. `pin/g3-corpus.edn` is its pin.
+  - `bin/ref-g3` is the JDK reference (oracle tier, by hand): `ref/disasm-jdk26.edn`, `ref/disasm-closure-jdk26.edn` and
+    `ref/decode3-g3.edn` (the three-way check against AX4c).
+  - `plan/g3.edn` is the program, as Arbace's `program.edn` additions to `plan/softwaremodeling.edn`.
+  - `bin/run-g3` builds it, runs it and judges it (`bin/lib/g3.py`).
+  - `bin/lib/ghidra-cp.bash` is the reference's runtime class path, as `bin/ref-g1` builds it.
 
 ## Status
 
@@ -109,3 +130,21 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   decision GY1; G5's needs (§9).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
+- **G3 by day, 2026-12-03** (`plan/G3.md`, branch g3a):
+  - **The census.** No Java program of Ghidra disassembles without the Application. The least of it is `SolverTest`'s, and
+    the launcher's type closure is SleighCompile's 2,809 files exactly.
+  - **The corpus.** 88 files (amd64: 40 objects and 17 executables; arm64: 16 and 15). All 56 objects equal llvm-mc's.
+  - **The reference.** x86-64: 3,967 instructions and 31,287 p-code ops. AArch64: 946 and 2,600. All controls hold:
+    determinism and path independence 88 of 88, crossed pairs 88 of 88, mutants 51 of 51, release mode 88 of 88.
+  - **The three-way check.** 3,947 of 3,984 positions agree with AX4c, and the 37 others are classed (APX, FWAIT).
+  - **The run.** The program plan and `bin/run-g3` are written; its build is a night slot. Its judge passes the JDK's own
+    second run, 88 of 88, with both controls failing.
+  - **GX1, decided (a), the user 2026-12-03:** the sources of msv's three binary-only companions, from their projects' own
+    releases: msv's trunk r1680 on GitHub (xmlark/msv) for xsdlib, and SourceForge's ISO-RELAX 2003_01_08 and RELAX NG
+    datatype 2001_10_11 (`pin/msv-sources.edn`, `bin/fetch-msv-sources`, which `bin/fetch-deps` runs; licences in
+    `LICENSES.md`). The proof compiles them by jdk26u's javac and holds each class to the binary jar's
+    (`ref/msv-sources-proof.edn`). relaxngDatatype is 16/16 equal, isorelax 52/58 (6 left out on purpose, not loaded), and
+    xsdlib 118/118. All 48 classes the runs load are equal, and the negative control fails as it must.
+  - **GX2, decided by the main session on 2026-12-03:** msv is built from r1680, the binary jar's source (516 of 516
+    classes equal), as `msv:msv:20050913-r1680`. Maven Central's msv sources jar differs in 9 classes, 7 of them loaded
+    (plan/G3.md §8).
