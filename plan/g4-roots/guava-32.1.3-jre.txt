@@ -1,0 +1,30 @@
+# the classes of guava-32.1.3-jre.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+com.google.common.base.Converter
+com.google.common.base.ExtraObjectsMethodsForWeb
+com.google.common.base.Function
+com.google.common.base.Objects
+com.google.common.base.Preconditions
+com.google.common.base.Predicate
+com.google.common.cache.CacheLoader
+com.google.common.collect.AbstractMapEntry
+com.google.common.collect.AbstractRangeSet
+com.google.common.collect.BiMap
+com.google.common.collect.CollectPreconditions
+com.google.common.collect.Cut
+com.google.common.collect.ForwardingCollection
+com.google.common.collect.ForwardingObject
+com.google.common.collect.HashBiMap
+com.google.common.collect.Hashing
+com.google.common.collect.ImmutableEntry
+com.google.common.collect.ImmutableEnumMap
+com.google.common.collect.ImmutableMap
+com.google.common.collect.MapDifference
+com.google.common.collect.Maps
+com.google.common.collect.Range
+com.google.common.collect.RangeGwtSerializationDependencies
+com.google.common.collect.RangeSet
+com.google.common.collect.SortedMapDifference
+com.google.common.collect.TreeRangeSet
+com.google.common.collect.UnmodifiableIterator
+com.google.common.primitives.Booleans

@@ -31,6 +31,18 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
   reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
+- G4 (`plan/G4.md`): the headless analyzer, `analyzeHeadless`'s import, auto-analysis and export of an AX4 static ELF.
+  - `bin/elf-g4 [--record|--check]` makes the six ELFs with Arbace's assembler and linker on stage 0; `pin/elf-g4.edn` is
+    their pin.
+  - `bin/ref-g4.d/launch/G4Headless.java` is the demo's launcher (`analyzeHeadless`'s steps without the OSGi bundle host) and
+    `bin/ref-g4.d/export/G4Export.java` the canonical export (a GhidraScript too).
+  - `bin/ref-g4` is the JDK reference (oracle tier, by hand): `ref/classes-g4-jdk26.edn`, `ref/analyze-jdk26.edn` with its
+    controls (the real `analyzeHeadless`, reopened, determinism, another path, release mode, a narrower JDK, seeded input
+    mutants, crossed pairs, a tampered export).
+  - `census/g4.edn`, made by `bin/census-g4` from the reference's work (type closure, runtime closure, extension points,
+    analyzers, reflective and native sites, threads, the project's files, the tree's files read).
+  - `plan/g4.edn` (with `plan/g4-roots/`) is the program, as additions to `plan/softwaremodeling.edn`; `bin/run-g4` builds,
+    runs and judges it (written, not run); `plan/mutants/g4-pcodeop-tostring.edn` is its sensitivity control.
 
 ## Status
 
@@ -91,5 +103,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   Two stubs remained on the run's path; round 49 (the user) settled both: guava is a sources module (jsr305 3.0.2 and
   checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
   world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
+- **G4 by day, 2026-12-03** (`plan/G4.md`, branch g4a): the six ELFs pinned; the JDK reference over them, each export equal
+  through the real `analyzeHeadless`, reopened, a second run, another path, release mode and a narrower JDK, and each
+  control failing as it must; the census; the program plan and `bin/run-g4` written (not run); Arbace's items A28-A37 and the
+  decision GY1; G5's needs (§9).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.

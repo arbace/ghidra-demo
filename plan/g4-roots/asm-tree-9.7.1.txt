@@ -1,0 +1,7 @@
+# the classes of asm-tree-9.7.1.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.objectweb.asm.tree.AbstractInsnNode
+org.objectweb.asm.tree.FrameNode
+org.objectweb.asm.tree.InsnNode
+org.objectweb.asm.tree.JumpInsnNode
+org.objectweb.asm.tree.LabelNode

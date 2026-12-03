@@ -1,0 +1,21 @@
+;; G4's inputs (plan/G4.md §1): Arbace's AX4 static ELFs, x86-64 Linux ET_EXEC, freestanding (no libc), made by bin/elf-g4 with
+;; Arbace's own assembler and linker (arbace.asm.amd64.obj, arbace.asm.link; doc/asm/AMD64-SURVEY.md "As built: AX4") from six
+;; of Arbace's run tests, each with its own verdict (exit status and stdout, from its header). Two builds give the same bytes.
+;; :sources are relative to the Arbace checkout (musl's to its pinned musl 1.2.6 tarball's tree). Written by bin/elf-g4 --record.
+{:arbace-commit "e89f5c3b5aadbf0a1fe3eb48ede68f3d46852026"
+ :made-by "arbace.asm.link build (bin/repr-asm run-check's), stage 0 89883e7574c9f6e6"
+ :elfs
+ [
+  {:name "p4-hello" :bytes 984 :sha256 "bb7a514547905e48ee9815a08fc8bb5466d2e62a8f19fa8c106cf66df1bd37a3" :exit 42 :stdout-hex "68656c6c6f0a"
+   :sources [{:path "test/asm/run/p4-hello.s" :sha256 "45d8994e61207a4a201124fbfe7080f8713394f25f49899c25d7a19f5f1f00c3"}]}
+  {:name "calls" :bytes 1296 :sha256 "bb2c7767b5fe2eb33149e809587f846770bad1a050b73cb6106abd5096fcbfdd" :exit 120 :stdout-hex "3132300a333632383830300a"
+   :sources [{:path "test/asm/run/calls.s" :sha256 "43d225c8081fd1047db2c7f4528dadc3c3332bf63e03c7ae7595f51f35ddf1f1"} {:path "test/asm/run/lib/print.s" :sha256 "52c4c9356ff54c9bfbddb651c1055b8278ccbe827c0d2c3f1693e916c7d7ea84"}]}
+  {:name "loop-sum" :bytes 1384 :sha256 "658bd52606e928dab07de888224ef12992815e3897a91b33109a140e200eaf8c" :exit 55 :stdout-hex "35350a353035300a"
+   :sources [{:path "test/asm/run/loop-sum.s" :sha256 "470c24911d24d30274df6034b1e817dcd42a59777a5185552f44bb7ea48a02a6"} {:path "test/asm/run/lib/print.s" :sha256 "52c4c9356ff54c9bfbddb651c1055b8278ccbe827c0d2c3f1693e916c7d7ea84"}]}
+  {:name "two-objects" :bytes 5280 :sha256 "f10747984cdcaaee42fba94324807fb32baedf8a2107848d52cbf6da90ee4a00" :exit 0 :stdout-hex "360a34310a390a34320a343636300a390a343636300a34320a"
+   :sources [{:path "test/asm/run/two-objects.s" :sha256 "8c93320459d85b0007d6cbd94de156220ce7fc83fb5b0d65b46e21b45dd33ced"} {:path "test/asm/run/lib/print.s" :sha256 "52c4c9356ff54c9bfbddb651c1055b8278ccbe827c0d2c3f1693e916c7d7ea84"} {:path "test/asm/run/lib/two-lib.s" :sha256 "3119252b1cdd4a369b0661e293e8f014558807c85dece61090154e60eb281c08"}]}
+  {:name "musl-string" :bytes 1976 :sha256 "0a1b67a1b5213a0b27ee78ac22418e63797251cc75c51f81c22e9ae748de1ee7" :exit 0 :stdout-hex "6162636465666768696a6b6c6d6e6f707172737475767778797a0a6162636162636465666768696a6b6c6d6e6f70717273747576770a78787878787878787878787878787878787878787878787878780a6162636465666768696a6b6c6d6e7878787878787878787878780a"
+   :sources [{:path "test/asm/run/musl-string.s" :sha256 "75181c1906179070475018bd47dd711f85b348f4640c944c94bcde63ecbd2580"} {:path "test/asm/run/lib/print.s" :sha256 "52c4c9356ff54c9bfbddb651c1055b8278ccbe827c0d2c3f1693e916c7d7ea84"} {:path "musl-1.2.6/src/string/x86_64/memcpy.s" :sha256 "790bdd75f7736c83ed7a21f8813b20454ead1ccfc49e806a88692d2a471024eb"} {:path "musl-1.2.6/src/string/x86_64/memmove.s" :sha256 "d954e18e94bf276f8117e3bf5d67089018ed20fce837c8f8ebb5bda2d18a8373"} {:path "musl-1.2.6/src/string/x86_64/memset.s" :sha256 "aa843bcfb5b75e232df8d26dab6e5cec4f7123b33bebe655ce957f95f839f2e1"}]}
+  {:name "data-bss" :bytes 1536 :sha256 "36507e89d0ba12f7f94a4cb14c0f44c715be6746513d09a21b2b082345030748" :exit 0 :stdout-hex "3135300a6162636465666768696a0a370a"
+   :sources [{:path "test/asm/run/data-bss.s" :sha256 "e257ef9a7b39b0a03d334ebe1ad5d5eca859a63e0d74c08a356eb983aa473d63"} {:path "test/asm/run/lib/print.s" :sha256 "52c4c9356ff54c9bfbddb651c1055b8278ccbe827c0d2c3f1693e916c7d7ea84"}]}
+ ]}

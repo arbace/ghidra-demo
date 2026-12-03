@@ -1,0 +1,315 @@
+#!/bin/bash
+# bin/run-g4 STEP...: G4's run half (plan/G4.md §5): the demo's analyzeHeadless launcher (G4Headless: Ghidra's import,
+# auto-analysis and the post-script point, no OSGi) built by Arbace into a Go executable and run over the pinned AX4 ELFs
+# (pin/elf-g4.edn), each export judged against the JDK's (ref/analyze-jdk26.edn). Written for the main session to schedule:
+# its build and run are Arbace builds of a Ghidra program, never run by an agent on its own. STEPs:
+#   roots     plan/g4-roots/JAR.txt again from bin/ref-g4's class logs (the classes of each jar the JDK's runs loaded,
+#             top-level names): the A3 cuts' roots. Light, seconds
+#   plan      WORK/program/program.edn from plan/softwaremodeling.edn (G1's ten modules and their libraries) and plan/g4.edn
+#             (Emulation, Base, x86, the demo's two classes, the libraries' cuts with plan/g4-roots inlined, java.xml as
+#             :jdk-extra, the properties): only what plan/g4.edn's comment says it adds or replaces. Light
+#   tree      the run's private application tree WORK/tree/ghidra: a copy of bin/ref-g4 release's tree (release layout,
+#             MODULE/lib/MODULE.jar, x86's .sla), the tree the program's java.class.path names. Checks 25 GiB free first
+#   analyze   bin/j2g --analyze-only over the program's forms (the java-project read, j2g's world loaded and analyzed,
+#             nothing translated): failures, stubs on the path (A14 over ref-g4's class logs), memory. Heavy: night
+#   build     bin/arbace-go --build-program over WORK/program (:name analyzeg4), the read by --chunk (JAVA_PROJECT_CHUNK,
+#             default 400); the executable WORK/analyzeg4 and j2g's report copied beside it. Heavy (one whole-program j2g
+#             over about 9,000 Ghidra classes and 1,100 library classes: measured by analyze first): night
+#   run       the executable over each ELF as bin/ref-g4 analyze runs the JDK (the run's directory its working directory, a
+#             fresh project, home and temp directory each, PROJECT /proc/self/cwd/project, --reopen), one at a time, each
+#             started only while MemAvailable >= RUN_G4_MIN_GIB (8): WORK/runs/out, results/analyze-go.edn
+#   judge     results/analyze-go.edn against ref/analyze-jdk26.edn ELF by ELF: the export's SHA-256, the reopened export's,
+#             the meta's against the JDK's release-mode meta (modules, analyzers, tasks, extension points); then the controls: each ELF's export
+#             held to the next ELF's reference must differ (crossed pairs), a tampered copy of the first export must
+#             differ, and the seeded mutant's run (mutant) must fail at least one ELF
+#   mutant    (only when named) A20's sensitivity control: the kept program rebuilt by Go alone with one recorded rewrite,
+#             plan/mutants/g4-pcodeop-tostring.edn (PcodeOp.toString panics: the export's p-code text), and run over the
+#             first ELF: its export must be absent or differ. Heavy (Go alone, 5-10 GiB, 10-20 min): night
+# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE,
+# ARBACE_GHIDRA_STORE, G1_ANTLR and G4_JAVACC (the generated sources: the store's work/g4/gen/antlr and gen/javacc, the
+# reference's), RUN_G4_WORK (default the store's work/run-g4), RUN_G4_ELFS=a,b (those ELFs alone).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+refwork=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
+antlr=${G1_ANTLR:-$refwork/gen/antlr}
+javacc=${G4_JAVACC:-$refwork/gen/javacc}
+elfdir=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
+work=${RUN_G4_WORK:-$ARBACE_GHIDRA_STORE/work/run-g4}
+min_gib=${RUN_G4_MIN_GIB:-8}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/analyzeg4
+results=${RUN_G4_RESULTS:-$repo/results/analyze-go.edn}
+log() { echo "run-g4: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+elf_names() {
+  if [ -n "${RUN_G4_ELFS:-}" ]; then tr , '\n' <<< "$RUN_G4_ELFS"; return; fi
+  sed -n 's/^ *{:name "\([^"]*\)" :elf-sha256.*/\1/p' "$repo/ref/analyze-jdk26.edn"
+}
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root javacc=$javacc --root repo=$repo --root arbace=$arbace --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+inputs_check() {
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; exit 1; }
+  [ -d "$antlr/ghidra/sleigh/grammar" ] || { log "no ANTLR output $antlr (bin/ref-g4 compile)"; exit 1; }
+  [ -d "$javacc/ghidra/app/util/cparser/C" ] || { log "no JavaCC output $javacc (bin/ref-g4 compile)"; exit 1; }
+  "$repo/bin/fetch-deps" --check >&2 || exit 1
+  local n want got
+  for n in $(elf_names); do # the ELFs as pin/elf-g4.edn pins them (bin/elf-g4 makes them)
+    want=$(sed -n "s/^ *{:name \"$n\" .*:sha256 \"\([0-9a-f]*\)\".*/\1/p" "$repo/pin/elf-g4.edn")
+    got=$( [ -f "$elfdir/$n" ] && sha256sum < "$elfdir/$n" | cut -c1-64 || echo missing)
+    [ "$want" = "$got" ] || { log "$n is $got, pinned $want (bin/elf-g4)"; exit 1; }
+  done
+}
+
+step_roots() {
+  local logs=$refwork/analyze/run1/classlog
+  ls "$logs"/*.classlog > /dev/null 2>&1 || { log "no class logs in $logs (bin/ref-g4 analyze)"; return 1; }
+  mkdir -p "$repo/plan/g4-roots"
+  python3 -I - "$repo/plan/g4-roots" "$logs"/*.classlog <<'PY'
+import collections, os, re, sys
+by = collections.defaultdict(set)
+for f in sys.argv[2:]:
+    for l in open(f, encoding='utf-8'):
+        m = re.search(r'\] (\S+) source: file:\S*/([^/]+)\.jar$', l.rstrip())
+        if not m or '$$Lambda' in m.group(1) or '/0x' in m.group(1): continue
+        by[m.group(2)].add(m.group(1).split('$')[0])
+for j, cs in sorted(by.items()):
+    with open(os.path.join(sys.argv[1], j + '.txt'), 'w') as o:
+        o.write("# the classes of %s.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level\n" % j)
+        o.write("# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.\n")
+        for c in sorted(cs): o.write(c + '\n')
+    print('run-g4: roots: %s %d' % (j, len(cs)), file=sys.stderr)
+PY
+}
+
+step_plan() {
+  mkdir -p "$work/program"
+  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/g4.edn" "$repo/plan/g4-roots" "$work/program/program.edn" <<'PY'
+# A small reader of the two plans' shapes (maps, vectors, strings, keywords, numbers, symbols), and the merge written
+# back as EDN: only what plan/g4.edn's comment says it adds or replaces (bin/test-g1's reader).
+import os, re, sys
+tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
+def read(text):
+    ts = [t for t in tok.findall(text) if t.strip() and t != ',' and not t.startswith(';')]
+    pos = 0
+    def form():
+        nonlocal pos
+        t = ts[pos]; pos += 1
+        if t == '{':
+            m = {}
+            while ts[pos] != '}':
+                k = form(); m[k] = form()
+            pos += 1; return m
+        if t == '[':
+            v = []
+            while ts[pos] != ']': v.append(form())
+            pos += 1; return v
+        if t.startswith('"'): return ('str', bytes(t[1:-1], 'utf-8').decode('unicode_escape'))
+        return ('sym', t)
+    return form()
+def write(x, ind=0):
+    if isinstance(x, dict):
+        return '{' + ('\n' + ' ' * (ind + 1)).join(write(k) + ' ' + write(v, ind + 1) for k, v in x.items()) + '}'
+    if isinstance(x, list):
+        return '[' + ('\n' + ' ' * (ind + 1)).join(write(v, ind + 1) for v in x) + ']'
+    if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return x[1]
+K = lambda k: ('sym', ':' + k)
+S = lambda s: ('str', s)
+base = read(open(sys.argv[1]).read()); add = read(open(sys.argv[2]).read()); roots_dir = sys.argv[3]
+def roots(name):
+    return [S(l.strip()) for l in open(os.path.join(roots_dir, name + '.txt')) if l.strip() and not l.startswith('#')]
+def inline(m):
+    c = m.get(K('closure'))
+    if isinstance(c, dict) and K('roots-from') in c:
+        rs = []
+        for r in c.pop(K('roots-from')): rs += roots(r[1])
+        c[K('roots')] = c.get(K('roots'), []) + rs
+    return m
+out = {K('name'): S('analyzeg4'), K('main-class'): add[K('main-class')], K('properties'): add[K('properties')]}
+j = base[K('java')]
+mods = j[K('modules')]
+for name, rep in add[K('replace')].items():
+    md = next(m for m in mods if m[K('name')] == name)
+    for k, v in rep.items():
+        if k == K('add-deps'): md[K('deps')] = md.get(K('deps'), []) + v
+        elif k == K('add-artifacts'): md[K('artifacts')] = md.get(K('artifacts'), []) + v
+        else: md[k] = v
+    inline(md)
+added = [inline(m) for m in add[K('add-modules')]]
+lib = lambda m: K('artifact') in m
+# the libraries first (the base's, then the added), then the Ghidra modules (the base's, then the added): each after its deps
+j[K('modules')] = [m for m in mods if lib(m)] + [m for m in added if lib(m)] + [m for m in mods if not lib(m)] + [m for m in added if not lib(m)]
+for k in (K('jdk-extra'), K('outside'), K('roots-by')):
+    if k in add[K('java')]: j[k] = add[K('java')][k]
+out[K('java')] = j
+open(sys.argv[4], 'w').write(';; Made by bin/run-g4 plan from plan/softwaremodeling.edn, plan/g4.edn and plan/g4-roots: not to be edited.\n' + write(out) + '\n')
+PY
+  log "plan: $work/program/program.edn"
+}
+
+step_tree() {
+  local free R=$refwork/release/ghidra
+  [ -d "$R/Ghidra" ] || { log "no release tree $R (bin/ref-g4 release)"; return 1; }
+  free=$(df -k --output=avail "$work" | tail -1); free=$((free / 1048576))
+  [ "$free" -ge 25 ] || { log "tree: ${free} GiB free, under 25: not copied"; return 1; }
+  rm -rf "$work/tree"; mkdir -p "$work/tree"; cp -a "$R" "$work/tree/"
+  log "tree: $work/tree/ghidra ($(du -sh "$work/tree" | cut -f1))"
+}
+
+step_analyze() {
+  inputs_check
+  [ -f "$work/program/program.edn" ] || step_plan
+  local jp=$work/java-project
+  JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} "$arbace/bin/java-project" read "$work/program" "$jp" --no-classes $(java_args) \
+    > "$work/analyze-read.log" 2>&1 || { tail -20 "$work/analyze-read.log" >&2; return 1; }
+  local res=() a
+  for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
+  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G4Headless \
+     --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
+    > "$work/analyze.log" 2>&1 || true
+  grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true
+  [ -f "$work/analyze/report.edn" ] || { log "analyze: no report ($work/analyze.log)"; return 1; }
+  log "analyze: $work/analyze/report.edn"
+}
+
+step_build() {
+  inputs_check
+  [ -f "$work/program/program.edn" ] || step_plan
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/analyzeg4/amd64/analyzeg4" "$exe"
+  local r=$arbace/target/arbace-go/programs/analyzeg4/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s; $(grep -E 'Maximum resident' "$work/build.log" | sort -k6 -n | tail -1 | sed 's/^\s*//')"
+}
+
+run_elf() { # run_elf EXE DIR NAME: one run over one ELF into DIR/out, as bin/ref-g4's run_one (the properties are the plan's)
+  local x=$1 D=$2 n=$3 R t0 st=0
+  R=$D/$n
+  rm -rf "$R"; mkdir -p "$R/home" "$R/tmp" "$R/cache" "$R/settings" "$R/project" "$D/out"
+  wait_mem; t0=$(date +%s%3N)
+  (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$x" /proc/self/cwd/project "$n" "$D/out" --reopen "$elfdir/$n") \
+    > "$D/$n.log" 2>&1 || st=$?
+  echo $(( $(date +%s%3N) - t0 )) > "$D/$n.wall-ms"; echo "$st" > "$D/$n.status"
+  log "run: $n status $st, $(cat "$D/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB"
+}
+
+step_run() {
+  [ -x "$exe" ] || { log "no executable $exe (run-g4 build)"; return 1; }
+  [ -d "$work/tree/ghidra/Ghidra" ] || step_tree
+  local n D=$work/runs
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_elf "$exe" "$D" "$n"; done
+  mkdir -p "$(dirname "$results")"
+  python3 -I - "$D" "$exe" "$(git -C "$arbace" rev-parse HEAD)" "$results" $(elf_names) <<'PY'
+import hashlib, os, re, sys
+D, exe, arb, out, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.exists(p) else 'nil'
+def rd(p): return open(p).read().strip() if os.path.exists(p) else 'nil'
+def tv(p, k):
+    m = re.search(k + r': (\S+)', open(p).read()) if os.path.exists(p) else None
+    return m.group(1) if m else 'nil'
+with open(out, 'w') as o:
+    o.write(";; G4's run half (plan/G4.md §5): the demo's launcher built by Arbace (bin/run-g4 build) and run over the pinned ELFs\n")
+    o.write(";; as bin/ref-g4 analyze runs the JDK. One map an ELF, as ref/analyze-jdk26.edn's. Written by bin/run-g4 run; judged by\n")
+    o.write(";; bin/run-g4 judge. The exports stay in the store's work/run-g4/runs/out.\n")
+    o.write('{:step :analyze-go\n :arbace "%s"\n :executable-sha256 "%s"\n :elfs\n [\n' % (arb, sha(exe)))
+    for n in names:
+        e = os.path.join(D, 'out', n + '.export.edn'); m = os.path.join(D, 'out', n + '.meta.edn')
+        r = os.path.join(D, 'out', 'reopen', n + '.export.edn')
+        o.write('  {:name "%s" :export-sha256 "%s" :meta-sha256 "%s" :reopen-export-sha256 "%s" :status %s :wall-ms %s :peak-rss-kib %s}\n' % (
+            n, sha(e), sha(m), sha(r), rd(os.path.join(D, n + '.status')), rd(os.path.join(D, n + '.wall-ms')),
+            tv(os.path.join(D, n + '.time'), r'Maximum resident set size \(kbytes\)')))
+    o.write(' ]}\n')
+PY
+  log "run: $results"
+}
+
+step_judge() {
+  [ -f "$results" ] || { log "no $results (run-g4 run)"; return 1; }
+  python3 -I - "$repo/ref/analyze-jdk26.edn" "$results" "$work/runs/out" "$work/mutant/out" <<'PY'
+import hashlib, os, re, sys
+ref_f, got_f, outd, mutd = sys.argv[1:5]
+def rows(f, keys):
+    out = {}
+    for l in open(f, encoding='utf-8'):
+        m = re.search(r'\{:name "([^"]*)"', l)
+        if not m: continue
+        out[m.group(1)] = {k: (re.search(':%s "?([^" }]*)' % k, l) or [None, None])[1] for k in keys}
+    return out
+ref = rows(ref_f, ['export-sha256', 'release-meta-sha256'])
+got = rows(got_f, ['export-sha256', 'meta-sha256', 'reopen-export-sha256', 'status'])
+names = list(ref)
+ok = True
+for n in names:
+    g = got.get(n)
+    if not g: print('run-g4 judge: %s: no run' % n); ok = False; continue
+    e = g['export-sha256'] == ref[n]['export-sha256']
+    r = g['reopen-export-sha256'] == ref[n]['export-sha256']
+    m = g['meta-sha256'] == ref[n]['release-meta-sha256']
+    print('run-g4 judge: %s: export %s, reopened %s, meta %s, status %s' % (n, 'equal' if e else 'DIFFERS', 'equal' if r else 'DIFFERS',
+          'equal' if m else 'DIFFERS', g['status']))
+    ok &= e and r and m and g['status'] == '0'
+# controls: crossed pairs (each ELF's export against the next ELF's reference) and a tampered export must differ
+crossed = [n for i, n in enumerate(names) if n in got and got[n]['export-sha256'] == ref[names[(i + 1) % len(names)]]['export-sha256']]
+print('run-g4 judge: control: %d of %d crossed pairs equal (want 0)' % (len(crossed), len(names)))
+ok &= not crossed
+p = os.path.join(outd, names[0] + '.export.edn')
+if os.path.exists(p):
+    b = open(p, 'rb').read(); t = b.replace(b'COPY', b'COPx', 1)
+    d = hashlib.sha256(t).hexdigest() != ref[names[0]]['export-sha256'] and t != b
+    print('run-g4 judge: control: the tampered copy of %s %s' % (names[0], 'differs' if d else 'DOES NOT DIFFER'))
+    ok &= d
+mp = os.path.join(mutd, names[0] + '.export.edn')
+if os.path.exists(os.path.join(mutd, names[0] + '.status')):
+    d = not os.path.exists(mp) or hashlib.sha256(open(mp, 'rb').read()).hexdigest() != ref[names[0]]['export-sha256']
+    print('run-g4 judge: control: the seeded mutant\'s export %s' % ('is absent or differs' if d else 'DOES NOT DIFFER'))
+    ok &= d
+else:
+    print('run-g4 judge: control: no mutant run (run-g4 mutant): the sensitivity control not taken')
+print('run-g4 judge: %s' % ('G4 passes' if ok else 'G4 fails'))
+sys.exit(0 if ok else 1)
+PY
+}
+
+step_mutant() {
+  # A20 (Arbace's G2 item): the kept program rebuilt by Go alone with one recorded rewrite (no j2g run), as bin/test-g2's
+  [ -f "$work/program/program.edn" ] || { log "no program (run-g4 plan, build)"; return 1; }
+  local n x=$arbace/target/arbace-go/programs/analyzeg4/amd64/analyzeg4
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" /usr/bin/time -v bin/arbace-go --build-program \
+     "$work/program" --mutant "$repo/plan/mutants/g4-pcodeop-tostring.edn") > "$work/mutant-build.log" 2>&1 \
+    || { tail -20 "$work/mutant-build.log" >&2; return 1; }
+  rm -rf "$work/mutant"; mkdir -p "$work/mutant"; cp "$x" "$work/mutant/analyzeg4"
+  n=$(elf_names | head -1)
+  run_elf "$work/mutant/analyzeg4" "$work/mutant" "$n" || true
+  log "mutant: status $(cat "$work/mutant/$n.status"); rebuild the original (run-g4 build) before the next run"
+}
+
+for s in "$@"; do
+  case $s in
+    roots) step_roots ;;
+    plan) step_plan ;;
+    tree) step_tree ;;
+    analyze) step_analyze ;;
+    build) step_build ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    mutant) step_mutant ;;
+    *) usage ;;
+  esac
+done

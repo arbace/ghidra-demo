@@ -1,0 +1,518 @@
+#!/bin/bash
+# bin/ref-g4 [STEP...]: G4's reference on the JDK (plan/G4.md §4), the oracle tier: run by hand, never a check's dependency;
+# covered by the user's approval of 2026-11-10 (JDK runs of Ghidra for the references). STEPs, in order by default:
+#   inputs    the AX4 static ELFs (bin/elf-g4 made them with Arbace's assembler and linker) checked against pin/elf-g4.edn
+#   compile   ANTLR 3.5.2 over SoftwareModeling's grammars and JavaCC 5.0 over Base's C.jj and CPP.jj (the build's generators),
+#             then javac over G4's thirteen modules in the DAG's order with Gradle's options and compile class paths (bin/ref-g1's,
+#             extended by Emulation, Base and x86), each module's resources beside its classes; then the demo's own two classes
+#             (bin/ref-g4.d: G4Export, G4Headless) against them: ref/classes-g4-jdk26.edn
+#   demo      (only when named) the demo's two classes compiled again alone (compile's last set)
+#   tree      the private application tree W/tree/ghidra: application.properties and the thirteen modules (Module.manifest,
+#             data/, src/main/java, no ghidra_scripts/), each module's classes and resources in Eclipse's layout (MODULE/bin/main),
+#             build/libraryDependencies.txt (the jars, GhidraLauncher's dev mode), x86's .sla compiled into the tree by
+#             SleighCompile on the JDK and checked against ref/sla-jdk26.edn
+#   analyze   the demo's launcher G4Headless (analyzeHeadless's import, analysis and post-script point, no OSGi) on the JDK, one
+#             JVM an ELF, a fresh project, home and temp directory each, -Xlog:class+load (the census's runtime closure), the
+#             saved program read back from the project (--reopen): W/analyze/run1
+#   headless  the real analyzeHeadless (ghidra.Ghidra, GhidraClassLoader, AnalyzeHeadless, -postScript G4Export.java compiled
+#             by Ghidra's OSGi bundle host with the JDK's javax.tools, -max-cpu 1) over the same ELFs: W/headless
+#   init      (only when named) the launcher with -Xlog:class+init over every ELF (W/init): the classes initialized, which the
+#             census holds against the loaded ones (java.desktop's above all)
+#   narrow    (only when named) the launcher on a narrower JDK, --limit-modules java.se,jdk.unsupported,jdk.net (no jdk.charsets,
+#             no jdk.localedata: W/analyze/narrow): the charset and locale control
+#   trace     (only when named) the launcher over the first ELF under strace: the files it opened (the census's layout)
+#   controls  the launcher again (W/analyze/run2): the determinism control; again over a copy of the tree at another path
+#             (W/analyze/moved, the copy removed after): the path control; over the release layout (release, W/analyze/release:
+#             MODULE/lib/MODULE.jar, Utility's classes from a jar, so SystemUtilities takes release mode as on Arbace): the
+#             mode control; each ELF with its entry's first byte's low bit flipped (W/analyze/mutant-inputs): must differ;
+#             the crossed pairs and a tampered line must fail
+#   release   (only when named; controls makes it) the release layout's tree W/release/ghidra from the tree
+#   record    ref/analyze-jdk26.edn from the runs above
+# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk only. One JVM at a time, at most -Xmx4g, with
+# -XX:-UsePerfData (nothing in /tmp), each started only while MemAvailable >= REF_G4_MIN_GIB (16) GiB. Work: REF_G4_WORK
+# (default the store's work/g4), scratch only, never committed; the exports stay there. REF_G4_ELFS=a,b: those ELFs alone.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+java=$JDK_HOME/bin/java
+javac=$JDK_HOME/bin/javac
+[ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g4: no JDK at $JDK_HOME" >&2; exit 1; }
+v=$("$java" -version 2>&1 | sed -n '1s/^[^"]*"\([0-9]*\).*/\1/p')
+[ "$v" = 26 ] || { echo "ref-g4: $JDK_HOME is Java $v, not 26" >&2; exit 1; }
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+m2=$ARBACE_GHIDRA_STORE/deps/maven
+work=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
+elfdir=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
+ref=$repo/ref
+min_gib=${REF_G4_MIN_GIB:-16}
+mkdir -p "$work" "$ref"
+work=$(cd "$work" && pwd)
+
+log() { echo "ref-g4: $*" >&2; }
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+now_ms() { local t=$EPOCHREALTIME; echo $(( ${t%.*} * 1000 + 10#${t#*.} / 1000 )); }
+jar() { local g a v; IFS=: read -r g a v <<<"$1"; echo "$m2/${g//.//}/$a/$v/$a-$v.jar"; }
+
+# --- the program: bin/ref-g1's ten modules, then Emulation, Base and x86 (their build.gradle files) -----------------------
+modules=(Utility Generic DB Gui Help Docking FileSystem Project Graph SoftwareModeling Emulation Base x86)
+declare -A area up api conly
+for m in Utility Generic DB Gui Help Docking FileSystem Project Graph SoftwareModeling Emulation; do area[$m]=Framework; done
+area[Base]=Features; area[x86]=Processors
+up[Utility]=""; up[Generic]="Utility"; up[DB]="Generic"; up[Gui]="Generic"; up[Help]="Gui"; up[Docking]="Help"
+up[FileSystem]="DB Docking"; up[Project]="Generic FileSystem"; up[Graph]="Docking"; up[SoftwareModeling]="Project Graph"
+up[Emulation]="SoftwareModeling Generic Utility"; up[Base]="SoftwareModeling Emulation"; up[x86]="Base"
+api[Utility]=""
+api[Generic]="com.google.guava:guava:32.1.3-jre com.google.guava:failureaccess:1.0.1 com.google.j2objc:j2objc-annotations:2.8 org.jdom:jdom2:2.0.6.1 org.apache.logging.log4j:log4j-api:2.26.1 org.apache.logging.log4j:log4j-core:2.26.1 org.apache.commons:commons-collections4:4.6.0 org.apache.commons:commons-compress:1.27.1 commons-codec:commons-codec:1.18.0 org.apache.commons:commons-lang3:3.20.0 org.apache.commons:commons-text:1.10.0 commons-io:commons-io:2.19.0 com.google.code.gson:gson:2.13.2 com.google.errorprone:error_prone_annotations:2.41.0 org.bouncycastle:bcpkix-jdk18on:1.86 org.bouncycastle:bcprov-jdk18on:1.86 org.bouncycastle:bcutil-jdk18on:1.86"
+api[DB]=""; api[Gui]="com.formdev:flatlaf:3.5.4"
+api[Help]="net.java.dev.timingframework:timingframework:1.0 javax.help:javahelp:2.0.05"
+api[Docking]=""; api[FileSystem]=""; api[Project]="org.tukaani:xz:1.9"
+api[Graph]="net.sf.jung:jung-api:2.1.1 net.sf.jung:jung-algorithms:2.1.1 net.sf.jung:jung-graph-impl:2.1.1 net.sf.jung:jung-visualization:2.1.1 org.jgrapht:jgrapht-core:1.5.1 org.jgrapht:jgrapht-io:1.5.1 org.jheaps:jheaps:0.13"
+api[SoftwareModeling]="msv:msv:20050913 msv:xsdlib:20050913 org.antlr:antlr-runtime:3.5.2 msv:isorelax:20050913"
+api[Emulation]="org.ow2.asm:asm:9.7.1 org.ow2.asm:asm-analysis:9.7.1 org.ow2.asm:asm-commons:9.7.1 org.ow2.asm:asm-tree:9.7.1 org.ow2.asm:asm-util:9.7.1"
+# Base: felix (and its transitive animal-sniffer), phidias (and osgi.core 5.0.0), bnd's util and lib, the promise, slf4j's API
+api[Base]="org.apache.felix:org.apache.felix.framework:7.0.5 org.codehaus.mojo:animal-sniffer-annotations:1.9 com.github.rotty3000:phidias:0.3.7 org.osgi:org.osgi.core:5.0.0 biz.aQute.bnd:biz.aQute.bnd.util:7.0.0 biz.aQute.bnd:biz.aQute.bndlib:7.0.0 org.osgi:org.osgi.util.promise:1.3.0 org.slf4j:slf4j-api:1.7.25"
+api[x86]=""
+junit="junit:junit:4.13.2 org.hamcrest:hamcrest-core:1.3"
+conly[Generic]="$junit org.hamcrest:hamcrest:2.2"; conly[Gui]=$junit; conly[Docking]=$junit; conly[Base]=$junit
+runtime_only="msv:relaxngDatatype:20050913 org.slf4j:slf4j-nop:1.7.25"
+antlr_tool="org.antlr:antlr:3.5.2 org.antlr:antlr-runtime:3.5.2 org.antlr:ST4:4.0.8"
+javacc_tool="net.java.dev.javacc:javacc:5.0"
+declare -A addexports; addexports[Gui]="java.desktop/sun.awt=ALL-UNNAMED"; addexports[Docking]="java.desktop/sun.awt=ALL-UNNAMED"
+javac_opts=(-source 25 -target 25 -g -nowarn -proc:none -encoding UTF-8 -Xlint:none -XDignore.symbol.file -sourcepath "")
+grammars=(BooleanExpression SleighLexer BaseLexer DisplayLexer SemanticLexer SemanticLexerHex SemanticLexerIdHex SleighParser SleighEcho SleighCompiler)
+mdir() { echo "$src/Ghidra/${area[$1]}/$1"; }
+
+closure() { # closure MODULE: MODULE and every module upstream of it, upstream first, once each
+  local seen=" " out=() m
+  visit() { local x; for x in ${up[$1]}; do visit "$x"; done; case "$seen" in *" $1 "*) ;; *) seen+="$1 "; out+=("$1") ;; esac; }
+  visit "$1"; echo "${out[@]}"
+}
+cp_compile() { # cp_compile W MODULE: Gradle's compile class path of MODULE in work tree W
+  local W=$1 m=$2 parts=() x c
+  for x in $(closure "$m"); do [ "$x" = "$m" ] || parts+=("$W/classes/$x" "$W/resources/$x"); done
+  for x in $(closure "$m"); do for c in ${api[$x]}; do parts+=("$(jar "$c")"); done; done
+  for c in ${conly[$m]:-}; do parts+=("$(jar "$c")"); done
+  local IFS=:; echo "${parts[*]}"
+}
+# the runtime jars: each module's declared external api and runtimeOnly dependencies alone, as the distribution's lib/ and
+# prepDev's build/libraryDependencies.txt list them (build.gradle's getExternalRuntimeDependencies: no transitive jar; a
+# transitive one on the path breaks Felix: osgi.core 5.0.0's FrameworkUtil shadows Felix's own)
+declare -A decl
+decl[Generic]="com.google.guava:guava:32.1.3-jre com.google.guava:failureaccess:1.0.1 org.jdom:jdom2:2.0.6.1 org.apache.logging.log4j:log4j-api:2.26.1 org.apache.logging.log4j:log4j-core:2.26.1 org.apache.commons:commons-collections4:4.6.0 org.apache.commons:commons-compress:1.27.1 commons-codec:commons-codec:1.18.0 org.apache.commons:commons-lang3:3.20.0 org.apache.commons:commons-text:1.10.0 commons-io:commons-io:2.19.0 com.google.code.gson:gson:2.13.2 org.bouncycastle:bcpkix-jdk18on:1.86 org.bouncycastle:bcprov-jdk18on:1.86 org.bouncycastle:bcutil-jdk18on:1.86"
+decl[Gui]="com.formdev:flatlaf:3.5.4"; decl[Help]="net.java.dev.timingframework:timingframework:1.0 javax.help:javahelp:2.0.05"
+decl[Project]="org.tukaani:xz:1.9"
+decl[Graph]="net.sf.jung:jung-api:2.1.1 net.sf.jung:jung-algorithms:2.1.1 net.sf.jung:jung-graph-impl:2.1.1 net.sf.jung:jung-visualization:2.1.1 org.jgrapht:jgrapht-core:1.5.1 org.jgrapht:jgrapht-io:1.5.1"
+decl[SoftwareModeling]="msv:msv:20050913 msv:xsdlib:20050913 org.antlr:antlr-runtime:3.5.2 msv:relaxngDatatype:20050913 msv:isorelax:20050913"
+decl[Emulation]=${api[Emulation]}
+decl[Base]="org.apache.felix:org.apache.felix.framework:7.0.5 com.github.rotty3000:phidias:0.3.7 biz.aQute.bnd:biz.aQute.bnd.util:7.0.0 biz.aQute.bnd:biz.aQute.bndlib:7.0.0 org.osgi:org.osgi.util.promise:1.3.0 org.slf4j:slf4j-api:1.7.25 org.slf4j:slf4j-nop:1.7.25"
+runtime_jars() { # the runtime jars of the thirteen modules, the modules' order, once each
+  local x c
+  for x in "${modules[@]}"; do for c in ${decl[$x]:-}; do echo "$c"; done; done | awk '!s[$0]++'
+}
+
+ident() { # the identity block every record starts with
+  local c first=1
+  printf ' :jdk {:home "%s" :java-runtime-version "%s" :source "%s" :libc "%s" :release-sha256 "%s" :modules-sha256 "%s"}\n' \
+    "$JDK_HOME" "$(sed -n 's/^JAVA_RUNTIME_VERSION="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sed -n 's/^SOURCE="\(.*\)"/\1/p' "$JDK_HOME/release")" "$(sed -n 's/^LIBC="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sha "$JDK_HOME/release")" "$(sha "$JDK_HOME/lib/modules")"
+  printf ' :ghidra {:tag "%s" :commit "%s" :tarball-sha256 "%s"}\n' "$(edn_str "$repo/pin/ghidra.edn" tag)" \
+    "$(edn_str "$repo/pin/ghidra.edn" commit)" "$(edn_str "$repo/pin/ghidra.edn" sha256)"
+  printf ' :artifacts ['
+  for c in "$@"; do
+    [ $first = 1 ] || printf '\n             '; first=0
+    printf '{:coord "%s" :sha256 "%s"}' "$c" "$(sha "$(jar "$c")")"
+  done
+  printf ']\n'
+}
+
+# --- inputs ----------------------------------------------------------------------------------------------------------
+elf_names() { if [ -n "${REF_G4_ELFS:-}" ]; then tr ',' '\n' <<<"$REF_G4_ELFS"; else sed -n 's/^ *{:name "\([^"]*\)".*/\1/p' "$repo/pin/elf-g4.edn"; fi; }
+step_inputs() {
+  local n want got bad=0
+  for n in $(elf_names); do
+    want=$(sed -n "s/^ *{:name \"$n\" .*:sha256 \"\([0-9a-f]*\)\".*/\1/p" "$repo/pin/elf-g4.edn")
+    got=$( [ -f "$elfdir/$n" ] && sha "$elfdir/$n" || echo missing)
+    [ "$want" = "$got" ] || { log "inputs: $n is $got, pinned $want (bin/elf-g4)"; bad=1; }
+  done
+  [ $bad = 0 ] || exit 1
+  log "inputs: $(elf_names | wc -l) ELFs as pinned"
+}
+
+# --- compile ---------------------------------------------------------------------------------------------------------
+javac_set() { # javac_set W NAME OUTDIR CLASSPATH SRCDIR...: one javac run, its wall ms and peak RSS into W/javac/NAME.*
+  local W=$1 name=$2 out=$3 cp=$4; shift 4
+  local t0 ex=()
+  mkdir -p "$W/javac" "$out"
+  find "$@" -name '*.java' -type f | LC_ALL=C sort > "$W/javac/$name.files"
+  [ -n "${addexports[$name]:-}" ] && ex=(--add-exports "${addexports[$name]}")
+  wait_mem; t0=$(now_ms)
+  /usr/bin/time -v -o "$W/javac/$name.time" "$javac" -J-Xmx4g -J-XX:-UsePerfData "${javac_opts[@]}" ${ex[@]+"${ex[@]}"} -d "$out" -cp "$cp" \
+    @"$W/javac/$name.files" > "$W/javac/$name.out" 2>&1 || { tail -40 "$W/javac/$name.out" >&2; return 1; }
+  echo $(( $(now_ms) - t0 )) > "$W/javac/$name.wall-ms"
+}
+gen_antlr() { # gen_antlr W: SoftwareModeling's ANTLR output into W/gen/antlr (bin/ref-g1 antlr's run and post-steps)
+  local W=$1 out=$1/gen/antlr g args=()
+  rm -rf "$out" "$W/gen/antlr-helper"; mkdir -p "$out" "$W/gen/antlr-helper"
+  "$javac" -J-Xmx512m -J-XX:-UsePerfData -nowarn -d "$W/gen/antlr-helper" -cp "$(jar org.antlr:antlr:3.5.2)" "$repo/bin/ref-g1.d/antlr/AntlrGradle.java"
+  for g in "${grammars[@]}"; do args+=("ghidra/sleigh/grammar/$g.g"); done
+  wait_mem
+  (cd "$W/gen" && "$java" -Xmx3g -XX:-UsePerfData -cp "$W/gen/antlr-helper:$(jar org.antlr:antlr:3.5.2):$(jar org.antlr:antlr-runtime:3.5.2):$(jar org.antlr:ST4:4.0.8)" \
+    AntlrGradle "$src/Ghidra/Framework/SoftwareModeling/src/main/antlr" "$out" "${args[@]}") > "$W/gen/antlr.out" 2>&1 \
+    || { cat "$W/gen/antlr.out" >&2; return 1; }
+  rm -f "$out"/ghidra/sleigh/grammar/SleighLexer*.java
+  python3 -I - "$out/ghidra/sleigh/grammar" <<'PY'
+import os, re, sys
+d = sys.argv[1]
+for n in sorted(os.listdir(d)):
+    if not n.endswith('.java'): continue
+    p = os.path.join(d, n)
+    t = open(p, 'rb').read().decode('utf-8')
+    lines = re.split(r'\r\n|\r|\n', t)
+    if lines and lines[-1] == '': lines.pop()
+    if not lines or lines[0] != 'package ghidra.sleigh.grammar;':
+        open(p, 'wb').write(('package ghidra.sleigh.grammar;\n' + ''.join(l + '\n' for l in lines)).encode('utf-8'))
+PY
+}
+gen_javacc() { # gen_javacc W: Base's buildCParser and buildCPPParser (JavaCC 5.0, the .jj's directory the working directory)
+  local W=$1 p
+  rm -rf "$W/gen/javacc"
+  for p in C CPP; do
+    mkdir -p "$W/gen/javacc/ghidra/app/util/cparser/$p"
+    wait_mem
+    (cd "$src/Ghidra/Features/Base/src/main/javacc/ghidra/app/util/cparser/$p" && "$java" -Xmx1g -XX:-UsePerfData -cp "$(jar $javacc_tool)" javacc \
+      "-OUTPUT_DIRECTORY=$W/gen/javacc/ghidra/app/util/cparser/$p" "$p.jj") > "$W/gen/javacc-$p.out" 2>&1 \
+      || { cat "$W/gen/javacc-$p.out" >&2; return 1; }
+  done
+}
+class_digests() { # class_digests DIR: one line a class file, path and SHA-256
+  (cd "$1" && find . -name '*.class' -type f | LC_ALL=C sort | sed 's|^\./||' | while IFS= read -r p; do
+    printf '    {:path "%s" :sha256 "%s"}\n' "$p" "$(sha "$p")"; done)
+}
+helpers_cp() { # the compile class path of the demo's classes: every module's classes and resources, then the runtime jars
+  local W=$1 m c parts=()
+  for m in "${modules[@]}"; do parts+=("$W/classes/$m" "$W/resources/$m"); done
+  while read -r c; do parts+=("$(jar "$c")"); done < <(runtime_jars)
+  local IFS=:; echo "${parts[*]}"
+}
+step_demo() { # the demo's classes alone (also compile's last set)
+  log "javac: the demo's classes"
+  rm -rf "$work/classes/g4"
+  javac_set "$work" g4 "$work/classes/g4" "$(helpers_cp "$work")" "$repo/bin/ref-g4.d/export" "$repo/bin/ref-g4.d/launch"
+}
+step_compile() {
+  local W=$work m srcs r n f all=() c
+  rm -rf "$W/classes" "$W/resources" "$W/javac" "$W/gen"
+  gen_antlr "$W"; gen_javacc "$W"
+  for m in "${modules[@]}"; do
+    srcs=("$(mdir $m)/src/main/java")
+    [ $m = SoftwareModeling ] && srcs+=("$W/gen/antlr")
+    [ $m = Base ] && srcs+=("$W/gen/javacc")
+    log "javac: $m"
+    javac_set "$W" "$m" "$W/classes/$m" "$(cp_compile "$W" "$m")" "${srcs[@]}"
+    mkdir -p "$W/resources/$m"
+    r=$(mdir $m)/src/main/resources
+    [ -d "$r" ] && cp -r "$r/." "$W/resources/$m/"
+  done
+  step_demo
+  for m in "${modules[@]}"; do for c in ${api[$m]} ${conly[$m]:-}; do all+=("$c"); done; done
+  all+=($runtime_only $antlr_tool $javacc_tool)
+  f=$ref/classes-g4-jdk26.edn
+  {
+    echo ";; G4's reference, compile (plan/G4.md §4): the build's generators (ANTLR 3.5.2 over SoftwareModeling's 10 grammars as"
+    echo ";; bin/ref-g1 antlr runs them; JavaCC 5.0 over Base's C.jj and CPP.jj as Base's buildCParser and buildCPPParser), then javac"
+    echo ";; (jdk26u's JDK 26) over G4's thirteen modules in the DAG's order with Gradle's options and resolved compile class paths"
+    echo ";; (bin/ref-g1 compile's, extended by Emulation, Base and x86), then the demo's own G4Export and G4Headless (bin/ref-g4.d)."
+    echo ";; One map a set: its sources, its class files' SHA-256 each, javac's wall ms and peak RSS (KiB). Written by bin/ref-g4"
+    echo ";; compile, by hand. The ten modules' class files are G1's (ref/classes-jdk26.edn) where G1 compiled them."
+    echo "{:step :compile-g4"
+    ident $(printf '%s\n' "${all[@]}" | awk '!s[$0]++')
+    echo " :javac-options [$(printf '"%s" ' "${javac_opts[@]}" | sed 's/ $//')]"
+    echo " :generated [{:tool \"antlr\" :files $(find "$W/gen/antlr" -name '*.java' | wc -l)} {:tool \"javacc\" :files $(find "$W/gen/javacc" -name '*.java' | wc -l)}]"
+    echo " :sets"
+    echo " ["
+    for n in "${modules[@]}" g4; do
+      printf '  {:set "%s" :sources %d :classes %d :wall-ms %s :peak-rss-kib %s\n   :class-files\n   [\n' "$n" \
+        "$(wc -l < "$W/javac/$n.files")" "$(find "$W/classes/$n" -name '*.class' | wc -l)" "$(cat "$W/javac/$n.wall-ms")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$W/javac/$n.time")"
+      class_digests "$W/classes/$n"
+      echo "   ]}"
+    done
+    echo " ]}"
+  } > "$f"
+  for n in "${modules[@]}" g4; do
+    log "compile: $n $(wc -l < "$W/javac/$n.files") sources, $(find "$W/classes/$n" -name '*.class' | wc -l) classes, $(cat "$W/javac/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$W/javac/$n.time") KiB"
+  done
+}
+
+# --- the private tree --------------------------------------------------------------------------------------------------
+T=$work/tree/ghidra     # the repos root: T/Ghidra the application root, T/build/libraryDependencies.txt
+step_tree() {
+  local W=$work m d c free
+  free=$(df -k --output=avail "$work" | tail -1); free=$((free / 1048576))
+  [ "$free" -ge 25 ] || { log "tree: ${free} GiB free on $work, under 25: not copied"; exit 1; }
+  rm -rf "$W/tree"; mkdir -p "$T/Ghidra" "$T/build"
+  cp -p "$src/Ghidra/application.properties" "$T/Ghidra/"
+  for m in "${modules[@]}"; do
+    d=$T/Ghidra/${area[$m]}/$m; mkdir -p "$d"
+    (cd "$(mdir $m)" && tar cf - --exclude=./src --exclude=./build --exclude=./ghidra_scripts --exclude=./developer_scripts .) | (cd "$d" && tar xpf -)
+    # src/main/java too: in development mode Application finds a class's module by its source (getModuleForClass)
+    mkdir -p "$d/src/main" "$d/bin/main"; cp -a "$(mdir $m)/src/main/java" "$d/src/main/"
+    cp -a "$W/classes/$m/." "$d/bin/main/"; cp -a "$W/resources/$m/." "$d/bin/main/"
+  done
+  while read -r c; do jar "$c"; done < <(runtime_jars) > "$T/build/libraryDependencies.txt"
+  # x86's .sla, compiled in the tree by SleighCompile on the JDK as processorProject.gradle runs it (no options for x86)
+  d=$T/Ghidra/Processors/x86
+  mkdir -p "$d/build/tmp"; : > "$d/build/tmp/sleighArgs.txt"
+  wait_mem
+  (cd "$d" && "$java" -Xmx2048M -XX:-UsePerfData -cp "$(tree_cp | sed 's|^[^:]*:||')" ghidra.pcodeCPort.slgh_compile.SleighCompile \
+    -i ./build/tmp/sleighArgs.txt "-DBaseDir=$work/tree/" -a ./data/languages) > "$W/tree/sleigh-x86.out" 2>&1 || { tail -20 "$W/tree/sleigh-x86.out" >&2; exit 1; }
+  rm -rf "$d/build"
+  local s want got bad=0
+  for s in x86 x86-64; do
+    want=$(sed -n "s|.*:spec \"Ghidra/Processors/x86/data/languages/$s.slaspec\" .*:sha256 \"\([0-9a-f]*\)\".*|\1|p" "$ref/sla-jdk26.edn" | head -1)
+    got=$(sha "$d/data/languages/$s.sla")
+    [ "$want" = "$got" ] || { log "tree: $s.sla is $got, ref/sla-jdk26.edn says $want"; bad=1; }
+  done
+  [ $bad = 0 ] || exit 1
+  log "tree: $T ($(du -sh "$work/tree" | cut -f1)); x86's two .sla as ref/sla-jdk26.edn's"
+}
+step_release() { # the release layout's tree W/release/ghidra: the tree but src/ and bin/, MODULE/lib/MODULE.jar, the jars in lib/
+  local m d c free R=$work/release/ghidra
+  [ -d "$T/Ghidra" ] || { log "release: no tree $T (ref-g4 tree)"; return 1; }
+  free=$(df -k --output=avail "$work" | tail -1); free=$((free / 1048576))
+  [ "$free" -ge 25 ] || { log "release: ${free} GiB free, under 25: not made"; return 1; }
+  rm -rf "$work/release"; mkdir -p "$R"
+  (cd "$T" && tar cf - --exclude=./build --exclude='./Ghidra/*/*/src' --exclude='./Ghidra/*/*/bin' .) | (cd "$R" && tar xpf -)
+  for m in "${modules[@]}"; do
+    d=$R/Ghidra/${area[$m]}/$m; mkdir -p "$d/lib"
+    # one jar a module as Ghidra's release packs it (classes and resources); entries sorted, a fixed date
+    "$JDK_HOME/bin/jar" --create --date=2026-01-01T00:00:00Z --file "$d/lib/$m.jar" -C "$T/Ghidra/${area[$m]}/$m/bin/main" .
+  done
+  # the external jars in their declaring module's lib/, as a release lays them out (each jar once, its first declarer's)
+  local -A seen=()
+  for m in "${modules[@]}"; do
+    for c in ${decl[$m]:-}; do
+      [ -n "${seen[$c]:-}" ] && continue; seen[$c]=1
+      cp -p "$(jar "$c")" "$R/Ghidra/${area[$m]}/$m/lib/"
+    done
+  done
+  log "release: $R ($(du -sh "$work/release" | cut -f1))"
+}
+release_cp() { # the release class path as GhidraLauncher builds it: each module's lib/*.jar, the module's own jar first
+  local m j R=$work/release/ghidra parts=("$work/classes/g4")
+  for m in "${modules[@]}"; do
+    parts+=("$R/Ghidra/${area[$m]}/$m/lib/$m.jar")
+    for j in $(cd "$R/Ghidra/${area[$m]}/$m/lib" && ls | LC_ALL=C sort); do [ "$j" = "$m.jar" ] || parts+=("$R/Ghidra/${area[$m]}/$m/lib/$j"); done
+  done
+  local IFS=:; echo "${parts[*]}"
+}
+tree_cp() { # the launcher's class path: the demo's classes, every module's bin/main in the tree, then the jars
+  local m c parts=("$work/classes/g4")
+  for m in "${modules[@]}"; do parts+=("$T/Ghidra/${area[$m]}/$m/bin/main"); done
+  while read -r c; do parts+=("$c"); done < "$T/build/libraryDependencies.txt"
+  local IFS=:; echo "${parts[*]}"
+}
+
+# --- the runs ----------------------------------------------------------------------------------------------------------
+# launch.properties' VMARGS (Linux) and analyzeHeadless's VMARG_LIST, both routes alike; -Xmx4g (analyzeHeadless's default is 2G)
+jvm_common=(-Xmx4g -XX:-UsePerfData -XX:ParallelGCThreads=2 -XX:CICompilerCount=2 -Djava.awt.headless=true
+  -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en -Duser.variant= -Dsun.java2d.opengl=false
+  -Dsun.java2d.pmoffscreen=false -Dsun.java2d.xrender=true -Dsun.java2d.uiScale=1 -Dawt.useSystemAAFontSettings=on
+  -Djdk.tls.client.protocols=TLSv1.2,TLSv1.3 -Dcpu.core.limit= -Dcpu.core.override= -Dfont.size.override=
+  -Dpython.console.encoding=UTF-8 -Xshare:off -XX:+UseCompactObjectHeaders -Djavax.xml.accessExternalDTD=
+  -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet= --enable-native-access=ALL-UNNAMED
+  --sun-misc-unsafe-memory-access=allow)
+run_one() { # run_one ROUTE DIR NAME [EXTRA...]: one JVM over one ELF into DIR/out, its log, wall and peak RSS in DIR/NAME.*
+  local route=$1 D=$2 n=$3; shift 3
+  local R=$D/$n t0 st=0
+  rm -rf "$R"; mkdir -p "$R/home" "$R/tmp" "$R/cache" "$R/settings" "$R/project" "$D/out"
+  # the user directories inside the run (application.{settings,cache,temp}dir: else the cache is /var/tmp/USER-ghidra); the
+  # project's path through /proc/self/cwd, since Ghidra refuses a project path with an element starting with '.' (.tmp)
+  local dirs=("-Duser.home=$R/home" "-Djava.io.tmpdir=$R/tmp" "-Dapplication.settingsdir=$R/settings"
+    "-Dapplication.cachedir=$R/cache" "-Dapplication.tempdir=$R/tmp")
+  wait_mem; t0=$(now_ms)
+  case $route in
+    launcher)
+      local pre=("$java"); [ "$java" = strace ] && pre=(strace -f -qq -e trace=open,openat,execve -e status=successful -o "$D/strace.out" "$java_saved")
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "${pre[@]}" "${jvm_common[@]}" "$@" "${dirs[@]}" \
+        -cp "$(tree_cp)" G4Headless /proc/self/cwd/project "$n" "$D/out" --reopen "${ELF_PATH:-$elfdir/$n}") > "$D/$n.log" 2>&1 || st=$? ;;
+    release)
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$java" "${jvm_common[@]}" "$@" "${dirs[@]}" \
+        -cp "$(release_cp)" G4Headless /proc/self/cwd/project "$n" "$D/out" --reopen "$elfdir/$n") > "$D/$n.log" 2>&1 || st=$? ;;
+    headless)
+      rm -rf "$D/scripts"; mkdir -p "$D/scripts"; cp "$repo/bin/ref-g4.d/export/G4Export.java" "$D/scripts/"
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$java" -Djava.system.class.loader=ghidra.GhidraClassLoader "${jvm_common[@]}" "$@" \
+        "${dirs[@]}" -cp "$T/Ghidra/Framework/Utility/bin/main" ghidra.Ghidra \
+        ghidra.app.util.headless.AnalyzeHeadless /proc/self/cwd/project "$n" -import "$elfdir/$n" -scriptPath "$D/scripts" \
+        -postScript G4Export.java "$D/out" -max-cpu 1) > "$D/$n.log" 2>&1 || st=$? ;;
+  esac
+  echo $(( $(now_ms) - t0 )) > "$D/$n.wall-ms"; echo "$st" > "$D/$n.status"
+  [ -f "$D/out/$n.export.edn" ] || { log "$route: $n wrote no export (status $st; $D/$n.log)"; tail -30 "$D/$n.log" >&2; return 1; }
+  log "$route: $n status $st, $(cat "$D/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB, export $(wc -l < "$D/out/$n.export.edn") lines"
+}
+step_analyze() {
+  local n D=$work/analyze/run1
+  rm -rf "$D"; mkdir -p "$D/classlog"
+  for n in $(elf_names); do run_one launcher "$D" "$n" "-Xlog:class+load=info:file=$D/classlog/$n.classlog:uptime,tags"; done
+}
+step_headless() {
+  local n D=$work/headless
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one headless "$D" "$n"; done
+}
+step_init() { # (only when named) the launcher with -Xlog:class+init over every ELF: the classes initialized (W/init, census)
+  local n D=$work/init
+  rm -rf "$D"; mkdir -p "$D/initlog"
+  for n in $(elf_names); do run_one launcher "$D" "$n" "-Xlog:class+init=info:file=$D/initlog/$n.initlog:uptime,tags"; done
+}
+step_narrow() { # (only when named) the launcher on a narrower JDK (W/analyze/narrow): --limit-modules java.se,jdk.unsupported,jdk.net,
+  # so without jdk.charsets (CharsetInfoManager enumerates Charset.availableCharsets()) and jdk.localedata, as Arbace's world
+  local n D=$work/analyze/narrow
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one launcher "$D" "$n" --limit-modules java.se,jdk.unsupported,jdk.net; done
+}
+step_trace() { # (only when named) the launcher over the first ELF under strace: every file it opened, W/trace/files.txt (census)
+  local n D=$work/trace
+  n=$(elf_names | head -1)
+  rm -rf "$D"; mkdir -p "$D"
+  java_saved=$java; java="strace"
+  run_one launcher "$D" "$n" -XX:+UseSerialGC 2>/dev/null || true
+  java=$java_saved
+  trace_files
+  log "trace: $(wc -l < "$D/files.txt") files opened"
+}
+step_controls() {
+  local n D=$work/analyze/run2 T0=$T free
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one launcher "$D" "$n"; done
+  # path independence: the tree copied to another path, every ELF again (W/analyze/moved), the copy removed after
+  free=$(df -k --output=avail "$work" | tail -1); free=$((free / 1048576))
+  [ "$free" -ge 25 ] || { log "controls: ${free} GiB free, under 25: no moved tree"; return 0; }
+  D=$work/analyze/moved
+  rm -rf "$D" "$work/tree-moved"; mkdir -p "$D" "$work/tree-moved/elsewhere"; cp -a "$work/tree/ghidra" "$work/tree-moved/elsewhere/"
+  T=$work/tree-moved/elsewhere/ghidra
+  for n in $(elf_names); do run_one launcher "$D" "$n"; done
+  T=$T0; rm -rf "$work/tree-moved"
+  # release mode: the release layout's tree, Utility's classes from a jar (SystemUtilities sees a jar: URL, as on Arbace)
+  step_release
+  D=$work/analyze/release; rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one release "$D" "$n"; done
+  # seeded input mutants: each ELF with the low bit of its entry point's first byte flipped (W/analyze/mutant-inputs)
+  D=$work/analyze/mutant-inputs; rm -rf "$D"; mkdir -p "$D/elf"
+  for n in $(elf_names); do
+    python3 -I - "$elfdir/$n" "$D/elf/$n" <<'PY'
+import struct, sys
+b = bytearray(open(sys.argv[1], 'rb').read())
+entry, phoff = struct.unpack_from('<QQ', b, 24); phentsize, phnum = struct.unpack_from('<HH', b, 54)
+for i in range(phnum):
+    typ, flags, off, vaddr, paddr, filesz = struct.unpack_from('<IIQQQQ', b, phoff + i * phentsize)
+    if typ == 1 and vaddr <= entry < vaddr + filesz:
+        b[off + entry - vaddr] ^= 1; break
+else: sys.exit('no PT_LOAD holds the entry')
+open(sys.argv[2], 'wb').write(b)
+PY
+    ELF_PATH=$D/elf/$n run_one launcher "$D" "$n"
+  done
+}
+
+# --- the record --------------------------------------------------------------------------------------------------------
+trace_files() { # the files the traced run opened, one path a line, sorted
+  sed -n 's/.*open[a-z]*([^"]*"\([^"]*\)".*/\1/p; s/.*execve("\([^"]*\)".*/\1/p' "$work/trace/strace.out" | LC_ALL=C sort -u > "$work/trace/files.txt"
+}
+step_record() {
+  local f=$ref/analyze-jdk26.edn
+  {
+    echo ";; G4's reference (plan/G4.md §4): Ghidra 12.2's headless analysis of Arbace's AX4 static ELFs (pin/elf-g4.edn) on the JDK,"
+    echo ";; by the demo's launcher G4Headless (bin/ref-g4.d/launch: analyzeHeadless's import, analysis and post-script point,"
+    echo ";; without OSGi) over the private tree of bin/ref-g4 tree, one JVM an ELF (-Xmx4g -XX:-UsePerfData, launch.properties'"
+    echo ";; VMARGS, -max-cpu 1's cpu.core.limit=1), each with a fresh project, home and temp directory. Each ELF's canonical export"
+    echo ";; (bin/ref-g4.d/export/G4Export.java: memory, functions, instructions with p-code, references, symbols, data, data types,"
+    echo ";; comments, bookmarks) and its meta (modules, analyzers enabled and run, extension points) by SHA-256; the exports stay in"
+    echo ";; the store's work/g4/analyze/run1/out. :moved-equal: the same export and meta from a copy of the tree at another path.
+;; :release-equal: the same export (and its reopened copy) from the release layout (MODULE/lib/MODULE.jar: release mode, as on
+;; Arbace); :release-meta-equal: the meta too; :release-meta-sha256: the release mode's meta, the one Arbace's run is held to
+;; (development mode's ClassSearcher also lists the third-party jars' potential extension points; release mode skips them).
+;; :input-mutant-differs: the ELF with its entry's first byte's low bit flipped gives another export (a seeded input mutant).
+;; :narrow-jdk-equal: the same export on --limit-modules java.se,jdk.unsupported,jdk.net (no jdk.charsets, no jdk.localedata).
+;; :reopen-equal: the export of the program saved into the project and read back"
+    echo ";; equals the in-memory one. :headless-equal: the real analyzeHeadless with -postScript G4Export.java (OSGi, the script"
+    echo ";; compiled at run time) wrote the same export, and the same meta but for the script providers ClassSearcher loaded for it. The controls: run2 (determinism), the crossed pairs (each"
+    echo ";; export against the next ELF's digest, must differ), a tampered line (must differ). Written by bin/ref-g4 record, by hand."
+    echo "{:step :analyze-g4"
+    ident $(runtime_jars)
+    printf ' :jvm-options [%s]\n' "$(printf '"%s" ' "${jvm_common[@]}" | sed 's/ $//')"
+    python3 -I - "$work" "$repo/pin/elf-g4.edn" "$elfdir" <<'PY'
+import hashlib, os, re, sys
+W, pin, E = sys.argv[1:4]
+names = re.findall(r'^\s*\{:name "([^"]+)"', open(pin).read(), re.M)
+def sha(p):
+    return hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.exists(p) else None
+def rd(p):
+    return open(p).read().strip() if os.path.exists(p) else None
+def noscript(p):  # a meta without the script providers (the -postScript route loads them; the launcher does not)
+    if not os.path.exists(p): return None
+    t = re.sub(r' ?"[^"]*ScriptProvider"', '', open(p).read())
+    return '\n'.join(l for l in t.split('\n') if l.strip())
+def sections(p):
+    n = {}; cur = None
+    for l in open(p):
+        m = re.match(r'^ :([a-z-]+) \[', l) or re.match(r'^\{:program', l)
+        if m and l.startswith(' :'): cur = m.group(1); n[cur] = 0; continue
+        if cur and l.startswith('  {'): n[cur] += 1
+    return n
+r1, r2, h, mv = os.path.join(W, 'analyze/run1'), os.path.join(W, 'analyze/run2'), os.path.join(W, 'headless'), os.path.join(W, 'analyze/moved')
+rl, mu, nw = os.path.join(W, 'analyze/release'), os.path.join(W, 'analyze/mutant-inputs'), os.path.join(W, 'analyze/narrow')
+rows = []
+print(' :elfs')
+print(' [')
+for n in names:
+    e1 = os.path.join(r1, 'out', n + '.export.edn'); m1 = os.path.join(r1, 'out', n + '.meta.edn')
+    s = sections(e1)
+    rss = re.search(r'Maximum resident set size \(kbytes\): (\d+)', open(os.path.join(r1, n + '.time')).read()).group(1)
+    loaded = sum(1 for l in open(os.path.join(r1, 'classlog', n + '.classlog')) if '[class,load' in l) if os.path.exists(os.path.join(r1, 'classlog', n + '.classlog')) else None
+    rows.append((n, sha(e1)))
+    print('  {:name "%s" :elf-sha256 "%s" :export-sha256 "%s" :export-bytes %d :meta-sha256 "%s"' % (n, sha(os.path.join(E, n)), sha(e1), os.path.getsize(e1), sha(m1)))
+    print('   :counts {%s}' % ' '.join(':%s %d' % kv for kv in s.items()))
+    print('   :status %s :wall-ms %s :peak-rss-kib %s :classes-loaded %s' % (rd(os.path.join(r1, n + '.status')), rd(os.path.join(r1, n + '.wall-ms')), rss, loaded))
+    print('   :reopen-equal %s :run2-equal %s :run2-meta-equal %s :moved-equal %s\n   :release-equal %s :release-meta-equal %s :release-meta-sha256 \"%s\" :input-mutant-differs %s :narrow-jdk-equal %s\n   :headless-equal %s :headless-meta-equal %s :headless-status %s :headless-wall-ms %s}' % (
+        str(sha(os.path.join(r1, 'out/reopen', n + '.export.edn')) == sha(e1)).lower(),
+        str(sha(os.path.join(r2, 'out', n + '.export.edn')) == sha(e1)).lower(),
+        str(sha(os.path.join(r2, 'out', n + '.meta.edn')) == sha(m1)).lower(),
+        str(sha(os.path.join(mv, 'out', n + '.export.edn')) == sha(e1) and sha(os.path.join(mv, 'out', n + '.meta.edn')) == sha(m1)).lower(),
+        str(sha(os.path.join(rl, 'out', n + '.export.edn')) == sha(e1) and sha(os.path.join(rl, 'out', 'reopen', n + '.export.edn')) == sha(e1)).lower(),
+        str(sha(os.path.join(rl, 'out', n + '.meta.edn')) == sha(m1)).lower(),
+        sha(os.path.join(rl, 'out', n + '.meta.edn')),
+        str(os.path.exists(os.path.join(mu, 'out', n + '.export.edn')) and sha(os.path.join(mu, 'out', n + '.export.edn')) != sha(e1)).lower(),
+        ('nil' if not os.path.isdir(nw) else str(sha(os.path.join(nw, 'out', n + '.export.edn')) == sha(e1)).lower()),
+        str(sha(os.path.join(h, 'out', n + '.export.edn')) == sha(e1)).lower(),
+        str(noscript(os.path.join(h, 'out', n + '.meta.edn')) == noscript(m1)).lower(),
+        rd(os.path.join(h, n + '.status')) or 'nil', rd(os.path.join(h, n + '.wall-ms')) or 'nil'))
+print(' ]')
+crossed = []
+for i, (n, s) in enumerate(rows):
+    m, t = rows[(i + 1) % len(rows)]
+    crossed.append('{:subject "%s" :reference "%s" :differs %s}' % (n, m, str(s != t).lower()))
+print(' :controls {:crossed [%s]' % '\n                       '.join(crossed))
+n0 = rows[0][0]; e = open(os.path.join(r1, 'out', n0 + '.export.edn'), 'rb').read()
+i = e.index(b':instructions [\n') + len(b':instructions [\n')
+t = e[:i] + e[i:].replace(b'COPY', b'COPx', 1)
+print('            :tampered {:subject "%s" :change "the first COPY of its instructions made COPx" :differs %s}}}' % (n0, str(hashlib.sha256(t).hexdigest() != rows[0][1]).lower()))
+PY
+  } > "$f"
+  log "record: $f"
+}
+
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(inputs compile tree analyze headless controls record)
+for s in "${steps[@]}"; do
+  case $s in inputs|compile|demo|tree|release|analyze|headless|controls|init|narrow|trace|record) "step_$s" ;; *) echo "ref-g4: unknown step $s" >&2; exit 2 ;; esac
+done

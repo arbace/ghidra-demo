@@ -1,0 +1,10 @@
+# the classes of relaxngDatatype-20050913.jar the JDK reference loaded (bin/ref-g4 analyze, the six ELFs' class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.relaxng.datatype.Datatype
+org.relaxng.datatype.DatatypeBuilder
+org.relaxng.datatype.DatatypeException
+org.relaxng.datatype.DatatypeLibrary
+org.relaxng.datatype.DatatypeLibraryFactory
+org.relaxng.datatype.DatatypeStreamingValidator
+org.relaxng.datatype.ValidationContext
+org.relaxng.datatype.helpers.DatatypeLibraryLoader

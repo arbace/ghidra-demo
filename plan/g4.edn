@@ -1,0 +1,121 @@
+;; G4's build plan (plan/G4.md §5.1): the demo's analyzeHeadless launcher G4Headless (bin/ref-g4.d/launch: Ghidra's
+;; HeadlessAnalyzer.processLocal, processFileWithImport and analyzeProgram without the OSGi bundle host) with the demo's
+;; export G4Export (bin/ref-g4.d/export) over G4's thirteen modules, as a Java project of modules for Arbace's
+;; bin/java-project and bin/arbace-go --build-program. Data only. bin/run-g4 plan merges it into plan/softwaremodeling.edn
+;; (G1's ten modules and their libraries) as WORK/program/program.edn, and only as follows:
+;; - :main-class and :properties replace the base's (the base has none of the latter);
+;; - :replace NAME {...}: the base module NAME's keys replaced (:closure, :artifacts...), :add-deps and :add-artifacts appended;
+;; - :add-modules appended after the base's modules;
+;; - :java :jdk-extra, :outside and :roots-by (A28) replace the base's;
+;; - a :closure's :roots-from ["JAR" ...] becomes :roots, the lines of plan/g4-roots/JAR.txt (bin/run-g4 roots: the classes of
+;;   each jar the JDK's reference runs loaded; the A3 cut then adds what they name).
+;; Paths: $ghidra the pinned tree, $antlr SoftwareModeling's ANTLR output and $javacc Base's JavaCC output (bin/ref-g4
+;; compile's: the reference's generated sources, as G1's), $repo this repository, $arbace Arbace's checkout (bin/run-g4's
+;; java_args). The Maven coordinates are pin/maven.edn's; nothing here is unpinned.
+;;
+;; The libraries: every jar whose classes the reference's runs load is read from its sources jar as a module (A2) and cut
+;; (A3) from the loaded classes, as G1 cut guava; the rest stay binary on the class path, declared outside the world (A8b),
+;; their operations stubs that throw when reached. msv's xsdlib, isorelax and relaxngDatatype (2005) have no sources jar
+;; (census/G1.md §5): the run loads 28, 10 and 12 of their classes (RELAX NG validation of the .ldefs and .pspec through
+;; XmlUtilities), so they are read from their class files (:from :class-files: G3's decision GX1, Arbace's A26 if (b), plan/G4.md §6).
+;;
+;; The properties: the run's working directory is WORK/runs/NAME (bin/run-g4 run, as bin/ref-g4's run_one), the private
+;; release tree WORK/tree/ghidra two levels up. java.class.path names the tree's jars as GhidraLauncher names them in a
+;; release: Application finds its root from them (Ghidra/application.properties above Utility.jar), ClassSearcher scans the
+;; modules' own jars for extension points by entry name and loads them by Class.forName (A18), and SystemUtilities decides
+;; the release mode from the jar: URL A5 answers for its class (plan/G4.md §2, point 2). The user directories are the run's,
+;; as the reference's -D options; launch.properties' VMARGS that the code reads are kept.
+{:main-class G4Headless
+ :properties {"java.class.path" "../../tree/ghidra/Ghidra/Framework/Utility/lib/Utility.jar:../../tree/ghidra/Ghidra/Framework/Generic/lib/Generic.jar:../../tree/ghidra/Ghidra/Framework/DB/lib/DB.jar:../../tree/ghidra/Ghidra/Framework/Gui/lib/Gui.jar:../../tree/ghidra/Ghidra/Framework/Help/lib/Help.jar:../../tree/ghidra/Ghidra/Framework/Docking/lib/Docking.jar:../../tree/ghidra/Ghidra/Framework/FileSystem/lib/FileSystem.jar:../../tree/ghidra/Ghidra/Framework/Project/lib/Project.jar:../../tree/ghidra/Ghidra/Framework/Graph/lib/Graph.jar:../../tree/ghidra/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar:../../tree/ghidra/Ghidra/Framework/Emulation/lib/Emulation.jar:../../tree/ghidra/Ghidra/Features/Base/lib/Base.jar:../../tree/ghidra/Ghidra/Processors/x86/lib/x86.jar"
+              "user.home" "home"
+              "java.io.tmpdir" "tmp"
+              "application.settingsdir" "settings"
+              "application.cachedir" "cache"
+              "application.tempdir" "tmp"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"
+              "user.variant" ""
+              "cpu.core.limit" "1"
+              "javax.xml.accessExternalDTD" ""
+              "javax.xml.accessExternalSchema" ""
+              "javax.xml.accessExternalStylesheet" ""}
+ :java {:jdk-extra [{:module "java.xml"
+                     ;; G2's cut (plan/xml-g2.edn on g2a, Arbace's A15) with the parts G4's run loads beyond it: the
+                     ;; census's 234 java.xml classes (census/g4.edn :runtime-closure), JAXP's DOM and SAX and Xerces' DTD
+                     ;; and namespace scanners; StAX and XSLT are not loaded
+                     :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                       "javax.xml.parsers.SAXParserFactory"
+                                       "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                       "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                       "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+                     :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                                "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]
+        :outside [:platform :class-path]
+        ;; A28 (not built yet): ClassSearcher's extension points rooted by rule, as it finds them: every concrete subtype of
+        ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest
+        :roots-by [{:subtype-of "ghidra.util.classfinder.ExtensionPoint"
+                    :name-suffixes ["$ghidra/Ghidra/*/*/data/ExtensionPoint.manifest"]
+                    :concrete true}]}
+ :replace {"log4j-api" {:closure {:optional ["**"] :roots-from ["log4j-api-2.26.1"]}}
+           "log4j-core" {:closure {:optional ["**"] :roots-from ["log4j-core-2.26.1"]}}
+           "antlr-runtime" {:closure {:optional ["**"] :roots-from ["antlr-runtime-3.5.2"]}}
+           "guava" {:closure {:roots ["com.google.common.collect.HashBiMap" "com.google.common.collect.BiMap"]
+                              :roots-from ["guava-32.1.3-jre"]}}
+           "Generic" {:add-deps ["gson" "jdom2" "commons-collections4" "commons-lang3" "commons-io" "commons-compress"
+                                 "bcprov" "bcpkix"]}
+           "Gui" {:add-deps ["flatlaf"]}
+           "Help" {:add-deps ["javahelp"]}
+           "Graph" {:add-deps ["jgrapht-core"]}
+           "SoftwareModeling" {:add-deps ["msv" "xsdlib" "isorelax" "relaxngDatatype"]}}
+ :add-modules
+ [;; the libraries the run loads, sources-first (A2) and cut (A3) from the classes the reference loaded
+  {:name "gson" :artifact "com.google.code.gson:gson:2.13.2" :closure {:optional ["**"] :roots-from ["gson-2.13.2"]}}
+  {:name "jdom2" :artifact "org.jdom:jdom2:2.0.6.1" :closure {:optional ["**"] :roots-from ["jdom2-2.0.6.1"]}}
+  {:name "commons-collections4" :artifact "org.apache.commons:commons-collections4:4.6.0"
+   :closure {:optional ["**"] :roots-from ["commons-collections4-4.6.0"]}}
+  {:name "commons-lang3" :artifact "org.apache.commons:commons-lang3:3.20.0" :closure {:optional ["**"] :roots-from ["commons-lang3-3.20.0"]}}
+  {:name "commons-io" :artifact "commons-io:commons-io:2.19.0" :closure {:optional ["**"] :roots-from ["commons-io-2.19.0"]}}
+  {:name "commons-compress" :artifact "org.apache.commons:commons-compress:1.27.1" :artifacts ["org.tukaani:xz:1.9"]
+   :closure {:optional ["**"] :roots-from ["commons-compress-1.27.1"]}}
+  {:name "bcprov" :artifact "org.bouncycastle:bcprov-jdk18on:1.86" :closure {:optional ["**"] :roots-from ["bcprov-jdk18on-1.86"]}}
+  {:name "bcpkix" :artifact "org.bouncycastle:bcpkix-jdk18on:1.86" :deps ["bcprov"]
+   :artifacts ["org.bouncycastle:bcutil-jdk18on:1.86"] :closure {:optional ["**"] :roots-from ["bcpkix-jdk18on-1.86"]}}
+  {:name "flatlaf" :artifact "com.formdev:flatlaf:3.5.4" :closure {:optional ["**"] :roots-from ["flatlaf-3.5.4"]}}
+  {:name "javahelp" :artifact "javax.help:javahelp:2.0.05" :closure {:optional ["**"] :roots-from ["javahelp-2.0.05"]}}
+  {:name "jgrapht-core" :artifact "org.jgrapht:jgrapht-core:1.5.1" :artifacts ["org.jheaps:jheaps:0.13"]
+   :closure {:optional ["**"] :roots-from ["jgrapht-core-1.5.1"]}}
+  ;; binary only (no sources jar exists): read from the class files (GX1 (b), A26; under GX1 (a) their pinned sources instead)
+  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :from :class-files :closure {:roots-from ["relaxngDatatype-20050913"]}}
+  {:name "isorelax" :artifact "msv:isorelax:20050913" :from :class-files :closure {:roots-from ["isorelax-20050913"]}}
+  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :from :class-files :deps ["relaxngDatatype"]
+   :closure {:roots-from ["xsdlib-20050913"]}}
+  {:name "msv" :artifact "msv:msv:20050913" :deps ["xsdlib" "isorelax" "relaxngDatatype"]
+   :closure {:optional ["**"] :roots-from ["msv-20050913"]}}
+  {:name "asm" :artifact "org.ow2.asm:asm:9.7.1" :closure {:optional ["**"] :roots-from ["asm-9.7.1"]}}
+  {:name "asm-tree" :artifact "org.ow2.asm:asm-tree:9.7.1" :deps ["asm"] :closure {:optional ["**"] :roots-from ["asm-tree-9.7.1"]}}
+  {:name "asm-analysis" :artifact "org.ow2.asm:asm-analysis:9.7.1" :deps ["asm-tree"]
+   :closure {:optional ["**"] :roots-from ["asm-analysis-9.7.1"]}}
+  {:name "asm-util" :artifact "org.ow2.asm:asm-util:9.7.1" :deps ["asm-analysis"] :closure {:optional ["**"] :roots-from ["asm-util-9.7.1"]}}
+  {:name "slf4j-api" :artifact "org.slf4j:slf4j-api:1.7.25" :closure {:optional ["**"] :roots-from ["slf4j-api-1.7.25"]}}
+  ;; slf4j 1.7's binding is a class of the same name in each binding jar (StaticLoggerBinder): the nop jar's, on the class
+  ;; path after the api's, as the reference's
+  {:name "slf4j-nop" :artifact "org.slf4j:slf4j-nop:1.7.25" :deps ["slf4j-api"] :closure {:optional ["**"] :roots-from ["slf4j-nop-1.7.25"]}}
+  {:name "felix" :artifact "org.apache.felix:org.apache.felix.framework:7.0.5"
+   :closure {:optional ["**"] :roots-from ["org.apache.felix.framework-7.0.5"]}}
+  {:name "bnd-util" :artifact "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :closure {:optional ["**"] :roots-from ["biz.aQute.bnd.util-7.0.0"]}}
+  {:name "bndlib" :artifact "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :deps ["bnd-util" "felix" "slf4j-api"]
+   :artifacts ["org.osgi:org.osgi.util.promise:1.3.0"] :closure {:optional ["**"] :roots-from ["biz.aQute.bndlib-7.0.0"]}}
+  ;; G4's three modules beyond G1's ten (their build.gradle files), whole, as the reference compiles them
+  {:name "Emulation" :src ["$ghidra/Ghidra/Framework/Emulation/src/main/java"]
+   :deps ["SoftwareModeling" "Generic" "Utility" "asm" "asm-tree" "asm-analysis" "asm-util"]
+   :artifacts ["org.ow2.asm:asm-commons:9.7.1"]}
+  {:name "Base" :src ["$ghidra/Ghidra/Features/Base/src/main/java" "$javacc"]
+   :resources ["$ghidra/Ghidra/Features/Base/src/main/resources"]
+   :deps ["SoftwareModeling" "Emulation" "felix" "bndlib" "bnd-util" "slf4j-api" "slf4j-nop"]
+   :artifacts ["com.github.rotty3000:phidias:0.3.7" "org.osgi:org.osgi.util.promise:1.3.0"
+               "org.codehaus.mojo:animal-sniffer-annotations:1.9" "junit:junit:4.13.2"]}
+  {:name "x86" :src ["$ghidra/Ghidra/Processors/x86/src/main/java"] :deps ["Base"]}
+  ;; the demo's own launcher and export (no Ghidra edit)
+  {:name "g4demo" :src ["$repo/bin/ref-g4.d/launch" "$repo/bin/ref-g4.d/export"] :deps ["x86" "Base"]}]}
