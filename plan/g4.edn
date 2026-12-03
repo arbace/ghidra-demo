@@ -4,7 +4,8 @@
 ;; bin/java-project and bin/arbace-go --build-program. Data only. bin/run-g4 plan merges it into plan/softwaremodeling.edn
 ;; (G1's ten modules and their libraries) as WORK/program/program.edn, and only as follows:
 ;; - :main-class and :properties replace the base's (the base has none of the latter);
-;; - :replace NAME {...}: the base module NAME's keys replaced (:closure, :artifacts...), :add-deps and :add-artifacts appended;
+;; - :replace NAME {...}: the base module NAME's keys replaced (:closure, :artifacts...), :add-deps and :add-artifacts appended,
+;;   :remove-artifacts taken out of its :artifacts;
 ;; - :add-modules appended after the base's modules;
 ;; - :java :jdk-extra, :outside and :roots-by (A28) replace the base's;
 ;; - a :closure's :roots-from ["JAR" ...] becomes :roots, the lines of plan/g4-roots/JAR.txt (bin/run-g4 roots: the classes of
@@ -15,9 +16,14 @@
 ;;
 ;; The libraries: every jar whose classes the reference's runs load is read from its sources jar as a module (A2) and cut
 ;; (A3) from the loaded classes, as G1 cut guava; the rest stay binary on the class path, declared outside the world (A8b),
-;; their operations stubs that throw when reached. msv's xsdlib, isorelax and relaxngDatatype (2005) have no sources jar
-;; (census/G1.md §5): the run loads 28, 10 and 12 of their classes (RELAX NG validation of the .ldefs and .pspec through
-;; XmlUtilities), so they are read from their class files (:from :class-files: G3's decision GX1, Arbace's A26 if (b), plan/G4.md §6).
+;; their operations stubs that throw when reached. msv and its companions as G3's plan/g3.edn has them: SoftwareModeling's
+;; msv, xsdlib and isorelax jars taken out of its class path and four modules of sources in their place. msv from its trunk
+;; r1680, the source of msv-20050913.jar (GX2, the main session 2026-12-03: Maven Central's msv sources jar differs in 9
+;; classes, 7 loaded); xsdlib, isorelax and relaxngDatatype (2005: no sources jar on Maven Central, census/G1.md §5) from
+;; their projects' own releases (GX1 (a), the user 2026-12-03); all four sources jars made by bin/fetch-msv-sources from
+;; pin/msv-sources.edn (bin/fetch-deps runs it), proven against the binary jars (ref/msv-sources-proof.edn,
+;; ref/sources-proof.edn; plan/G3.md §8). The run loads 209, 28, 10 and 12 of their classes (RELAX NG validation of the .ldefs
+;; and .pspec through XmlUtilities); the binary jars' resources stay (:resources :jar).
 ;;
 ;; The properties: the run's working directory is WORK/runs/NAME (bin/run-g4 run, as bin/ref-g4's run_one), the private
 ;; release tree WORK/tree/ghidra two levels up. java.class.path names the tree's jars as GhidraLauncher names them in a
@@ -68,7 +74,8 @@
            "Gui" {:add-deps ["flatlaf"]}
            "Help" {:add-deps ["javahelp"]}
            "Graph" {:add-deps ["jgrapht-core"]}
-           "SoftwareModeling" {:add-deps ["msv" "xsdlib" "isorelax" "relaxngDatatype"]}}
+           "SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
+                               :add-deps ["msv" "xsdlib" "isorelax" "relaxngDatatype"]}}
  :add-modules
  [;; the libraries the run loads, sources-first (A2) and cut (A3) from the classes the reference loaded
   {:name "gson" :artifact "com.google.code.gson:gson:2.13.2" :closure {:optional ["**"] :roots-from ["gson-2.13.2"]}}
@@ -86,12 +93,13 @@
   {:name "javahelp" :artifact "javax.help:javahelp:2.0.05" :closure {:optional ["**"] :roots-from ["javahelp-2.0.05"]}}
   {:name "jgrapht-core" :artifact "org.jgrapht:jgrapht-core:1.5.1" :artifacts ["org.jheaps:jheaps:0.13"]
    :closure {:optional ["**"] :roots-from ["jgrapht-core-1.5.1"]}}
-  ;; binary only (no sources jar exists): read from the class files (GX1 (b), A26; under GX1 (a) their pinned sources instead)
-  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :from :class-files :closure {:roots-from ["relaxngDatatype-20050913"]}}
-  {:name "isorelax" :artifact "msv:isorelax:20050913" :from :class-files :closure {:roots-from ["isorelax-20050913"]}}
-  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :from :class-files :deps ["relaxngDatatype"]
-   :closure {:roots-from ["xsdlib-20050913"]}}
-  {:name "msv" :artifact "msv:msv:20050913" :deps ["xsdlib" "isorelax" "relaxngDatatype"]
+  ;; msv and its companions from the sources jars bin/fetch-msv-sources makes (GX1 (a), GX2), as plan/g3.edn
+  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar
+   :closure {:optional ["**"] :roots-from ["relaxngDatatype-20050913"]}}
+  {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"] :roots-from ["isorelax-20050913"]}}
+  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"]
+   :closure {:optional ["**"] :roots-from ["xsdlib-20050913"]}}
+  {:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar :deps ["xsdlib" "isorelax" "relaxngDatatype"]
    :closure {:optional ["**"] :roots-from ["msv-20050913"]}}
   {:name "asm" :artifact "org.ow2.asm:asm:9.7.1" :closure {:optional ["**"] :roots-from ["asm-9.7.1"]}}
   {:name "asm-tree" :artifact "org.ow2.asm:asm-tree:9.7.1" :deps ["asm"] :closure {:optional ["**"] :roots-from ["asm-tree-9.7.1"]}}

@@ -127,7 +127,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
 - **G4 by day, 2026-12-03** (`plan/G4.md`, branch g4a): the six ELFs pinned; the JDK reference over them, each export equal
   through the real `analyzeHeadless`, reopened, a second run, another path, release mode and a narrower JDK, and each
   control failing as it must; the census; the program plan and `bin/run-g4` written (not run); Arbace's items A28-A37 and the
-  decision GY1; G5's needs (§9).
+  decision GY1; G5's needs (§9). Since g3a's merge (2026-12-03), `plan/g4.edn` builds msv and its three companions from
+  their pinned sources (GX1 (a), GX2), and `bin/run-g4 plan` resolves them. Open: GX3, bndlib's `aQute.bnd.version.Version`,
+  whose source needs aQute.libg, which no pin holds (plan/G4.md §7).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
 - **G3 by day, 2026-12-03** (`plan/G3.md`, branch g3a):

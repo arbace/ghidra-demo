@@ -145,6 +145,7 @@ for name, rep in add[K('replace')].items():
     for k, v in rep.items():
         if k == K('add-deps'): md[K('deps')] = md.get(K('deps'), []) + v
         elif k == K('add-artifacts'): md[K('artifacts')] = md.get(K('artifacts'), []) + v
+        elif k == K('remove-artifacts'): md[K('artifacts')] = [x for x in md.get(K('artifacts'), []) if x not in v]
         else: md[k] = v
     inline(md)
 added = [inline(m) for m in add[K('add-modules')]]

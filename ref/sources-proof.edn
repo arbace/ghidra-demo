@@ -231,7 +231,7 @@
     {:class "org.hamcrest.core.CombinableMatcher$CombinableBothMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}
     {:class "org.hamcrest.core.CombinableMatcher$CombinableEitherMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}]
    :control {:class "org.hamcrest.BaseMatcher" :literal "\"was \"" :changed-to "\"was #gx\"" :fails true}}
-  {:coord "msv:msv:20050913-r1680" :plans ["g3"]
+  {:coord "msv:msv:20050913-r1680" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
    :jar-classes 516 :source-files 365 :source-files-left-out 1
    :counts {:equal 511 :left-out 5}
@@ -242,7 +242,7 @@
     {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
     {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
    :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
-  {:coord "msv:msv:20050913" :plans ["g4"] :record-only true :note "Maven Central's sources jar, which g4a's plan/g4.edn still names (GX2: not the jar's source)"
+  {:coord "msv:msv:20050913" :plans [] :record-only true :note "Maven Central's sources jar, not the binary jar's source (GX2); no plan names it since g4a followed GX2 (2026-12-03)"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
    :jar-classes 516 :source-files 365 :source-files-left-out 1
    :counts {:differs 9 :equal 502 :left-out 5}
@@ -262,7 +262,7 @@
     {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
     {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
    :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
-  {:coord "msv:xsdlib:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:xsdlib:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 118} :versioned-not-compared 0 :module-info false
    :jar-classes 118 :source-files 104 :source-files-left-out 1
    :counts {:equal 115 :equal-api 1 :left-out 2}
@@ -271,7 +271,7 @@
    :left-out [{:class "com.sun.msv.datatype.xsd.regex.XercesImpl" :why "package org.apache.xerces.impl.xpath.regex does not exist"}
     {:class "com.sun.msv.datatype.xsd.regex.XercesImpl$1" :why "package org.apache.xerces.impl.xpath.regex does not exist"}]
    :control {:class "com.sun.msv.datatype.xsd.AnyURIType" :literal "\"anyURI\"" :changed-to "\"anyURI#gx\"" :fails true}}
-  {:coord "msv:isorelax:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:isorelax:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 58} :versioned-not-compared 0 :module-info false
    :jar-classes 58 :source-files 49 :source-files-left-out 8
    :counts {:equal 50 :left-out 8}
@@ -285,7 +285,7 @@
     {:class "org.iso_relax.ant.JARVTask" :why "package org.apache.tools.ant does not exist"}
     {:class "org.iso_relax.jaxp.ValidatingDocumentBuilderFactory" :why "ValidatingDocumentBuilderFactory is not abstract and does not override abstract method getFeature(String) in DocumentBuilderFactory"}]
    :control {:class "org.iso_relax.verifier.Verifier" :literal "\"http://www.iso-relax.org/verifier/filter\"" :changed-to "\"http://www.iso-relax.org/verifier/filter#gx\"" :fails true}}
-  {:coord "msv:relaxngDatatype:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:relaxngDatatype:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {45 16} :versioned-not-compared 0 :module-info false
    :jar-classes 16 :source-files 10 :source-files-left-out 0
    :counts {:equal 16}
