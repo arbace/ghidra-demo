@@ -1,0 +1,9 @@
+#!/bin/bash
+# bin/libs-g2: plan/libs/modules.edn (plan/G2.md §11.4, "the libraries the JDK's runs load"), made from R2's class logs
+# (ref/junit-closure-g2-jdk26.edn) and the pinned artifacts: each library a G2 run loads classes of, and that the G2 program
+# does not yet hold as a module of sources, as an A3 closure over the classes the runs loaded (G1's rule, applied to guava: a
+# library becomes a module of sources when the JDK's runs load its classes, else its binary jar stays declared outside, A8b).
+# Light: one python3 -I process. Not wired into plan/tests-g2.edn (see plan/G2.md §11.4: its read is the proof owed first).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+exec python3 -I "$repo/bin/libs-g2.py" closure="$repo/ref/junit-closure-g2-jdk26.edn" pin="$repo/pin/maven.edn" out="$repo/plan/libs/modules.edn"
