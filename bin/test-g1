@@ -7,8 +7,10 @@
 #           added modules), :name junitg1
 #   build   Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
 #           executable WORK/junitg1. Heavy (one whole-program j2g): night
-#   classpath  WORK/junit-cp, the directory plan/tests-g1.edn's java.class.path names ($work/junit-cp, absolute):
-#           Ghidra/application.properties and SoftwareModeling's test resources, from the pinned tree (not committed)
+#   classpath  WORK/junit-cp, the entry plan/tests-g1.edn's java.class.path names ($work/junit-cp, absolute): a symlink to
+#           SoftwareModeling's test resources in the run's private tree (WORK/junit-tree/TOP/Ghidra/Framework/SoftwareModeling/
+#           src/test/resources), the reference's class-path entry (bin/ref-g1's junit_run), so that Ghidra's layout finds
+#           its application root (Ghidra/, with its modules and processors) by the canonical path's parents, as there
 #   run     each class in its own process, as bin/ref-g1 junit: a private copy of Ghidra's tree (WORK/junit-tree), the
 #           working directory WORK/junit-tmp (the program's properties name both by absolute paths), RefJUnit OUT CLASS;
 #           each process started only while MemAvailable >= TEST_G1_MIN_GIB (8): results/junit-softwaremodeling-go.edn
@@ -118,11 +120,17 @@ junit_classes() { # as bin/ref-g1's
 }
 
 step_classpath() {
+  # The reference's class path names $tree/Ghidra/Framework/SoftwareModeling/src/test/resources (bin/ref-g1's junit_run), and
+  # SolverTest's GhidraApplicationLayout finds the application root from it: java.io.File.getCanonicalPath (jrt: EvalSymlinks),
+  # then the parents up to Ghidra/application.properties, the root Ghidra/ and the installation directory its parent, whose
+  # modules hold the processors' languages, compiled into the tree (.sla, .sla.lock). Until 2026-12-04 a flat copy outside the
+  # tree with its own application.properties was the root: no module, no language, and SolverTest's three
+  # testGetOperandExportSize methods a NullPointerException (job 4's round 4). A symlink (the run copies the tree after this
+  # step): no copy, and the program's baked absolute path unchanged.
   local cp=$work/junit-cp
-  rm -rf "$cp"; mkdir -p "$cp"
-  cp "$src/Ghidra/application.properties" "$cp/application.properties"
-  if [ -d "$src/Ghidra/Framework/SoftwareModeling/src/test/resources" ]; then cp -a "$src/Ghidra/Framework/SoftwareModeling/src/test/resources/." "$cp/"; fi
-  log "classpath: $cp"
+  rm -rf "$cp"
+  ln -s "$work/junit-tree/$top/Ghidra/Framework/SoftwareModeling/src/test/resources" "$cp"
+  log "classpath: $cp -> $(readlink "$cp")"
 }
 
 step_run() {
