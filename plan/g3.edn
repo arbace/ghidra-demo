@@ -25,6 +25,12 @@
 ;; - :jdk-extra (Arbace's A15): java.xml, cut as G2's plan/xml-g2.edn cuts it (its roots copied here; the same variants): the
 ;;   JDK's run loads 248 java.xml classes, log4j-core's XML configuration (DOM, XInclude) and msv's RELAX NG validation (SAX).
 ;;   G3 takes G2's cut as it is when G2's branch merges; until then this copy.
+;; - :resource-shadow (Arbace's java-project, ghidra-job4-1203 ffa48c9e8): xsdlib's, isorelax's and msv's binary jars each carry
+;;   a root version.properties (their build's metadata, read only by msv's command-line Driver, outside msv's cut); as on the
+;;   JDK's class path the first module's answers getResource and the later are listed in WORK/resources.shadowed. Without it
+;;   the read stops (G1 job 4's round 3, 2026-12-03, the same modules). The same round's other two fixes are Arbace's and
+;;   apply here unchanged: java.xml's resources the JDK's data holds are left to the JDK's copy (caffe39a7), and msv's own
+;;   com.sun.* classes stay the program's, not jrt's (e3cbb6270).
 {:name "sleighexport"
  :main-class ArbaceSleighExport
  :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
@@ -44,6 +50,7 @@
   {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"]}}
   {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
   {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
+ :resource-shadow ["version.properties"]
  :jdk-extra [{:module "java.xml"
               :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
                                 "javax.xml.parsers.SAXParserFactory"

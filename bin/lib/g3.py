@@ -380,6 +380,7 @@ def plan_merge(base, add, out):
         md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
     j[K('modules')] = mods + a.get(K('add-modules'), [])
     if K('jdk-extra') in a: j[K('jdk-extra')] = a[K('jdk-extra')]
+    if K('resource-shadow') in a: j[K('resource-shadow')] = a[K('resource-shadow')]
     o[K('java')] = j
     open(out, 'w').write(';; Made by bin/run-g3 plan from plan/softwaremodeling.edn and plan/g3.edn: not to be edited.\n' + _write(o) + '\n')
     print(f'plan-merge: {out}: {len(j[K("modules")])} modules')
