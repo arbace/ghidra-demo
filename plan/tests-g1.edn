@@ -31,6 +31,16 @@
 ;;   validates the .ldefs and .pspec files by msv's RELAX NG (SAX); as binary jars and outside the world both were stubs.
 ;;   Here, not in plan/softwaremodeling.edn: job 3's (SleighCompile) and G3's worlds are unchanged (G3 adds the same by
 ;;   plan/g3.edn).
+;; - :locations: each Ghidra module's class-path entry located where the reference's class path has it, its module directory in
+;;   the run's private tree ($tree/Ghidra/Framework/MODULE, made absolute as the properties are; the test sets SoftwareModeling's):
+;;   bin/test-g1 plan puts each as the module's :location (Arbace's java-project and j2g --entry-location, ghidra-job4-1203), so
+;;   that a class's getResource("p/C.class") is file:DIR/p/C.class as from the reference's class directories (bin/ref-g1's
+;;   cp_runtime), and Ghidra's Application.getModuleForClass (SystemUtilities.getSourceLocationForClass, then a directory:
+;;   findModuleForJavaSource) finds the class's module by its source file, where A5's jar: URL naming the executable made it
+;;   assert "Expected jar file but got: .../junitg1" and SleighLanguageValidator find no language_definitions.rxg ("module
+;;   not found: work"; job 4's round 4 rerun of SolverTest, 2026-12-04). Third-party modules need none (no Ghidra code asks
+;;   their module). The ANTLR-generated sources are no module's on either side (findModuleForJavaSource answers null for them
+;;   there too).
 ;; - :resource-shadow (Arbace's java-project, ghidra-job4-1203): xsdlib's, isorelax's and msv's binary jars each carry a root
 ;;   version.properties (version=20050913, 20030108, 20050913), their build's metadata, read only by msv's command-line Driver
 ;;   (ResourceBundle "version"; outside msv's cut, and no driver.textui class loads in the JDK's runs); as on the
@@ -77,6 +87,18 @@
    :deps ["SoftwareModeling.test"]}
   {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit"] :deps ["junit" "log4j-api"]}]
  :resource-shadow ["version.properties"]
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility"
+             "Generic" "$tree/Ghidra/Framework/Generic"
+             "DB" "$tree/Ghidra/Framework/DB"
+             "Gui" "$tree/Ghidra/Framework/Gui"
+             "Help" "$tree/Ghidra/Framework/Help"
+             "Docking" "$tree/Ghidra/Framework/Docking"
+             "FileSystem" "$tree/Ghidra/Framework/FileSystem"
+             "Project" "$tree/Ghidra/Framework/Project"
+             "Graph" "$tree/Ghidra/Framework/Graph"
+             "SoftwareModeling" "$tree/Ghidra/Framework/SoftwareModeling"
+             "SoftwareModeling.test" "$tree/Ghidra/Framework/SoftwareModeling"
+             "SoftwareModeling.test-slow" "$tree/Ghidra/Framework/SoftwareModeling"}
  :jdk-extra [{:module "java.xml"
               :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
                                 "javax.xml.parsers.SAXParserFactory"

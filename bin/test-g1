@@ -4,7 +4,7 @@
 # JUnit verdict against the JDK's run (ref/junit-softwaremodeling-jdk26.edn). STEPs:
 #   plan    WORK/program/program.edn: plan/softwaremodeling.edn with plan/tests-g1.edn's additions merged (the test
 #           program's :main-class, :properties with their paths made absolute under WORK, Generic's JUnit as a module, the
-#           added modules), :name junitg1
+#           added modules, the Ghidra modules' :location under WORK/junit-tree), :name junitg1
 #   build   Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
 #           executable WORK/junitg1. Heavy (one whole-program j2g): night
 #   classpath  WORK/junit-cp, the entry plan/tests-g1.edn's java.class.path names ($work/junit-cp, absolute): a symlink to
@@ -90,6 +90,11 @@ for name, rep in add[K('replace')].items():
     md[K('artifacts')] = [a for a in md.get(K('artifacts'), []) if a[1] not in rm]
     md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
 j[K('modules')] = mods + add[K('add-modules')]
+# :locations (Arbace's module :location, ghidra-job4-1203): each named module's class-path entry located as the reference's
+# class path names it, its path under WORK like the properties' ($tree)
+for name, loc in add.get(K('locations'), {}).items():
+    md = next(m for m in j[K('modules')] if m[K('name')] == name)
+    md[K('location')] = ('str', subst(loc[1]))
 if K('jdk-extra') in add: j[K('jdk-extra')] = add[K('jdk-extra')]
 if K('resource-shadow') in add: j[K('resource-shadow')] = add[K('resource-shadow')]
 out[K('java')] = j
