@@ -157,9 +157,14 @@
   ;; Gui's flatlaf and Graph's jgrapht-core with jheaps stay the base's binary :artifacts (release mode loads none of their
   ;; classes); Emulation's asm jars and Base's bnd and jgrapht jars are binary below
   ;; felix's compile-only annotations (pin/maven.edn's, as log4j's in the base plan): without OSGi's versioning annotations
-  ;; A3's cut leaves out 5 of its 6 roots (Bundle, BundleReference, Filter, FrameworkUtil) and 176 files
+  ;; A3's cut leaves out 5 of its 6 roots (Bundle, BundleReference, Filter, FrameworkUtil) and 176 files; and felix's own class
+  ;; jar: its sources jar lacks the packages the jar embeds (org.apache.felix.resolver 2.0.4, Private-Package, and
+  ;; org.osgi.service.resolver), so without it the cut leaves out 51 files, ManifestParser and BundleRequirementImpl among
+  ;; them, which Base's OSGi classes (BundleHost, GhidraSourceBundle, ...) need; with it all 204 are kept and the two packages
+  ;; stay binary (A8b's outside classes; a world class is never outside), as bnd's: release mode loads none of their classes
   {:name "felix" :artifact "org.apache.felix:org.apache.felix.framework:7.0.5"
-   :artifacts ["org.osgi:org.osgi.annotation.versioning:1.1.2" "org.codehaus.mojo:animal-sniffer-annotations:1.9"]
+   :artifacts ["org.osgi:org.osgi.annotation.versioning:1.1.2" "org.codehaus.mojo:animal-sniffer-annotations:1.9"
+               "org.apache.felix:org.apache.felix.framework:7.0.5"]
    :closure {:optional ["**"] :roots-from ["org.apache.felix.framework-7.0.5"]}}
   ;; bnd's two jars (bndlib, bnd.util) are not modules: release mode loads none of their classes (GX3 (b), plan/G4.md §7:
   ;; W/analyze/release-classlog, 0 of them over the six ELFs), so Base's references to them stay binary (A8b, below); the
