@@ -33,6 +33,7 @@
 ;;   JDK class's non-public field for reflection when the program's native-image metadata names it (Arbace's g2-job7-1205,
 ;;   meta/metadata-fields): refjunit's resources plan/junit-g2/resources/META-INF/native-image/ghidra-g2-tests/reflect-config.json,
 ;;   the --add-opens' counterpart, these two fields alone.
+;; - java.desktop (job 7's round 2, Arbace's A32): plan/desktop-g2.edn, the headless subset, after java.xml in :jdk-extra-from.
 ;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
 ;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
 ;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
@@ -79,7 +80,7 @@
              "DB" "$tree/Ghidra/Framework/DB/build/classes/java/main"
              "Generic.test" "$tree/Ghidra/Framework/Generic/build/classes/java/test"
              "DB.test" "$tree/Ghidra/Framework/DB/build/classes/java/test"}
- :jdk-extra-from "xml-g2.edn"
+ :jdk-extra-from ["xml-g2.edn" "desktop-g2.edn"]
  :add-modules
  [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
    :patches ["$repo/patches/hamcrest-2.2-javac.patch"]}

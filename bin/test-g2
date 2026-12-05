@@ -4,8 +4,9 @@
 # own JUnit verdict against the JDK's run (ref/junit-db-jdk26.edn, ref/junit-generic-jdk26.edn: bin/ref-g2 junit). STEPs:
 #   plan       WORK/program/program.edn: plan/softwaremodeling.edn's :keep-modules with plan/tests-g2.edn's additions merged
 #              (:name, :main-class, :properties, :replace, :add-modules, then :add-module-files' vectors of modules, paths
-#              relative to plan/: plan/bc/modules.edn, bin/bc-roots'; :jdk-extra-from, a plan relative to plan/ whose
-#              :java :jdk-extra the program's :java takes: plan/xml-g2.edn, A15's java.xml, GH13 (a)), as bin/test-g1 plan
+#              relative to plan/: plan/bc/modules.edn, bin/bc-roots'; :jdk-extra-from, a plan relative to plan/, or a vector
+#              of them, whose :java :jdk-extra lists the program's :java takes in order: plan/xml-g2.edn, A15's java.xml, GH13
+#              (a), and plan/desktop-g2.edn, A32's java.desktop), as bin/test-g1 plan
 #              does. Light
 #   classpath  WORK/junit-tree, the private copy of Ghidra's tree, with the Gradle layout's directories that
 #              plan/tests-g2.edn's java.class.path names made inside its modules (build/classes/java/{main,test} empty: the
@@ -113,8 +114,10 @@ for name, loc in add.get(K('locations'), {}).items():
     md = next(m for m in j[K('modules')] if m[K('name')] == name)
     md[K('location')] = ('str', subst(loc[1]))
 if K('jdk-extra-from') in add:
-    x = read(open(os.path.join(os.path.dirname(sys.argv[2]), add[K('jdk-extra-from')][1])).read())
-    j[K('jdk-extra')] = x[K('java')][K('jdk-extra')]
+    # one plan or a vector of plans, their :java :jdk-extra lists in order (java.xml's, then java.desktop's: round 2)
+    fr = add[K('jdk-extra-from')]
+    j[K('jdk-extra')] = [e for f in (fr if isinstance(fr, list) else [fr])
+                         for e in read(open(os.path.join(os.path.dirname(sys.argv[2]), f[1])).read())[K('java')][K('jdk-extra')]]
 out[K('java')] = j
 open(sys.argv[3], 'w').write(';; Made by bin/test-g2 plan from plan/softwaremodeling.edn and plan/tests-g2.edn: not to be edited.\n' + write(out) + '\n')
 print('test-g2 plan: %d modules: %s' % (len(j[K('modules')]), ' '.join(m[K('name')][1] for m in j[K('modules')])))
