@@ -100,11 +100,7 @@
                     ;; A32: java.desktop's headless subset (Arbace's test/java/project/jdk-extra/java-desktop.edn)
                     {:module "java.desktop"
                      :classes "$arbace/test/java/project/jdk-extra/java-desktop-classes.txt"
-                     :variants ["$arbace/test/java/project/jdk-extra/java-desktop/Toolkit.ae"
-                                "$arbace/test/java/project/jdk-extra/java-desktop/Font.ae"
-                                "$arbace/test/java/project/jdk-extra/java-desktop/BufferedImage.ae"
-                                "$arbace/test/java/project/jdk-extra/java-desktop/Window.ae"
-                                "$arbace/test/java/project/jdk-extra/java-desktop/TransferHandler.ae"]}]
+                     :variants ["$arbace/test/java/project/jdk-extra/java-desktop"]}]
         :outside [:platform :class-path]
         ;; A28: ClassSearcher's extension points rooted by rule, as it finds them: every concrete subtype of
         ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest
