@@ -3,8 +3,8 @@
 # SoftwareModeling's slice into a Go executable and run over G3's corpus (pin/g3-corpus.edn), each export judged against the
 # JDK's (ref/disasm-jdk26.edn). Written with G3's plan, not run yet: build is a night slot the main session schedules. STEPs:
 #   plan      WORK/program/program.edn: plan/softwaremodeling.edn with plan/g3.edn's additions merged (the launcher's
-#             :main-class and :properties, msv a module of sources, the launcher's module, java.xml as :jdk-extra), :name
-#             sleighexport (bin/lib/g3.py plan-merge). Light
+#             :main-class and :properties, msv a module of sources, the launcher's module, java.xml as :jdk-extra, the Ghidra
+#             modules' :location, $tree as WORK/tree/TOP: the tree step's), :name sleighexport (bin/lib/g3.py plan-merge). Light
 #   build     Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
 #             executable WORK/sleighexport and j2g's report beside it. Heavy (one whole-program j2g, as G1's SleighCompile and
 #             G2's junitg2, about 20+ GiB): night, scheduled by the main session
@@ -59,7 +59,7 @@ corpus_files() {
 
 step_plan() {
   mkdir -p "$work/program"
-  py plan-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$work/program/program.edn" >&2
+  py plan-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$work/program/program.edn" "$work/tree/$top" >&2
 }
 
 java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }

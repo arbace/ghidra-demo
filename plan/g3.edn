@@ -31,6 +31,20 @@
 ;;   the read stops (G1 job 4's round 3, 2026-12-03, the same modules). The same round's other two fixes are Arbace's and
 ;;   apply here unchanged: java.xml's resources the JDK's data holds are left to the JDK's copy (caffe39a7), and msv's own
 ;;   com.sun.* classes stay the program's, not jrt's (e3cbb6270).
+;; - :locations (Arbace's module :location, java-project and j2g --entry-location, ghidra-job4-1203; G1's job 4 round 4's
+;;   lesson, plan/tests-g1.edn on g1i): each Ghidra module's class-path entry named as release mode's class path names it,
+;;   its jar MODULE/lib/MODULE.jar in the run's private tree ($tree: bin/run-g3 plan's WORK/tree/TOP, absolute). A class's
+;;   getResource("p/C.class") then answers jar:file:/$tree/.../MODULE/lib/MODULE.jar!/p/C.class, and Ghidra's
+;;   Application.getModuleForClass (SystemUtilities.getSourceLocationForClass: the jar's path; no directory there, so the jar
+;;   branch: a name ending with .jar, the module its lib/ parent) finds MODULE, where A5's URL naming the executable asserts
+;;   "Expected jar file but got: .../sleighexport". The launcher's one such ask: SleighLanguageValidator's
+;;   Application.getModuleDataFile(path), SoftwareModeling's three .rxg schemas. Every jar: URL keeps release mode
+;;   (SystemUtilities.checkForDevelopmentMode: jar -> release; a file: directory for Utility would turn development mode on).
+;;   The jars need not exist: nothing of the launcher's path opens them (the URLs have no bytes; the layout walks
+;;   java.class.path's directory, not the jars; ClassSearcher, which scans java.class.path's jars, does no search here). The
+;;   reference's runs answered the same modules from class directories (findModuleForJavaSource), its release control from
+;;   Utility.jar: either way SleighLanguageValidator's module is SoftwareModeling. Library modules and the launcher need none
+;;   (no Ghidra code asks their module).
 {:name "sleighexport"
  :main-class ArbaceSleighExport
  :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
@@ -51,6 +65,16 @@
   {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
   {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
  :resource-shadow ["version.properties"]
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility/lib/Utility.jar"
+             "Generic" "$tree/Ghidra/Framework/Generic/lib/Generic.jar"
+             "DB" "$tree/Ghidra/Framework/DB/lib/DB.jar"
+             "Gui" "$tree/Ghidra/Framework/Gui/lib/Gui.jar"
+             "Help" "$tree/Ghidra/Framework/Help/lib/Help.jar"
+             "Docking" "$tree/Ghidra/Framework/Docking/lib/Docking.jar"
+             "FileSystem" "$tree/Ghidra/Framework/FileSystem/lib/FileSystem.jar"
+             "Project" "$tree/Ghidra/Framework/Project/lib/Project.jar"
+             "Graph" "$tree/Ghidra/Framework/Graph/lib/Graph.jar"
+             "SoftwareModeling" "$tree/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar"}
  :jdk-extra [{:module "java.xml"
               :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
                                 "javax.xml.parsers.SAXParserFactory"

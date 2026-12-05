@@ -368,7 +368,7 @@ def _write(x, ind=0):
         return '[' + ('\n' + ' ' * (ind + 1)).join(_write(v, ind + 1) for v in x) + ']'
     if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
     return x[1]
-def plan_merge(base, add, out):
+def plan_merge(base, add, out, tree=None):
     K = lambda k: ('sym', ':' + k)
     b = _read(open(base).read()); a = _read(open(add).read())
     o = {K('name'): a[K('name')], K('main-class'): a[K('main-class')], K('properties'): a[K('properties')]}
@@ -381,9 +381,16 @@ def plan_merge(base, add, out):
     j[K('modules')] = mods + a.get(K('add-modules'), [])
     if K('jdk-extra') in a: j[K('jdk-extra')] = a[K('jdk-extra')]
     if K('resource-shadow') in a: j[K('resource-shadow')] = a[K('resource-shadow')]
+    # :locations (Arbace's module :location, ghidra-job4-1203): each named module's class-path entry as release mode's
+    # class path names it, $tree the run's private tree (TREE, absolute: bin/run-g3 plan's WORK/tree/TOP)
+    for name, loc in a.get(K('locations'), {}).items():
+        md = next((m for m in j[K('modules')] if m[K('name')] == name), None)
+        if md is None: sys.exit(f'plan-merge: :locations names no module {name[1]}')
+        if '$tree' in loc[1] and not tree: sys.exit('plan-merge: :locations needs TREE')
+        md[K('location')] = ('str', loc[1].replace('$tree', tree or ''))
     o[K('java')] = j
     open(out, 'w').write(';; Made by bin/run-g3 plan from plan/softwaremodeling.edn and plan/g3.edn: not to be edited.\n' + _write(o) + '\n')
-    print(f'plan-merge: {out}: {len(j[K("modules")])} modules')
+    print(f'plan-merge: {out}: {len(j[K("modules")])} modules, {len(a.get(K("locations"), {}))} located')
 
 if __name__ == '__main__':
     v, a = sys.argv[1], sys.argv[2:]
