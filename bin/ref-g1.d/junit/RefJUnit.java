@@ -48,6 +48,13 @@ public class RefJUnit {
     core.addListener(new RunListener() {
       public void testStarted(Description d) { buf.reset(); state[0] = ":pass"; state[1] = null; System.setOut(cap); }
       public void testFailure(Failure f) {
+        // -Drefjunit.trace=true (G2's Go runs, plan/tests-g2.edn; never the references'): the failure's stack on stderr,
+        // the class's log, for the triage (job 7, 2026-12-05: RefJUnit's lines name only the exception's class); the
+        // judged lines and the captured stdout unchanged
+        if (Boolean.getBoolean("refjunit.trace")) {
+          System.err.println("refjunit: failure: " + f.getDescription());
+          f.getException().printStackTrace(System.err);
+        }
         if (f.getDescription().getMethodName() == null) {
           out.println("{:class " + q(cls) + " :method nil :result :class-failure :failure " + q(f.getException().getClass().getName()) + " :message " + q(String.valueOf(f.getException().getMessage())) + "}");
           return;

@@ -5,7 +5,8 @@
 ;; - :main-class: bin/ref-g2.d/junit/RefJUnitG2, the reference's own listener (G1's RefJUnit, and a last line naming the modules
 ;;   the Application found): RefJUnitG2 OUT CLASS, one EDN line a method into OUT; one run a class (Gradle's forkEvery = 1), the
 ;;   classes plan/tests-g2.classes (bin/census-g2's: DB's and Generic's).
-;; - :properties: bin/ref-g2 junit's -D options, absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
+;; - :properties: bin/ref-g2 junit's -D options (and refjunit.trace, the Go run's alone: RefJUnit's failure stacks on stderr, the
+;;   class's log, for the triage; not judged), absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
 ;;   ApplicationUtilities.getSystemPropertyFile refuses a relative path): bin/test-g2 plan writes $tmp as WORK/junit-tmp (the
 ;;   run's working directory), $tree as the private copy of Ghidra's tree WORK/junit-tree/TOP (bin/test-g2 classpath), $work
 ;;   as WORK. java.class.path names the Gradle layout's
@@ -26,6 +27,12 @@
 ;;   name: rooted for j2g by bcprov's resources, plan/bc/resources' native-image reflect-config.json (A6).
 ;; - the libraries the JDK's runs load (plan/G2.md §11.4, bin/libs-g2): commons-lang3, commons-collections4, commons-io and jdom2 (GX4: jaxen cut, patches/jdom2-2.0.6.1-jaxen-cut.patch) as
 ;;   modules of sources (plan/libs/modules.edn, G1's rule for guava), their binary jars out of Generic's :artifacts.
+;; - the test harness's deep reflection (job 7, 2026-12-05): ConcurrentQTest's tearDown reads ThreadPoolExecutor's private
+;;   threadFactory and Executors$DefaultThreadFactory's private static poolNumber by getDeclaredField, which the reference's JVM
+;;   allows by --add-opens=java.base/java.util.concurrent=ALL-UNNAMED (bin/ref-g2's jvm_opts). On Arbace a closed world lists a
+;;   JDK class's non-public field for reflection when the program's native-image metadata names it (Arbace's g2-job7-1205,
+;;   meta/metadata-fields): refjunit's resources plan/junit-g2/resources/META-INF/native-image/ghidra-g2-tests/reflect-config.json,
+;;   the --add-opens' counterpart, these two fields alone.
 ;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
 ;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
 ;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
@@ -49,7 +56,8 @@
               "file.encoding" "UTF8"
               "user.country" "US"
               "user.language" "en"
-              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"}
+              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"
+              "refjunit.trace" "true"}
  :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"
                                          "org.bouncycastle:bcpkix-jdk18on:1.86" "org.bouncycastle:bcprov-jdk18on:1.86"
                                          "org.bouncycastle:bcutil-jdk18on:1.86"
@@ -79,4 +87,5 @@
    :resources ["$ghidra/Ghidra/Framework/Generic/src/test/resources"]
    :deps ["Generic" "hamcrest" "junit"]}
   {:name "DB.test" :src ["$ghidra/Ghidra/Framework/DB/src/test/java"] :deps ["DB" "hamcrest" "junit"]}
-  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g2.d/junit"] :deps ["junit" "log4j-api" "Generic"]}]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g2.d/junit"] :deps ["junit" "log4j-api" "Generic"]
+   :resources ["$repo/plan/junit-g2/resources"]}]}
