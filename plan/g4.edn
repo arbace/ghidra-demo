@@ -8,6 +8,8 @@
 ;;   :remove-artifacts taken out of its :artifacts;
 ;; - :add-modules appended after the base's modules;
 ;; - :java :jdk-extra, :outside and :roots-by (A28) replace the base's;
+;; - :locations NAME PATH: module NAME's :location (Arbace's java-project and j2g --entry-location, ghidra-job4-1203; plan/G4.md
+;;   §1 item 2), $tree the run's private release tree WORK/tree/ghidra, made absolute by bin/run-g4 plan;
 ;; - a :closure's :roots-from ["JAR" ...] becomes :roots, the lines of plan/g4-roots/JAR.txt (bin/run-g4 roots: the classes of
 ;;   each jar the JDK's reference runs loaded in release mode, the mode the program runs in (bin/ref-g4 releaselog; plan/G4.md
 ;;   §7: roots from the mode the program runs in); the A3 cut then adds what they name).
@@ -34,6 +36,16 @@
 ;; modules' own jars for extension points by entry name and loads them by Class.forName (A18), and SystemUtilities decides
 ;; the release mode from the jar: URL A5 answers for its class (plan/G4.md §2, point 2). The user directories are the run's,
 ;; as the reference's -D options; launch.properties' VMARGS that the code reads are kept.
+;;
+;; The locations (G1's job 4, round 4's lesson; plan/tests-g1.edn's :locations on g1i, there class directories in development
+;; mode): each of the thirteen Ghidra modules' class-path entry is its jar in the private release tree, the path the
+;; reference's release class path names (bin/ref-g4's release_cp; its release-mode class logs load each module's classes from
+;; MODULE/lib/MODULE.jar). A class's getResource("p/C.class") then answers jar:file:/WORK/tree/ghidra/.../lib/MODULE.jar!/p/C.class
+;; and Ghidra's Application.getModuleForClass (SystemUtilities.getSourceLocationForClass: the jar; its name ends with .jar; the
+;; module its lib/ parent) finds MODULE, where A5's URL naming the executable asserts "Expected jar file but got: .../analyzeg4"
+;; (SleighLanguageValidator's Application.getModuleDataFile(path), and every getMyModuleRootDirectory of Base's). The jars exist
+;; there (bin/run-g4 tree copies bin/ref-g4 release's tree): java.class.path names the same files, and ClassSearcher opens them.
+;; The libraries and g4demo need none (no Ghidra code asks their module; the reference's g4demo is a class directory of no module).
 {:main-class G4Headless
  :properties {"java.class.path" "../../tree/ghidra/Ghidra/Framework/Utility/lib/Utility.jar:../../tree/ghidra/Ghidra/Framework/Generic/lib/Generic.jar:../../tree/ghidra/Ghidra/Framework/DB/lib/DB.jar:../../tree/ghidra/Ghidra/Framework/Gui/lib/Gui.jar:../../tree/ghidra/Ghidra/Framework/Help/lib/Help.jar:../../tree/ghidra/Ghidra/Framework/Docking/lib/Docking.jar:../../tree/ghidra/Ghidra/Framework/FileSystem/lib/FileSystem.jar:../../tree/ghidra/Ghidra/Framework/Project/lib/Project.jar:../../tree/ghidra/Ghidra/Framework/Graph/lib/Graph.jar:../../tree/ghidra/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar:../../tree/ghidra/Ghidra/Framework/Emulation/lib/Emulation.jar:../../tree/ghidra/Ghidra/Features/Base/lib/Base.jar:../../tree/ghidra/Ghidra/Processors/x86/lib/x86.jar"
               "user.home" "home"
@@ -120,4 +132,17 @@
                "org.codehaus.mojo:animal-sniffer-annotations:1.9" "junit:junit:4.13.2"]}
   {:name "x86" :src ["$ghidra/Ghidra/Processors/x86/src/main/java"] :deps ["Base"]}
   ;; the demo's own launcher and export (no Ghidra edit)
-  {:name "g4demo" :src ["$repo/bin/ref-g4.d/launch" "$repo/bin/ref-g4.d/export"] :deps ["x86" "Base"]}]}
+  {:name "g4demo" :src ["$repo/bin/ref-g4.d/launch" "$repo/bin/ref-g4.d/export"] :deps ["x86" "Base"]}]
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility/lib/Utility.jar"
+             "Generic" "$tree/Ghidra/Framework/Generic/lib/Generic.jar"
+             "DB" "$tree/Ghidra/Framework/DB/lib/DB.jar"
+             "Gui" "$tree/Ghidra/Framework/Gui/lib/Gui.jar"
+             "Help" "$tree/Ghidra/Framework/Help/lib/Help.jar"
+             "Docking" "$tree/Ghidra/Framework/Docking/lib/Docking.jar"
+             "FileSystem" "$tree/Ghidra/Framework/FileSystem/lib/FileSystem.jar"
+             "Project" "$tree/Ghidra/Framework/Project/lib/Project.jar"
+             "Graph" "$tree/Ghidra/Framework/Graph/lib/Graph.jar"
+             "SoftwareModeling" "$tree/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar"
+             "Emulation" "$tree/Ghidra/Framework/Emulation/lib/Emulation.jar"
+             "Base" "$tree/Ghidra/Features/Base/lib/Base.jar"
+             "x86" "$tree/Ghidra/Processors/x86/lib/x86.jar"}}

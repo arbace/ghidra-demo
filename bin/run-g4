@@ -7,7 +7,8 @@
 #             top-level names): the A3 cuts' roots. Light, seconds
 #   plan      WORK/program/program.edn from plan/softwaremodeling.edn (G1's ten modules and their libraries) and plan/g4.edn
 #             (Emulation, Base, x86, the demo's two classes, the libraries' cuts with plan/g4-roots inlined, java.xml as
-#             :jdk-extra, the properties): only what plan/g4.edn's comment says it adds or replaces. Light
+#             :jdk-extra, the properties, the thirteen Ghidra modules' :location, their jars in WORK/tree/ghidra): only what
+#             plan/g4.edn's comment says it adds or replaces. Light
 #   tree      the run's private application tree WORK/tree/ghidra: a copy of bin/ref-g4 release's tree (release layout,
 #             MODULE/lib/MODULE.jar, x86's .sla), the tree the program's java.class.path names. Checks 25 GiB free first
 #   analyze   bin/j2g --analyze-only over the program's forms (the java-project read, j2g's world loaded and analyzed,
@@ -98,7 +99,7 @@ PY
 
 step_plan() {
   mkdir -p "$work/program"
-  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/g4.edn" "$repo/plan/g4-roots" "$work/program/program.edn" <<'PY'
+  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/g4.edn" "$repo/plan/g4-roots" "$work/program/program.edn" "$work/tree/ghidra" <<'PY'
 # A small reader of the two plans' shapes (maps, vectors, strings, keywords, numbers, symbols), and the merge written
 # back as EDN: only what plan/g4.edn's comment says it adds or replaces (bin/test-g1's reader).
 import os, re, sys
@@ -157,10 +158,15 @@ lib = lambda m: K('artifact') in m
 j[K('modules')] = [m for m in mods if lib(m)] + [m for m in added if lib(m)] + [m for m in mods if not lib(m)] + [m for m in added if not lib(m)]
 for k in (K('jdk-extra'), K('outside'), K('roots-by')):
     if k in add[K('java')]: j[k] = add[K('java')][k]
+# :locations: each named module's :location (Arbace's j2g --entry-location), $tree the run's private release tree, absolute
+for name, loc in add.get(K('locations'), {}).items():
+    md = next((m for m in j[K('modules')] if m[K('name')] == name), None)
+    if md is None: sys.exit('run-g4 plan: :locations names no module ' + name[1])
+    md[K('location')] = S(loc[1].replace('$tree', sys.argv[5]))
 out[K('java')] = j
 open(sys.argv[4], 'w').write(';; Made by bin/run-g4 plan from plan/softwaremodeling.edn, plan/g4.edn and plan/g4-roots: not to be edited.\n' + write(out) + '\n')
 PY
-  log "plan: $work/program/program.edn"
+  log "plan: $work/program/program.edn ($(grep -c ':location ' "$work/program/program.edn") modules located)"
 }
 
 step_tree() {
