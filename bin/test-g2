@@ -101,6 +101,14 @@ for name, rep in add[K('replace')].items():
 import os
 files = [read(open(os.path.join(os.path.dirname(sys.argv[2]), f[1])).read()) for f in add.get(K('add-module-files'), [])]
 j[K('modules')] = mods + add[K('add-modules')] + [m for ms in files for m in ms]
+# :locations (G1's de87b88, job 4's round 5): each Ghidra module's and test set's class-path entry located where the
+# reference's class path has it, under WORK/junit-tree ($tree), so a translated class's class file answers there (Arbace's
+# 8825e3731, j2g --entry-location) and Application.getModuleForClass finds its module as on the JDK
+work = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[3])))
+subst = lambda v: v.replace('$tree', work + '/junit-tree/ghidra-Ghidra_12.2_build')
+for name, loc in add.get(K('locations'), {}).items():
+    md = next(m for m in j[K('modules')] if m[K('name')] == name)
+    md[K('location')] = ('str', subst(loc[1]))
 if K('jdk-extra-from') in add:
     x = read(open(os.path.join(os.path.dirname(sys.argv[2]), add[K('jdk-extra-from')][1])).read())
     j[K('jdk-extra')] = x[K('java')][K('jdk-extra')]

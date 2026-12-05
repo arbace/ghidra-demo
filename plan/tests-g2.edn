@@ -56,6 +56,15 @@
                                          "commons-io:commons-io:2.19.0" "org.jdom:jdom2:2.0.6.1"]
                       :add-deps ["hamcrest" "junit" "bcprov" "bcpkix" "commons-lang3" "commons-collections4" "commons-io" "jdom2"]}}
  :add-module-files ["bc/modules.edn" "libs/modules.edn"]
+ ;; :locations (G1's job 4, rounds 5-6, 2026-12-04/05): each Ghidra module's and test set's class-path entry located at the
+ ;; reference's java.class.path directory in the private tree, so the classes' class-file URLs name it (file:DIR/p/C.class, as
+ ;; on the JDK) and Application.getModuleForClass and the layout find the same modules; without them every class names the
+ ;; executable and G1's SolverTest failed (plan/G1.md §13).
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility/build/classes/java/main"
+             "Generic" "$tree/Ghidra/Framework/Generic/build/classes/java/main"
+             "DB" "$tree/Ghidra/Framework/DB/build/classes/java/main"
+             "Generic.test" "$tree/Ghidra/Framework/Generic/build/classes/java/test"
+             "DB.test" "$tree/Ghidra/Framework/DB/build/classes/java/test"}
  :jdk-extra-from "xml-g2.edn"
  :add-modules
  [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
