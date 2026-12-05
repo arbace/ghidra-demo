@@ -5,8 +5,10 @@
 ;; - :main-class: bin/ref-g2.d/junit/RefJUnitG2, the reference's own listener (G1's RefJUnit, and a last line naming the modules
 ;;   the Application found): RefJUnitG2 OUT CLASS, one EDN line a method into OUT; one run a class (Gradle's forkEvery = 1), the
 ;;   classes plan/tests-g2.classes (bin/census-g2's: DB's and Generic's).
-;; - :properties: bin/ref-g2 junit's -D options, their paths relative to the run's working directory (WORK/junit-tmp; the
-;;   private copy of Ghidra's tree WORK/junit-tree, bin/test-g2 classpath). java.class.path names the Gradle layout's
+;; - :properties: bin/ref-g2 junit's -D options, absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
+;;   ApplicationUtilities.getSystemPropertyFile refuses a relative path): bin/test-g2 plan writes $tmp as WORK/junit-tmp (the
+;;   run's working directory), $tree as the private copy of Ghidra's tree WORK/junit-tree/TOP (bin/test-g2 classpath), $work
+;;   as WORK. java.class.path names the Gradle layout's
 ;;   directories inside the private tree's modules (build/classes/java/{test,main}, build/resources/{test,main}), so that
 ;;   GhidraApplicationLayout and ClasspathFilter find the same modules as the reference, whose class path has the same
 ;;   directories, filled (plan/G2.md §1.7, §4.2). One path for both sets: DB's test runtime path with Generic's test
@@ -31,17 +33,17 @@
  :main-class RefJUnitG2
  :keep-modules ["log4j-api" "log4j-core" "guava" "Utility" "Generic" "DB"]
  :classes "tests-g2.classes"
- :properties {"java.class.path" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/DB/build/classes/java/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/classes/java/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/resources/test:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/DB/build/classes/java/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/classes/java/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/build/resources/main:../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Utility/build/classes/java/main"
-              "log4j.configurationFile" "../junit-tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+ :properties {"java.class.path" "$tree/Ghidra/Framework/DB/build/classes/java/test:$tree/Ghidra/Framework/Generic/build/classes/java/test:$tree/Ghidra/Framework/Generic/build/resources/test:$tree/Ghidra/Framework/DB/build/classes/java/main:$tree/Ghidra/Framework/Generic/build/classes/java/main:$tree/Ghidra/Framework/Generic/build/resources/main:$tree/Ghidra/Framework/Utility/build/classes/java/main"
+              "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
               "ghidra.test.property.batch.mode" "true"
               "ghidra.test.property.parallel.mode" "false"
-              "ghidra.test.property.output.dir" "out"
-              "ghidra.test.property.report.dir" "report"
+              "ghidra.test.property.output.dir" "$tmp/out"
+              "ghidra.test.property.report.dir" "$tmp/report"
               "SystemUtilities.isTesting" "true"
               "machine.name" "ref-g2"
-              "java.io.tmpdir" "."
-              "user.home" "home"
-              "user.data.dir" "home/.ghidra/.ghidra-ref-g2-Test"
+              "java.io.tmpdir" "$tmp"
+              "user.home" "$tmp/home"
+              "user.data.dir" "$tmp/home/.ghidra/.ghidra-ref-g2-Test"
               "cpu.core.override" "8"
               "java.awt.headless" "true"
               "file.encoding" "UTF8"

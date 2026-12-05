@@ -83,7 +83,7 @@ def write(x, ind=0):
     return x[1]
 K = lambda k: ('sym', ':' + k)
 base = read(open(sys.argv[1]).read()); add = read(open(sys.argv[2]).read())
-out = {K('name'): add[K('name')], K('main-class'): add[K('main-class')], K('properties'): add[K('properties')]}
+out = {K('name'): add[K('name')], K('main-class'): add[K('main-class')]}
 j = base[K('java')]
 keep = [k[1] for k in add[K('keep-modules')]]
 names = [m[K('name')][1] for m in j[K('modules')]]
@@ -105,7 +105,10 @@ j[K('modules')] = mods + add[K('add-modules')] + [m for ms in files for m in ms]
 # reference's class path has it, under WORK/junit-tree ($tree), so a translated class's class file answers there (Arbace's
 # 8825e3731, j2g --entry-location) and Application.getModuleForClass finds its module as on the JDK
 work = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[3])))
-subst = lambda v: v.replace('$tree', work + '/junit-tree/ghidra-Ghidra_12.2_build')
+subst = lambda v: v.replace('$tmp', work + '/junit-tmp').replace('$tree', work + '/junit-tree/ghidra-Ghidra_12.2_build').replace('$work', work)
+# the path properties absolute as the reference's (bin/ref-g2's jvm_opts; G1's round 2: Ghidra refuses a relative
+# java.io.tmpdir), $tmp the run's working directory WORK/junit-tmp, $tree the private tree, $work WORK
+out[K('properties')] = {k: (('str', subst(v[1])) if v[0] == 'str' else v) for k, v in add[K('properties')].items()}
 for name, loc in add.get(K('locations'), {}).items():
     md = next(m for m in j[K('modules')] if m[K('name')] == name)
     md[K('location')] = ('str', subst(loc[1]))
@@ -136,9 +139,9 @@ step_build() {
 
 junit_classes() { grep -v '^ *$' "$repo/plan/tests-g2.classes"; }
 
-# the private tree's Gradle directories: the class path's entries (plan/tests-g2.edn's java.class.path, relative to
-# WORK/junit-tmp), each MODULE/build/classes/java/SET or MODULE/build/resources/SET
-cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n'; }
+# the private tree's Gradle directories: the class path's entries (plan/tests-g2.edn's java.class.path, $tree/... there),
+# relative to WORK/junit-tmp, each MODULE/build/classes/java/SET or MODULE/build/resources/SET
+cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n' | sed "s|^\\\$tree/|../junit-tree/$top/|"; }
 
 step_classpath() {
   local tree=$work/junit-tree e d m set

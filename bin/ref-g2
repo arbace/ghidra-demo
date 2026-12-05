@@ -138,7 +138,7 @@ g2_helpers() { # the listeners (RefJUnit, RefJUnitG2) compiled into W/helpers ag
     "$repo/bin/ref-g1.d/junit/RefJUnit.java" "$repo/bin/ref-g2.d/junit/RefJUnitG2.java"
 }
 # the in-tree class path entries (plan/tests-g2.edn's java.class.path, relative to junit-tmp) made absolute in tree T
-cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n' | sed "s|^\.\./junit-tree/[^/]*/|$1/|"; }
+cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n' | sed "s|^\.\./junit-tree/[^/]*/|$1/|; s|^\\\$tree/|$1/|"; }
 # lay_out W T: W's classes and resources into tree T's modules, Gradle's layout
 lay_out() {
   local W=$1 T=$2 m d
