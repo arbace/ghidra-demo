@@ -1,0 +1,269 @@
+#!/bin/bash
+# bin/decompile-g5 [STEP...]: G5a's reference side of the decompiler (plan/G5.md), the oracle tier (the host's g++, the :cxx
+# host): run by hand, never a check's dependency. Ghidra's sources stay pinned and unedited; everything is built from the
+# store's tree (pin/ghidra.edn) into the store. STEPs, in order by default (build pin sleigh testbuild tests):
+#   build      the `decompile` component of Features/Decompiler/buildNatives.gradle: its 79 C++ translation units (the list
+#              read from buildNatives.gradle, the commented debug units left out as it leaves them) compiled by the host's g++
+#              with the component's Gcc flags (-std=c++11 -Wall -O2 -Wno-sign-compare -DLINUX -D_LINUX), in parallel, each
+#              from the cpp directory by its relative name, then linked by g++ in the list's order (the C++ library alone, no
+#              zlib: compression.cc is the sleigh component's) into W/build/decompile/decompile; built twice (W/build/decompile
+#              and W/build/decompile-2): the two must be byte for byte equal (the build's determinism). The executable is
+#              installed into the store as STORE/natives/g5/linux_x86_64/decompile
+#   pin        pin/decompile-g5.edn: the executable's SHA-256 and size, g++'s version and Alpine packages, the flags, the 79
+#              sources with their SHA-256, the shared libraries it needs with theirs
+#   check      the store's executable (or DECOMPILE_G5_EXE) against pin/decompile-g5.edn: refused unless its SHA-256 is the
+#              pinned one (bin/ref-g5 runs it before every run)
+#   sleigh     the `sleigh` component (the native SLEIGH compiler: 24 C++ units with -DLOCAL_ZLIB, zlib's C files with
+#              -DNO_GZIP) into W/build/sleigh/sleigh, then the .sla of the processors the datatests name, compiled by it into
+#              the private tree W/sleigh-tree/Ghidra/Processors/P/data/languages (a copy of each processor's data/languages);
+#              x86's two .sla held to ref/sla-jdk26.edn's (Java SleighCompile's)
+#   testbuild  the cpp Makefile's decomp_test_dbg: TEST_NAMES (CORE DECCORE SLEIGH EXTRA test) and the unittests with the
+#              Makefile's debug flags (-g -Wall -Wno-sign-compare -D__TERMINAL__), linked with -lz; the host has no bfd.h
+#              (binutils-dev is not installed), so EXTRA's four BFD units (bfd_arch, loadimage_bfd, codedata, analyzesigs:
+#              the console's ELF loader and its code-data and signature commands, which no datatest uses) are left out and
+#              -lbfd is not linked: W/build/test/decomp_test_dbg
+#   tests      the decompiler's own tests on the host build, judged by their own verdicts: `decomp_test_dbg -sleighpath
+#              W/sleigh-tree unittests` and `... -path datatests datatests` (the 89 XML files), each file's tests' Success /
+#              FAIL lines: results/decompile-tests-g5.edn
+# Work: DECOMPILE_G5_WORK (default the store's work/g5), scratch only. Jobs: DECOMPILE_G5_JOBS (default 32).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+dec=$src/Ghidra/Features/Decompiler
+cpp=$dec/src/decompile/cpp
+work=${DECOMPILE_G5_WORK:-$ARBACE_GHIDRA_STORE/work/g5}
+installed=$ARBACE_GHIDRA_STORE/natives/g5/linux_x86_64/decompile
+pin=$repo/pin/decompile-g5.edn
+jobs=${DECOMPILE_G5_JOBS:-32}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+CXX=(g++ -std=c++11)
+opt_flags=(-Wall -O2 -Wno-sign-compare -DLINUX -D_LINUX)
+dbg_flags=(-g -Wall -Wno-sign-compare -D__TERMINAL__)
+log() { echo "decompile-g5: $*" >&2; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+# the units of a component of buildNatives.gradle (its `include "X"` lines not commented out), in its order
+component_units() { # component_units NAME
+  sed -n "/^[[:space:]]*$1(NativeExecutableSpec)/,/end $1\$\\|end sources ($1)/p" "$dec/buildNatives.gradle" \
+    | sed -n 's/^[[:space:]]*include "\([^"*]*\.cc\)".*/\1/p'
+}
+compile_units() { # compile_units OBJDIR FLAGS... -- UNIT...: each unit compiled from the cpp directory, in parallel
+  local out=$1; shift
+  local flags=() u
+  while [ "$1" != -- ]; do flags+=("$1"); shift; done; shift
+  mkdir -p "$out"
+  printf '%s\n' "$@" | (cd "$cpp" && xargs -P "$jobs" -I{} sh -c 'u={}; exec "$@" -c "$u" -o "'"$out"'/${u%.cc}.o" 2>"'"$out"'/${u%.cc}.err" || { cat "'"$out"'/${u%.cc}.err" >&2; exit 255; }' sh "${CXX[@]}" "${flags[@]}")
+}
+
+step_build() {
+  local units n d t0
+  mapfile -t units < <(component_units decompile)
+  n=${#units[@]}
+  [ "$n" = 79 ] || { log "build: buildNatives.gradle's decompile component lists $n units, not 79"; exit 1; }
+  for d in decompile decompile-2; do
+    rm -rf "$work/build/$d"; t0=$SECONDS
+    compile_units "$work/build/$d/obj" "${opt_flags[@]}" -- "${units[@]}"
+    (cd "$work/build/$d/obj" && "${CXX[@]}" -o ../decompile "${units[@]/%.cc/.o}")
+    log "build: $d: $n units, $((SECONDS - t0)) s, $(sha "$work/build/$d/decompile")"
+  done
+  cmp -s "$work/build/decompile/decompile" "$work/build/decompile-2/decompile" || { log "build: the two builds differ"; exit 1; }
+  printf '%s\n' "${units[@]}" > "$work/build/decompile/units.txt"
+  mkdir -p "$(dirname "$installed")"
+  install -m 755 "$work/build/decompile/decompile" "$installed"
+  log "build: two builds equal; installed $installed"
+}
+
+step_pin() {
+  [ -x "$installed" ] || { log "pin: no $installed (decompile-g5 build)"; exit 1; }
+  local u lib path
+  {
+    echo ";; G5a's decompiler executable (plan/G5.md §1): the \`decompile\` component of Ghidra 12.2's"
+    echo ";; Features/Decompiler/buildNatives.gradle, built by bin/decompile-g5 build with the host's g++ (the oracle tier's :cxx"
+    echo ";; host, GH10 (a)) from the pinned tree (pin/ghidra.edn), installed in the store at natives/g5/linux_x86_64/decompile."
+    echo ";; bin/decompile-g5 check (and bin/ref-g5 before every run) refuses an executable whose SHA-256 is not :sha256."
+    echo ";; :deterministic: a second build from scratch gave the same bytes. Written by bin/decompile-g5 pin, by hand."
+    echo "{:name \"decompile\""
+    echo " :component \"Ghidra/Features/Decompiler/buildNatives.gradle decompile\""
+    echo " :ghidra {:tag \"$(edn_str "$repo/pin/ghidra.edn" tag)\" :commit \"$(edn_str "$repo/pin/ghidra.edn" commit)\"}"
+    echo " :store-path \"natives/g5/linux_x86_64/decompile\""
+    echo " :sha256 \"$(sha "$installed")\""
+    echo " :size $(stat -c %s "$installed")"
+    echo " :deterministic $(cmp -s "$work/build/decompile/decompile" "$work/build/decompile-2/decompile" && echo true || echo false)"
+    echo " :cxx {:version \"$(g++ -dumpfullversion)\" :banner \"$(g++ --version | head -1)\" :target \"$(g++ -dumpmachine)\""
+    echo "       :apk [$(apk info -v 2>/dev/null | grep -E '^(g\+\+|gcc|libstdc\+\+|libgcc|musl|musl-dev|binutils)-[0-9]' | LC_ALL=C sort | sed 's/.*/"&"/' | tr '\n' ' ' | sed 's/ $//')]}"
+    echo " :compile [\"g++\" \"-std=c++11\"$(printf ' "%s"' "${opt_flags[@]}") \"-c\" \"UNIT.cc\"]"
+    echo " :link [\"g++\" \"-std=c++11\" \"-o\" \"decompile\" \"UNIT.o...\"]"
+    echo " :needed"
+    echo " ["
+    while read -r lib; do
+      path=$(ldd "$installed" 2>/dev/null | awk -v l="$lib" '$1 == l && $2 == "=>" {print $3}')
+      [ -n "$path" ] && path=$(readlink -f "$path")
+      printf '  {:soname "%s" :file "%s" :sha256 %s}\n' "$lib" "${path:-}" "$( [ -n "$path" ] && echo "\"$(sha "$path")\"" || echo nil)"
+    done < <(readelf -d "$installed" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+    echo " ]"
+    echo " :units"
+    echo " ["
+    while read -r u; do printf '  {:file "%s" :sha256 "%s"}\n' "$u" "$(sha "$cpp/$u")"; done < "$work/build/decompile/units.txt"
+    echo " ]}"
+  } > "$pin"
+  log "pin: $pin"
+}
+
+step_check() {
+  local exe=${DECOMPILE_G5_EXE:-$installed} want got
+  [ -f "$pin" ] || { log "check: no $pin"; exit 1; }
+  want=$(edn_str "$pin" sha256)
+  [ -f "$exe" ] || { log "check: no executable $exe"; exit 1; }
+  got=$(sha "$exe")
+  [ "$want" = "$got" ] || { log "check: REFUSED $exe: SHA-256 $got, pinned $want"; exit 1; }
+  log "check: $exe as pinned ($want)"
+}
+
+# --- the tests ---------------------------------------------------------------------------------------------------------
+test_procs() { # the processors the datatests name (their arch="P:..." attributes), each once
+  grep -ho 'arch="[^":]*' "$dec"/src/decompile/datatests/*.xml | sed 's/arch="//' | LC_ALL=C sort -u | while read -r a; do
+    case $a in
+      68000) echo 68000 ;; 8051) echo 8051 ;; AARCH64) echo AARCH64 ;; ARM) echo ARM ;; MIPS) echo MIPS ;;
+      PowerPC) echo PowerPC ;; Toy) echo Toy ;; x86) echo x86 ;; *) log "sleigh: no processor directory known for $a"; return 1 ;;
+    esac
+  done
+}
+step_sleigh() {
+  local units p d s t0 bad=0
+  mapfile -t units < <(component_units sleigh)
+  rm -rf "$work/build/sleigh"; t0=$SECONDS
+  compile_units "$work/build/sleigh/obj" "${opt_flags[@]}" -DLOCAL_ZLIB -- "${units[@]}"
+  mkdir -p "$work/build/sleigh/zobj"
+  for s in "$dec"/src/decompile/zlib/*.c; do
+    gcc -DNO_GZIP -c "$s" -o "$work/build/sleigh/zobj/$(basename "${s%.c}").o"
+  done
+  (cd "$work/build/sleigh" && "${CXX[@]}" -o sleigh $(printf 'obj/%s ' "${units[@]/%.cc/.o}") zobj/*.o)
+  log "sleigh: ${#units[@]} C++ units and $(ls "$work/build/sleigh/zobj" | wc -l) zlib units, $((SECONDS - t0)) s"
+  rm -rf "$work/sleigh-tree"
+  for p in $(test_procs); do
+    d=$work/sleigh-tree/Ghidra/Processors/$p/data
+    mkdir -p "$d"; cp -a "$src/Ghidra/Processors/$p/data/languages" "$d/"
+    t0=$SECONDS
+    (cd "$d/languages" && "$work/build/sleigh/sleigh" -a . > "$work/build/sleigh/sla-$p.out" 2>&1) || { tail -20 "$work/build/sleigh/sla-$p.out" >&2; exit 1; }
+    log "sleigh: $p: $(find "$d/languages" -name '*.sla' | wc -l) .sla, $((SECONDS - t0)) s"
+  done
+  for s in x86 x86-64; do
+    local want got
+    want=$(sed -n "s|.*:spec \"Ghidra/Processors/x86/data/languages/$s.slaspec\" .*:sha256 \"\([0-9a-f]*\)\".*|\1|p" "$repo/ref/sla-jdk26.edn" | head -1)
+    got=$(sha "$work/sleigh-tree/Ghidra/Processors/x86/data/languages/$s.sla")
+    if [ "$want" = "$got" ]; then log "sleigh: $s.sla equal to Java SleighCompile's (ref/sla-jdk26.edn)"; else log "sleigh: $s.sla is $got, Java's $want"; bad=1; fi
+  done
+  echo "$bad" > "$work/build/sleigh/x86-differs"
+}
+
+step_testbuild() {
+  local all=() names=() n u t0 skip=" bfd_arch loadimage_bfd codedata analyzesigs "
+  local core="xml marshal space float address pcoderaw translate opcodes globalcontext"
+  local deccore="capability architecture options graph cover block cast typeop database cpool comment stringmanage modelrules fspec action loadimage grammar varnode op type variable varmap jumptable emulate emulateutil flow userop expression multiprecision funcdata funcdata_block funcdata_op funcdata_varnode unionresolve pcodeinject heritage prefersplit rangeutil ruleaction subflow blockaction merge double transform constseq bitfield coreaction condexe override dynamic crc32 prettyprint printlanguage printc printjava memstate opbehavior paramid signature"
+  local sleigh="sleigh pcodeparse pcodecompile sleighbase slghsymbol slghpatexpress slghpattern semantics context slaformat compression filemanage"
+  local ghidra="ghidra_arch inject_ghidra ghidra_translate loadimage_ghidra typegrp_ghidra database_ghidra ghidra_context cpool_ghidra ghidra_process comment_ghidra string_ghidra signature_ghidra"
+  local slacomp="slgh_compile slghparse slghscan" special="consolemain sleighexample test"
+  # the Makefile's partition (its CORE DECCORE SLEIGH GHIDRA SLACOMP SPECIAL lists, copied; EXTRA the rest of *.cc)
+  local extra=()
+  for u in $(cd "$cpp" && ls *.cc | LC_ALL=C sort); do
+    n=${u%.cc}
+    case " $core $deccore $sleigh $ghidra $slacomp $special " in *" $n "*) continue ;; esac
+    extra+=("$n")
+  done
+  for n in $core $deccore $sleigh "${extra[@]}" test; do case $skip in *" $n "*) continue ;; esac; names+=("$n"); done
+  rm -rf "$work/build/test"; t0=$SECONDS
+  compile_units "$work/build/test/obj" "${dbg_flags[@]}" -- "${names[@]/%/.cc}"
+  mkdir -p "$work/build/test/uobj"
+  for u in "$dec"/src/decompile/unittests/*.cc; do
+    (cd "$cpp" && "${CXX[@]}" -I. "${dbg_flags[@]}" -c "$u" -o "$work/build/test/uobj/$(basename "${u%.cc}").o") &
+  done
+  wait
+  (cd "$work/build/test" && "${CXX[@]}" "${dbg_flags[@]}" -o decomp_test_dbg $(printf 'obj/%s.o ' "${names[@]}") uobj/*.o -lz)
+  printf '%s\n' "${names[@]}" > "$work/build/test/units.txt"
+  log "testbuild: ${#names[@]} units (EXTRA: ${extra[*]}; left out:$skip) and $(ls "$work/build/test/uobj" | wc -l) unittest files, $((SECONDS - t0)) s"
+}
+
+step_tests() {
+  local T=$work/tests exe=$work/build/test/decomp_test_dbg st
+  [ -x "$exe" ] || { log "tests: no $exe (decompile-g5 testbuild)"; exit 1; }
+  rm -rf "$T"; mkdir -p "$T"
+  st=0; (cd "$cpp" && "$exe" -sleighpath "$work/sleigh-tree" unittests > "$T/unittests.out" 2> "$T/unittests.err") || st=$?
+  echo "$st" > "$T/unittests.status"
+  st=0; (cd "$cpp" && "$exe" -sleighpath "$work/sleigh-tree" -path ../datatests datatests > "$T/datatests.out" 2> "$T/datatests.err") || st=$?
+  echo "$st" > "$T/datatests.status"
+  # each file alone too (the whole run names no file): its tests' verdicts by file
+  mkdir -p "$T/each"
+  for f in $(cd "$dec/src/decompile/datatests" && ls *.xml | LC_ALL=C sort); do
+    st=0; (cd "$cpp" && "$exe" -sleighpath "$work/sleigh-tree" -path ../datatests datatests "$f" > "$T/each/$f.out" 2>&1) || st=$?
+    echo "$st" > "$T/each/$f.status"
+  done
+  # the negative control: bitfields.xml with its first pattern's text made one that the output does not hold (" NOT" added
+  # to "ptr-&gt;field3 = 2;"), run alone from a scratch directory: its "Bitfields #1" must FAIL and the run's status be non-zero
+  mkdir -p "$T/control"
+  sed '0,/<stringmatch name="Bitfields #1" min="1" max="1">ptr-&gt;field3 = 2;</s//<stringmatch name="Bitfields #1" min="1" max="1">ptr-\&gt;field3 = 2; NOT</' \
+    "$dec/src/decompile/datatests/bitfields.xml" > "$T/control/bitfields.xml"
+  st=0; (cd "$cpp" && "$exe" -sleighpath "$work/sleigh-tree" -path "$T/control" datatests > "$T/control.out" 2>&1) || st=$?
+  echo "$st" > "$T/control.status"
+  python3 -I - "$T" "$dec/src/decompile" "$repo/results/decompile-tests-g5.edn" "$exe" "$work/build/test/units.txt" <<'PY'
+import hashlib, os, re, sys
+T, D, out, exe, units = sys.argv[1:6]
+def rd(p): return open(os.path.join(T, p), errors='replace').read()
+uerr = rd('unittests.err')
+unit = re.findall(r'^testing : (\S+) \.\.\.\n  (passed\.|fail.*)$', uerr, re.M)
+usum = re.search(r'^(\d+)/(\d+) tests passed\.', uerr, re.M)
+# the unittests' source files by test name (TEST(name) in ../unittests/*.cc)
+where = {}
+for f in sorted(os.listdir(os.path.join(D, 'unittests'))):
+    for n in re.findall(r'^TEST\((\w+)\)', open(os.path.join(D, 'unittests', f)).read(), re.M):
+        where[n] = f
+dout = rd('datatests.out')
+# FunctionTestCollection prints each file's name before its tests ("Running tests in FILE" or the file's path), then
+# "Success -- NAME" or "FAIL -- NAME" a test, and the totals
+files = sorted(f for f in os.listdir(os.path.join(D, 'datatests')) if f.endswith('.xml'))
+per = {}
+for f in files:
+    per[f] = re.findall(r'^(Success|FAIL) -- (.*)$', rd('each/' + f + '.out'), re.M)
+whole = re.findall(r'^(Success|FAIL) -- (.*)$', dout, re.M)
+applied = re.search(r'Total tests applied = (\d+)', dout); passing = re.search(r'Total passing tests = (\d+)', dout)
+errs = re.findall(r'^(?:Error|Execution failed|Error parsing|Error executing).*$', dout, re.M)
+def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+with open(out, 'w') as w:
+    w.write(';; G5a: the decompiler\'s own tests on the host build (plan/G5.md §2), by their own verdicts: decomp_test_dbg (the cpp\n')
+    w.write(';; Makefile\'s console test build, bin/decompile-g5 testbuild) over the 7 unittests files and the 89 datatests (XML images with\n')
+    w.write(';; expected-output patterns), the .sla compiled by the native sleigh compiler (bin/decompile-g5 sleigh). Each datatest file\n')
+    w.write(';; holds one or more tests (stringmatch patterns); a file passes when all its tests do. Written by bin/decompile-g5 tests.\n')
+    w.write('{:step :decompile-tests-g5\n')
+    w.write(' :exe-sha256 %s :units %d\n' % (q(hashlib.sha256(open(exe, 'rb').read()).hexdigest()), sum(1 for _ in open(units))))
+    w.write(' :unittests {:status %s :files %d :tests %d :passed %d :failed %d :summary %s\n' % (
+        rd('unittests.status').strip(), len(os.listdir(os.path.join(D, 'unittests'))), len(unit),
+        sum(1 for _, v in unit if v.startswith('passed')), sum(1 for _, v in unit if not v.startswith('passed')),
+        q(usum.group(0)) if usum else 'nil'))
+    w.write('             :failures [%s]}\n' % ' '.join(q(n) for n, v in unit if not v.startswith('passed')))
+    nf_pass = sum(1 for f in files if per.get(f) and all(v == 'Success' for v, _ in per[f]))
+    w.write(' :datatests {:status %s :files %d :files-run %d :files-passed %d :tests-applied %s :tests-passed %s\n' % (
+        rd('datatests.status').strip(), len(files), sum(1 for f in files if per.get(f)), nf_pass,
+        applied.group(1) if applied else 'nil', passing.group(1) if passing else 'nil'))
+    w.write('             :each-file-sums-equal-whole %s\n' % str(sorted(x for f in files for x in per[f]) == sorted(whole)).lower())
+    w.write('             :errors [%s]\n' % ' '.join(q(e) for e in errs))
+    w.write('             :files\n             [\n')
+    for f in files:
+        r = per.get(f, [])
+        w.write('              {:file %s :status %s :tests %d :passed %d :failed [%s]}\n' % (q(f), rd('each/' + f + '.status').strip(), len(r),
+            sum(1 for v, _ in r if v == 'Success'), ' '.join(q(n) for v, n in r if v != 'Success')))
+    w.write('             ]}\n')
+    c = rd('control.out')
+    w.write(' :control {:file "bitfields.xml" :change "Bitfields #1\'s pattern with \\" NOT\\" added" :status %s :fails %s :others-pass %s}\n' % (
+        rd('control.status').strip(), str('FAIL -- Bitfields #1' in c and rd('control.status').strip() != '0').lower(),
+        str(len(re.findall(r'^Success -- ', c, re.M)) == len(per['bitfields.xml']) - 1).lower()))
+    w.write(' :unittest-list [%s]}\n' % '\n                 '.join('[%s %s %s]' % (q(where.get(n, '?')), q(n), 'true' if v.startswith('passed') else 'false') for n, v in unit))
+print('unittests %d/%d, datatests files %d/%d, tests %s/%s' % (sum(1 for _, v in unit if v.startswith('passed')), len(unit), nf_pass, len(files),
+    passing.group(1) if passing else '?', applied.group(1) if applied else '?'), file=sys.stderr)
+PY
+}
+
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(build pin sleigh testbuild tests)
+for s in "${steps[@]}"; do
+  case $s in build|pin|check|sleigh|testbuild|tests) "step_$s" ;; *) echo "decompile-g5: unknown step $s" >&2; exit 2 ;; esac
+done

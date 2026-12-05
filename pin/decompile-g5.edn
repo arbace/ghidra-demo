@@ -1,0 +1,104 @@
+;; G5a's decompiler executable (plan/G5.md §1): the `decompile` component of Ghidra 12.2's
+;; Features/Decompiler/buildNatives.gradle, built by bin/decompile-g5 build with the host's g++ (the oracle tier's :cxx
+;; host, GH10 (a)) from the pinned tree (pin/ghidra.edn), installed in the store at natives/g5/linux_x86_64/decompile.
+;; bin/decompile-g5 check (and bin/ref-g5 before every run) refuses an executable whose SHA-256 is not :sha256.
+;; :deterministic: a second build from scratch gave the same bytes. Written by bin/decompile-g5 pin, by hand.
+{:name "decompile"
+ :component "Ghidra/Features/Decompiler/buildNatives.gradle decompile"
+ :ghidra {:tag "Ghidra_12.2_build" :commit "8ca9077040cc43cd790babcfccf19475622a3e9a"}
+ :store-path "natives/g5/linux_x86_64/decompile"
+ :sha256 "7530b93ef0b87fd1bff622984e04eb27c16dce680b72e38f2c5ebc5885e2eeba"
+ :size 4047944
+ :deterministic true
+ :cxx {:version "15.2.0" :banner "g++ (Alpine 15.2.0) 15.2.0" :target "x86_64-alpine-linux-musl"
+       :apk ["binutils-2.45.1-r1" "g++-15.2.0-r9" "gcc-15.2.0-r9" "libgcc-15.2.0-r9" "libstdc++-15.2.0-r9" "musl-1.2.6-r7" "musl-dev-1.2.6-r7"]}
+ :compile ["g++" "-std=c++11" "-Wall" "-O2" "-Wno-sign-compare" "-DLINUX" "-D_LINUX" "-c" "UNIT.cc"]
+ :link ["g++" "-std=c++11" "-o" "decompile" "UNIT.o..."]
+ :needed
+ [
+  {:soname "libstdc++.so.6" :file "/usr/lib/libstdc++.so.6.0.34" :sha256 "7b0bcdd718be1b74e7fe64873eb46798a0020cac52f216e9be95a0aea4d47145"}
+  {:soname "libgcc_s.so.1" :file "/usr/lib/libgcc_s.so.1" :sha256 "5ea51dd885b6fc691eccc569d0bda739204204f6161e97075b26dc9c050d1ca1"}
+  {:soname "libc.musl-x86_64.so.1" :file "/lib/ld-musl-x86_64.so.1" :sha256 "cc3e02006173e4d7c11c5d37deded8749cfe7786f71a70a5c87fa6f509714647"}
+ ]
+ :units
+ [
+  {:file "marshal.cc" :sha256 "c70c84c8c5ed8a5a98e423de2d52c681f09effd9d54042d69085333db1d0c29f"}
+  {:file "space.cc" :sha256 "8e1fff8b20010eb5458cba2ba551601d6d8da0c78b8ded8dc04cbab7751a6cb3"}
+  {:file "float.cc" :sha256 "d7b4d3eee5a193996ad8a602c4d9de6c2282c393ef2b8c3e2e0762a9b9e30bcf"}
+  {:file "address.cc" :sha256 "5faa1e1bea0a133df39650f70f62baaad141b6d58f919b050d10d697a2573512"}
+  {:file "pcoderaw.cc" :sha256 "11f9dafbc09ab7f787ca4480f7a6bb346122d9489bbbe567c78593e92128c6bf"}
+  {:file "translate.cc" :sha256 "6ff9f62e4bc4921b10a39764cb95c312d1cc8edd2983c0b22be9b52bf5b05130"}
+  {:file "opcodes.cc" :sha256 "bf8849e24f34239e82ac3250ff3238e5ac33c0ead154a0cbdf4e0a9f761e33bb"}
+  {:file "globalcontext.cc" :sha256 "2c0214696093d5ca864e721c88295506d66e2657c0e520af1909747d38ffd9f3"}
+  {:file "capability.cc" :sha256 "16e88a09e3093841c9aaadc2c09e07d9deff757cf7f18d969d3fea13a2eedcdc"}
+  {:file "architecture.cc" :sha256 "aed8c8b10e805683c8306df9d7b321560b303930f85ca8bfb96dc5f596b875e0"}
+  {:file "options.cc" :sha256 "605c4d8b68e8351cfcd1e60bca7c204201b64b6d67e66f6b057b821598b9eaa9"}
+  {:file "graph.cc" :sha256 "a29398c750ef8cc5cc693d1d3a8c37b5000ed2b7e568b80b22360e43b4f04e17"}
+  {:file "cover.cc" :sha256 "65cc1e19e6019e8a36ef0ffe8bf4db765344c7e9dcb9033d05e673abf5d32cd7"}
+  {:file "block.cc" :sha256 "aae8d66865a3dfe6254d5e6562241f1e36701acbc1b31c8b60a46e7f4d3fcf13"}
+  {:file "cast.cc" :sha256 "48cb0d500cf66bb22a73460c62ff923aa19fbc146ec1ef528c797a555709cca8"}
+  {:file "typeop.cc" :sha256 "f915d301b4b0e23dbd2f5153891e53a51062c15fc7fcbc4e2399121cf7c4bfca"}
+  {:file "database.cc" :sha256 "b729c6ae8bfa5018cdb1490ec6c3558502e2bf466feea8c40a816a2cba390947"}
+  {:file "cpool.cc" :sha256 "d782876b2ccedafe0411b4651723b1418679e51a8a6e355dde28f7f7e23bdb53"}
+  {:file "comment.cc" :sha256 "5983ec37f7048cdb30d0ddef9cb4ff74fce35d887d3a75be4c852f70dd4fafcb"}
+  {:file "stringmanage.cc" :sha256 "bca91abf0041707b6adf92e4efc44ab83fe9aeddf68b7cd41028f75d21dce930"}
+  {:file "modelrules.cc" :sha256 "d15fb4652da3281631a4abb9450d72cbd24c02020ec53ca75bcfd1a05ff703e1"}
+  {:file "fspec.cc" :sha256 "7c3a974621f5abcc663e6290b8dbea5d7a98b711b945057d2aee152942990359"}
+  {:file "action.cc" :sha256 "836cc7115e7c4b3ca47b345f754e3f00aa861b370358cad7554c1a53a39df819"}
+  {:file "loadimage.cc" :sha256 "feaaab99fbf8aa96a8749c546e021177731a9460bb0acf456749461c119aede5"}
+  {:file "varnode.cc" :sha256 "ff6a32e54253db2d78cc42fbe26c15b0d59db9903f609bf41fe176b63112000d"}
+  {:file "op.cc" :sha256 "66fe11c05120a02cca4664a1ec69c30cfd73285b4558ed60a9f708d9806ae60b"}
+  {:file "type.cc" :sha256 "9f9be61b6026add7e79ad5afde3f459d839898e50b743d0980ba1103b42aeacf"}
+  {:file "variable.cc" :sha256 "097fe7c4b834579c2060b9b51ed2ea8df1c073372690f51449e3a4c4036795ed"}
+  {:file "varmap.cc" :sha256 "7be26bfa92b944bbabe84aa20c1077e8c299cc705a57da95b8c87955cd4274d3"}
+  {:file "jumptable.cc" :sha256 "01149da3073a055005062fd6b81c177cdaa9ca5f4765c4b7994435c5267a5537"}
+  {:file "emulate.cc" :sha256 "626a556e976077f6bd3baf1bf960328e5af071aa01a894518a9cfd63f6132d0f"}
+  {:file "emulateutil.cc" :sha256 "7bfaa738314b41e0da21127cc65ca9938bf2511499327286ef2fa442916507d7"}
+  {:file "flow.cc" :sha256 "a643289b5302a44641ea5617fcd513f24885ee3e778ae3da1357f88cc48a8d8d"}
+  {:file "userop.cc" :sha256 "57781dd222b1ed84502ed98d2e38ec15e742022e41d1c596adf5e005576157fe"}
+  {:file "expression.cc" :sha256 "0362a8146598b6bc53165140aa3ecb9f1ac23dccb7bfd5bf498d1ed763a1cdf6"}
+  {:file "multiprecision.cc" :sha256 "b9722f9f21c1260ad507627d989cd14e1ff7444a0b1e7d6e4dbe6461f08208be"}
+  {:file "funcdata.cc" :sha256 "b7a34675c20fe67dea80640903f71575288596646be0670764b69e84d1e7182b"}
+  {:file "funcdata_block.cc" :sha256 "31b139cb7d7a929b98d674732576521e138a0d5c5ce96d146cdf1f1076358c30"}
+  {:file "funcdata_varnode.cc" :sha256 "79ca4fcb6d5a8675779162d9e8b9fb7fc106c6ba27f937f8ae26c13ed1bda090"}
+  {:file "unionresolve.cc" :sha256 "2391117a3c6475e7143f59906b926daa07320a7f1fd39f56df92371f5fb35476"}
+  {:file "funcdata_op.cc" :sha256 "0ed509e22932b070fa7084b4236c80f5a5a0b92766cdb73f55c81c5e030ea0c5"}
+  {:file "pcodeinject.cc" :sha256 "0e55b99a36623c08a10f53068ff1112d973a173fad9f6395be7c7f228cd89e75"}
+  {:file "heritage.cc" :sha256 "e061f49e196a6b5f9055c798852a0715e469510f9c886a8c07de6a35d4579305"}
+  {:file "prefersplit.cc" :sha256 "bafed8a56e8f61cfee57d8d73dec0362470efc1d370c2b9e6a84866ffd4d1fc0"}
+  {:file "rangeutil.cc" :sha256 "92b53d1bbf492d29ad3bc9059ee3099797cfd27f56405078b131c952eff97001"}
+  {:file "ruleaction.cc" :sha256 "e9ea936f305309f888fbbe72649e3a6f45cfbe76a06187484a3fba6efa899dac"}
+  {:file "subflow.cc" :sha256 "80ede8dce8daafae449f0b8f2b1c8ec75beb5f0ced0dcfcdb14c3757f785afe7"}
+  {:file "transform.cc" :sha256 "6e7e5f321591cfd63de290dd3a783af01f41c52eee04936917944ebaec8ea74b"}
+  {:file "blockaction.cc" :sha256 "f0712134d141d6e456c1783cc372777bf1b773ce83c4ab15b3506e4f3f0ef53c"}
+  {:file "merge.cc" :sha256 "ac6167ffaed759e7767ba61cd46abe34ca5d74378b0e9938f91df8c8f8d119fb"}
+  {:file "double.cc" :sha256 "1ec07354ac83e26dd408929b2d00b076fd807a304497207dc26166373da6b7e0"}
+  {:file "constseq.cc" :sha256 "dbb871667a3a4360af620ae31d0aeb39e9e5644d8932861c40590ec71a24c089"}
+  {:file "bitfield.cc" :sha256 "d8b05838cdc39acc6dff17c60b97d0ae7149b96d3fd0e074ea44a08f5b7548c9"}
+  {:file "coreaction.cc" :sha256 "c41b8f4563591820a8a9904f4b745a631e6470d6484b9967dbe465dc28863876"}
+  {:file "condexe.cc" :sha256 "b73ec5cfae1338f9bca81e17d3a889364af8e5be762244ef702c80af83766295"}
+  {:file "override.cc" :sha256 "2dca21c4f9e4fbdfd0b85dc9de7547e49477b570141b8264c8a54836c6463f55"}
+  {:file "dynamic.cc" :sha256 "740772b620e5383045819ecc0381395014505a4af6c4125657eed32ffc5ba0a7"}
+  {:file "crc32.cc" :sha256 "bff77ec2beb5a294a1769ea12fdf270f6bf56ca68bb96e0a31e1826eebe5066e"}
+  {:file "prettyprint.cc" :sha256 "60bd214b7a8109c9efdafdcae7414f1b0b899c13faf214ac7c55db7d14511ce7"}
+  {:file "printlanguage.cc" :sha256 "3edce2cbe992042d5365880ca1494dbff9a565009673e985753e97e288c84d66"}
+  {:file "printc.cc" :sha256 "65264c9a35daa2168a6318ffc361c1a92ce755f4a8608ebcd40eee2f0012418f"}
+  {:file "printjava.cc" :sha256 "d925113661a11eb0c7ad41f84937c4e4f90ab20c3075f0378b7e3ebfda83aac7"}
+  {:file "memstate.cc" :sha256 "ef68ee18511cac1bec55a602c64e43f57bc4755ca00e8204f411434d51d27f92"}
+  {:file "opbehavior.cc" :sha256 "b8a1363a9cc065b63690bc08e9cb71d1f3d9f6ac21d34371aa4c9d218677810e"}
+  {:file "paramid.cc" :sha256 "ca9fb5634c5a1b2a8ee31278a7555be4ca202c9f80e4bf0cb827d0542758e682"}
+  {:file "ghidra_arch.cc" :sha256 "0b761264b08076026659cf1991ce23a0c3c5797fddab3ca05a627d55a2390998"}
+  {:file "inject_ghidra.cc" :sha256 "c843abc5f669160895db02399ddccca16433f1e872012bfca3315a985e6f8df4"}
+  {:file "ghidra_translate.cc" :sha256 "46926d04829ea302728cfdd2387fcd3c2f55a2a24a3ee29d76d210dd9f277b2d"}
+  {:file "loadimage_ghidra.cc" :sha256 "7707c51dccd3f060a25bba162b0249791c99b3e0cd348df184b71a15b09708c2"}
+  {:file "typegrp_ghidra.cc" :sha256 "d4a050d8e1d2207ac9672227401bfec9adb8b3731a8200fc9d3973033857a6db"}
+  {:file "database_ghidra.cc" :sha256 "955dccafb28b8579adbf9fd7a2c3c9a28df43a85adf4cdc7f854bf2dcefb93ef"}
+  {:file "ghidra_context.cc" :sha256 "a53e847c08af7a73f29dd135cf80454e92776857ad8c1a1a65b1a974e52ae167"}
+  {:file "cpool_ghidra.cc" :sha256 "6dba47d70152668fa476fdca0cf15aa0bafaf0ef0aa0f3f32623fc5c20da89f5"}
+  {:file "ghidra_process.cc" :sha256 "656b813ea094d8c73f100cf50ba3a8fe222afc58b38bcacd3382aef273302cf4"}
+  {:file "comment_ghidra.cc" :sha256 "8592532f7260171c378437c256796306d0be6eccc1026b631c7212fce2ba0a37"}
+  {:file "string_ghidra.cc" :sha256 "0a6320a994a6316e9090d09cbcc9f1f4fa3c5d7ee87f0eb05ba88cf84248e6f7"}
+  {:file "signature.cc" :sha256 "74e2522e019c8d871852dd0d27c80558f24ed3e854c9e8d762ba00d12b80d076"}
+  {:file "signature_ghidra.cc" :sha256 "3417b90b34e5d5a81cab8d9ef37f88219c9df79488d47fcb63c1b993e677afaa"}
+  {:file "xml.cc" :sha256 "ed950a2e084760853c7b64322f15f12fb26dacbd269bea4e9b8366feb469e594"}
+ ]}

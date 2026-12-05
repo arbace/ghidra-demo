@@ -1,0 +1,308 @@
+;; G5a: the decompiler's own tests on the host build (plan/G5.md §2), by their own verdicts: decomp_test_dbg (the cpp
+;; Makefile's console test build, bin/decompile-g5 testbuild) over the 7 unittests files and the 89 datatests (XML images with
+;; expected-output patterns), the .sla compiled by the native sleigh compiler (bin/decompile-g5 sleigh). Each datatest file
+;; holds one or more tests (stringmatch patterns); a file passes when all its tests do. Written by bin/decompile-g5 tests.
+{:step :decompile-tests-g5
+ :exe-sha256 "1225994b7a66bd53bcec3ec58a632a70505e4a4eaed01439862ddd74583ef247" :units 94
+ :unittests {:status 0 :files 7 :tests 204 :passed 204 :failed 0 :summary "204/204 tests passed."
+             :failures []}
+ :datatests {:status 0 :files 89 :files-run 89 :files-passed 89 :tests-applied 733 :tests-passed 733
+             :each-file-sums-equal-whole true
+             :errors []
+             :files
+             [
+              {:file "bitfields.xml" :status 0 :tests 31 :passed 31 :failed []}
+              {:file "bitfields2.xml" :status 0 :tests 31 :passed 31 :failed []}
+              {:file "boolless.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "ccmp.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "concat.xml" :status 0 :tests 18 :passed 18 :failed []}
+              {:file "concatsplit.xml" :status 0 :tests 7 :passed 7 :failed []}
+              {:file "condconst.xml" :status 0 :tests 12 :passed 12 :failed []}
+              {:file "condconst2.xml" :status 0 :tests 8 :passed 8 :failed []}
+              {:file "condconstsub.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "condexesub.xml" :status 0 :tests 9 :passed 9 :failed []}
+              {:file "condmulti.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "convert.xml" :status 0 :tests 17 :passed 17 :failed []}
+              {:file "copytrim.xml" :status 0 :tests 8 :passed 8 :failed []}
+              {:file "deadvolatile.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "deindirect.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "deindirect2.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "displayformat.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "divopt.xml" :status 0 :tests 68 :passed 68 :failed []}
+              {:file "doublemove.xml" :status 0 :tests 6 :passed 6 :failed []}
+              {:file "dupptr.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "elseif.xml" :status 0 :tests 14 :passed 14 :failed []}
+              {:file "enum.xml" :status 0 :tests 5 :passed 5 :failed []}
+              {:file "floatcast.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "floatconv.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "floatprint.xml" :status 0 :tests 14 :passed 14 :failed []}
+              {:file "forloop1.xml" :status 0 :tests 1 :passed 1 :failed []}
+              {:file "forloop_loaditer.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "forloop_thruspecial.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "forloop_varused.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "forloop_withskip.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "gp.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "heapstring.xml" :status 0 :tests 7 :passed 7 :failed []}
+              {:file "ifnoexit.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "ifswitch.xml" :status 0 :tests 6 :passed 6 :failed []}
+              {:file "impliedfield.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "indproto.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "injectoverride.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "inline.xml" :status 0 :tests 12 :passed 12 :failed []}
+              {:file "inlinetarget.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "longdouble.xml" :status 0 :tests 15 :passed 15 :failed []}
+              {:file "loopcomment.xml" :status 0 :tests 5 :passed 5 :failed []}
+              {:file "lzcount.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "mixfloatint.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "modulo.xml" :status 0 :tests 40 :passed 40 :failed []}
+              {:file "modulo2.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "multiret.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "namespace.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "nan.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "nestedoffset.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "noforloop_alias.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "noforloop_globcall.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "noforloop_iterused.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "offcut.xml" :status 0 :tests 6 :passed 6 :failed []}
+              {:file "offsetarray.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "orcompare.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "overridedest.xml" :status 0 :tests 5 :passed 5 :failed []}
+              {:file "packstructaccess.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "partialmerge.xml" :status 0 :tests 11 :passed 11 :failed []}
+              {:file "partialsplit.xml" :status 0 :tests 20 :passed 20 :failed []}
+              {:file "partialunion.xml" :status 0 :tests 5 :passed 5 :failed []}
+              {:file "piecestruct.xml" :status 0 :tests 6 :passed 6 :failed []}
+              {:file "pointercmp.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "pointerrel.xml" :status 0 :tests 8 :passed 8 :failed []}
+              {:file "pointersub.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "promotecompare.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "ptrtoarray.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "readvolatile.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "retspecial.xml" :status 0 :tests 7 :passed 7 :failed []}
+              {:file "retstruct.xml" :status 0 :tests 6 :passed 6 :failed []}
+              {:file "revisit.xml" :status 0 :tests 9 :passed 9 :failed []}
+              {:file "sbyte.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "skipnext2.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "stackcorner.xml" :status 0 :tests 11 :passed 11 :failed []}
+              {:file "stackreturn.xml" :status 0 :tests 5 :passed 5 :failed []}
+              {:file "stackspill.xml" :status 0 :tests 7 :passed 7 :failed []}
+              {:file "stackstring.xml" :status 0 :tests 14 :passed 14 :failed []}
+              {:file "statuscmp.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "switchhide.xml" :status 0 :tests 4 :passed 4 :failed []}
+              {:file "switchind.xml" :status 0 :tests 16 :passed 16 :failed []}
+              {:file "switchloop.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "switchmask.xml" :status 0 :tests 30 :passed 30 :failed []}
+              {:file "switchmulti.xml" :status 0 :tests 9 :passed 9 :failed []}
+              {:file "switchreturn.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "threedim.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "twodim.xml" :status 0 :tests 3 :passed 3 :failed []}
+              {:file "union_datatype.xml" :status 0 :tests 33 :passed 33 :failed []}
+              {:file "varcross.xml" :status 0 :tests 10 :passed 10 :failed []}
+              {:file "wayoffarray.xml" :status 0 :tests 2 :passed 2 :failed []}
+              {:file "wraprange.xml" :status 0 :tests 2 :passed 2 :failed []}
+             ]}
+ :control {:file "bitfields.xml" :change "Bitfields #1's pattern with \" NOT\" added" :status 1 :fails true :others-pass true}
+ :unittest-list [["testcirclerange.cc" "circlerange_intersect1" true]
+                 ["testcirclerange.cc" "circlerange_intersect2" true]
+                 ["testcirclerange.cc" "circlerange_intersect3" true]
+                 ["testcirclerange.cc" "circlerange_intersect4" true]
+                 ["testcirclerange.cc" "circlerange_intersect5" true]
+                 ["testcirclerange.cc" "circlerange_intersect6" true]
+                 ["testcirclerange.cc" "circlerange_intersect7" true]
+                 ["testcirclerange.cc" "circlerange_intersect8" true]
+                 ["testcirclerange.cc" "circlerange_union1" true]
+                 ["testcirclerange.cc" "circlerange_union2" true]
+                 ["testcirclerange.cc" "circlerange_union3" true]
+                 ["testcirclerange.cc" "circlerange_union4" true]
+                 ["testcirclerange.cc" "circlerange_union5" true]
+                 ["testcirclerange.cc" "circlerange_union6" true]
+                 ["testcirclerange.cc" "circlerange_union7" true]
+                 ["testcirclerange.cc" "circlerange_union8" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate3" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate4" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate5" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknegate6" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus3" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus4" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus5" true]
+                 ["testcirclerange.cc" "circlerange_pullbackminus6" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext3" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext4" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext5" true]
+                 ["testcirclerange.cc" "circlerange_pullbackzext6" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext3" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext4" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext5" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksext6" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd3" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd4" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd5" true]
+                 ["testcirclerange.cc" "circlerange_pullbackadd6" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub3" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub4" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub5" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksub6" true]
+                 ["testcirclerange.cc" "circlerange_pullbackright1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackright2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackright3" true]
+                 ["testcirclerange.cc" "circlerange_pullbackright4" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksright1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksright2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksright3" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksright4" true]
+                 ["testcirclerange.cc" "circlerange_pullbackequal1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackequal2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknotequal1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacknotequal2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackcarry1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackcarry2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackless1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackless2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacklessequal1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacklessequal2" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksless1" true]
+                 ["testcirclerange.cc" "circlerange_pullbacksless2" true]
+                 ["testcirclerange.cc" "circlerange_pullbackslessequal1" true]
+                 ["testcirclerange.cc" "circlerange_pullbackslessequal2" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate1" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate2" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate3" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate4" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate5" true]
+                 ["testcirclerange.cc" "circlerange_pushnegate6" true]
+                 ["testcirclerange.cc" "circlerange_pushminus1" true]
+                 ["testcirclerange.cc" "circlerange_pushminus2" true]
+                 ["testcirclerange.cc" "circlerange_pushminus3" true]
+                 ["testcirclerange.cc" "circlerange_pushminus4" true]
+                 ["testcirclerange.cc" "circlerange_pushminus5" true]
+                 ["testcirclerange.cc" "circlerange_pushminus6" true]
+                 ["testcirclerange.cc" "circlerange_pushzext1" true]
+                 ["testcirclerange.cc" "circlerange_pushzext2" true]
+                 ["testcirclerange.cc" "circlerange_pushzext3" true]
+                 ["testcirclerange.cc" "circlerange_pushzext4" true]
+                 ["testcirclerange.cc" "circlerange_pushzext5" true]
+                 ["testcirclerange.cc" "circlerange_pushzext6" true]
+                 ["testcirclerange.cc" "circlerange_pushzext7" true]
+                 ["testcirclerange.cc" "circlerange_pushsext1" true]
+                 ["testcirclerange.cc" "circlerange_pushsext2" true]
+                 ["testcirclerange.cc" "circlerange_pushsext3" true]
+                 ["testcirclerange.cc" "circlerange_pushsext4" true]
+                 ["testcirclerange.cc" "circlerange_pushsext5" true]
+                 ["testcirclerange.cc" "circlerange_pushsext6" true]
+                 ["testcirclerange.cc" "circlerange_pushsext7" true]
+                 ["testcirclerange.cc" "circlerange_pushadd1" true]
+                 ["testcirclerange.cc" "circlerange_pushadd2" true]
+                 ["testcirclerange.cc" "circlerange_pushadd3" true]
+                 ["testcirclerange.cc" "circlerange_pushadd4" true]
+                 ["testcirclerange.cc" "circlerange_pushmult1" true]
+                 ["testcirclerange.cc" "circlerange_pushmult2" true]
+                 ["testcirclerange.cc" "circlerange_pushmult3" true]
+                 ["testcirclerange.cc" "circlerange_pushleft1" true]
+                 ["testcirclerange.cc" "circlerange_pushleft2" true]
+                 ["testcirclerange.cc" "circlerange_pushsubpiece1" true]
+                 ["testcirclerange.cc" "circlerange_pushsubpiece2" true]
+                 ["testcirclerange.cc" "circlerange_pushsubpiece3" true]
+                 ["testcirclerange.cc" "circlerange_pushright1" true]
+                 ["testcirclerange.cc" "circlerange_pushright2" true]
+                 ["testcirclerange.cc" "circlerange_pushright3" true]
+                 ["testcirclerange.cc" "circlerange_pushsright1" true]
+                 ["testcirclerange.cc" "circlerange_pushsright2" true]
+                 ["testfloatemu.cc" "float_encoding_normal" true]
+                 ["testfloatemu.cc" "double_encoding_normal" true]
+                 ["testfloatemu.cc" "float_encoding_nan" true]
+                 ["testfloatemu.cc" "double_encoding_nan" true]
+                 ["testfloatemu.cc" "float_encoding_subnormal" true]
+                 ["testfloatemu.cc" "double_encoding_subnormal" true]
+                 ["testfloatemu.cc" "float_encoding_min_normal" true]
+                 ["testfloatemu.cc" "double_encoding_min_normal" true]
+                 ["testfloatemu.cc" "float_encoding_infinity" true]
+                 ["testfloatemu.cc" "double_encoding_infinity" true]
+                 ["testfloatemu.cc" "float_decimal_precision" true]
+                 ["testfloatemu.cc" "double_decimal_precision" true]
+                 ["testfloatemu.cc" "float_midpoint_rounding" true]
+                 ["testfloatemu.cc" "float_opNan" true]
+                 ["testfloatemu.cc" "float_opNeg" true]
+                 ["testfloatemu.cc" "float_opAbs" true]
+                 ["testfloatemu.cc" "float_opSqrt" true]
+                 ["testfloatemu.cc" "float_opCeil" true]
+                 ["testfloatemu.cc" "float_opFloor" true]
+                 ["testfloatemu.cc" "float_opRound" true]
+                 ["testfloatemu.cc" "float_opInt2Float_size4" true]
+                 ["testfloatemu.cc" "float_to_double_opFloat2Float" true]
+                 ["testfloatemu.cc" "float_opTrunc_to_int" true]
+                 ["testfloatemu.cc" "float_opEqual" true]
+                 ["testfloatemu.cc" "float_opNotEqual" true]
+                 ["testfloatemu.cc" "float_opLess" true]
+                 ["testfloatemu.cc" "float_opLessEqual" true]
+                 ["testfloatemu.cc" "float_opAdd" true]
+                 ["testfloatemu.cc" "float_opDiv" true]
+                 ["testfloatemu.cc" "float_opMult" true]
+                 ["testfloatemu.cc" "float_opSub" true]
+                 ["testfuncproto.cc" "funcproto_register" true]
+                 ["testfuncproto.cc" "funcproto_smallregister" true]
+                 ["testfuncproto.cc" "funcproto_stackalign" true]
+                 ["testfuncproto.cc" "funcproto_pointeroverflow" true]
+                 ["testfuncproto.cc" "funcproto_stackoverflow" true]
+                 ["testfuncproto.cc" "funcproto_floatreg" true]
+                 ["testfuncproto.cc" "funcproto_floattogeneric" true]
+                 ["testfuncproto.cc" "funcproto_grouped" true]
+                 ["testfuncproto.cc" "funcproto_join" true]
+                 ["testfuncproto.cc" "funcproto_nojoin" true]
+                 ["testfuncproto.cc" "funcproto_hiddenreturn" true]
+                 ["testfuncproto.cc" "funcproto_mixedmeta" true]
+                 ["testfuncproto.cc" "funcproto_recoverbasic" true]
+                 ["testfuncproto.cc" "funcproto_recoversmallreg" true]
+                 ["testfuncproto.cc" "funcproto_recoverstack" true]
+                 ["testfuncproto.cc" "funcproto_recoverunrefregister" true]
+                 ["testfuncproto.cc" "funcproto_recoverunrefstack" true]
+                 ["testfuncproto.cc" "funcproto_recovergroups" true]
+                 ["testfuncproto.cc" "funcproto_recoverholes" true]
+                 ["testfuncproto.cc" "funcproto_recoverfloat" true]
+                 ["testfuncproto.cc" "funcproto_recovermixedmeta" true]
+                 ["testmarshal.cc" "marshal_signed_packed" true]
+                 ["testmarshal.cc" "marshal_signed_xml" true]
+                 ["testmarshal.cc" "marshal_unsigned_packed" true]
+                 ["testmarshal.cc" "marshal_unsigned_xml" true]
+                 ["testmarshal.cc" "marshal_mixed_packed" true]
+                 ["testmarshal.cc" "marshal_mixed_xml" true]
+                 ["testmarshal.cc" "marshal_attribs_packed" true]
+                 ["testmarshal.cc" "marshal_attribs_xml" true]
+                 ["testmarshal.cc" "marshal_hierarchy_packed" true]
+                 ["testmarshal.cc" "marshal_hierarchy_xml" true]
+                 ["testmarshal.cc" "marshal_unexpected_packed" true]
+                 ["testmarshal.cc" "marshal_unexpected_xml" true]
+                 ["testmarshal.cc" "marshal_noremaining_packed" true]
+                 ["testmarshal.cc" "marshal_noremaining_xml" true]
+                 ["testmarshal.cc" "marshal_openmismatch_packed" true]
+                 ["testmarshal.cc" "marshal_openmismatch_xml" true]
+                 ["testmarshal.cc" "marshal_closemismatch_packed" true]
+                 ["testmarshal.cc" "marshal_bufferpad" true]
+                 ["testmultiprec.cc" "multiprec_udiv" true]
+                 ["testmultiprec.cc" "multiprec_add" true]
+                 ["testmultiprec.cc" "multiprec_sub" true]
+                 ["testmultiprec.cc" "multiprec_left" true]
+                 ["testmultiprec.cc" "multiprec_less" true]
+                 ["testparamstore.cc" "paramstore_x64" true]
+                 ["testparamstore.cc" "paramstore_ppc64be_stdcall" true]
+                 ["testparamstore.cc" "paramstore_mips32be_stdcall" true]
+                 ["testparamstore.cc" "paramstore_aarch64_cdecl" true]
+                 ["testtypes.cc" "cast_basic" true]
+                 ["testtypes.cc" "cast_pointer" true]
+                 ["testtypes.cc" "cast_enum" true]
+                 ["testtypes.cc" "cast_compare" true]
+                 ["testtypes.cc" "type_ordering" true]
+                 ["testtypes.cc" "cast_integertoken" true]
+                 ["testtypes.cc" "enum_matching" true]
+                 ["testtypes.cc" "enum_matching2" true]]}

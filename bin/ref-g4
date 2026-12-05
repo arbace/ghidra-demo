@@ -522,6 +522,8 @@ PY
   log "record: $f"
 }
 
+# REF_G4_LIB=1: sourced by another script (bin/ref-g5) for its definitions alone, no step run
+[ "${REF_G4_LIB:-}" = 1 ] && return 0
 steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(inputs compile tree analyze headless controls record)
 for s in "${steps[@]}"; do
   case $s in inputs|compile|demo|tree|release|releaselog|analyze|headless|controls|init|narrow|trace|record) "step_$s" ;; *) echo "ref-g4: unknown step $s" >&2; exit 2 ;; esac
