@@ -59,7 +59,7 @@ corpus_files() {
 
 step_plan() {
   mkdir -p "$work/program"
-  py plan-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$work/program/program.edn" "$work/tree/$top" >&2
+  py plan-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$work/program/program.edn" "$work/tree/$top" "$work/tmp" >&2
 }
 
 java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
@@ -99,9 +99,10 @@ step_run() {
   rm -rf "$work/out"; mkdir -p "$work/out"
   for a in amd64 arm64; do
     mapfile -t files < <(corpus_files $a)
-    rm -rf "$work/tmp-$a"; mkdir -p "$work/tmp-$a/home" "$work/out/$a"
+    # the program's user.home and java.io.tmpdir are $work/tmp/home and $work/tmp (plan/g3.edn's $run): made afresh a language
+    rm -rf "$work/tmp" "$work/tmp-$a"; mkdir -p "$work/tmp/home" "$work/out/$a"
     wait_mem; t0=$SECONDS
-    (cd "$work/tmp-$a" && /usr/bin/time -v -o "$work/out/$a.time" "$exe" "$(lang_of $a)" "$work/out/$a" "${files[@]}") \
+    (cd "$work/tmp" && /usr/bin/time -v -o "$work/out/$a.time" "$exe" "$(lang_of $a)" "$work/out/$a" "${files[@]}") \
       > "$work/out/$a.stdout" 2> "$work/out/$a.stderr" || log "run: $a exited non-zero ($work/out/$a.stderr)"
     echo $((SECONDS - t0)) > "$work/out/$a.wall-s"
   done

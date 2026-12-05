@@ -368,10 +368,17 @@ def _write(x, ind=0):
         return '[' + ('\n' + ' ' * (ind + 1)).join(_write(v, ind + 1) for v in x) + ']'
     if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
     return x[1]
-def plan_merge(base, add, out, tree=None):
+def plan_merge(base, add, out, tree=None, run=None):
     K = lambda k: ('sym', ':' + k)
     b = _read(open(base).read()); a = _read(open(add).read())
-    o = {K('name'): a[K('name')], K('main-class'): a[K('main-class')], K('properties'): a[K('properties')]}
+    # the path properties absolute as the reference's (bin/ref-g3's -Duser.home and -Djava.io.tmpdir; Ghidra's
+    # ApplicationUtilities refuses a relative java.io.tmpdir: G1's round 2, G3's first run 2026-12-05): $run the run's
+    # working directory (RUN, absolute: bin/run-g3 plan's WORK/tmp, where bin/run-g3 run starts each language's process)
+    props = a[K('properties')]
+    if any(isinstance(v, tuple) and v[0] == 'str' and '$run' in v[1] for v in props.values()) and not run:
+        sys.exit('plan-merge: :properties need RUN')
+    props = {k: (('str', v[1].replace('$run', run)) if isinstance(v, tuple) and v[0] == 'str' else v) for k, v in props.items()}
+    o = {K('name'): a[K('name')], K('main-class'): a[K('main-class')], K('properties'): props}
     j = b[K('java')]; mods = j[K('modules')]
     for name, rep in a.get(K('replace'), {}).items():
         md = next(m for m in mods if m[K('name')] == name)

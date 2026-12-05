@@ -48,8 +48,8 @@
 {:name "sleighexport"
  :main-class ArbaceSleighExport
  :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
-              "user.home" "home"
-              "java.io.tmpdir" "."
+              "user.home" "$run/home"
+              "java.io.tmpdir" "$run"
               "java.awt.headless" "true"
               "file.encoding" "UTF8"
               "user.country" "US"
