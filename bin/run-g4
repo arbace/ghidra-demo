@@ -46,7 +46,7 @@ exe=$work/analyzeg4
 results=${RUN_G4_RESULTS:-$repo/results/analyze-go.edn}
 log() { echo "run-g4: $*" >&2; }
 usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
-[ $# -gt 0 ] || usage
+[ $# -gt 0 ] || [ "${RUN_G4_LIB:-}" = 1 ] || usage
 wait_mem() {
   local a
   while :; do
@@ -310,6 +310,8 @@ step_mutant() {
   log "mutant: status $(cat "$work/mutant/$n.status"); rebuild the original (run-g4 build) before the next run"
 }
 
+# RUN_G4_LIB=1: sourced by another script (bin/run-g5) for its definitions alone, no step run
+[ "${RUN_G4_LIB:-}" = 1 ] && return 0
 for s in "$@"; do
   case $s in
     roots) step_roots ;;
