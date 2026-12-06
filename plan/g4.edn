@@ -68,15 +68,19 @@
 ;; (SleighLanguageValidator's Application.getModuleDataFile(path), and every getMyModuleRootDirectory of Base's). The jars exist
 ;; there (bin/run-g4 tree copies bin/ref-g4 release's tree): java.class.path names the same files, and ClassSearcher opens them.
 ;; The libraries and g4demo need none (no Ghidra code asks their module; the reference's g4demo is a class directory of no module).
+;; The run's directories (2026-12-06, the fifth try's run): Ghidra's ApplicationUtilities refuses a relative application.tempdir
+;; ("is not an absolute path: tmp"), and the JDK's run (bin/ref-g4's run_one) passes $R/home, $R/tmp, $R/settings and $R/cache.
+;; The properties are set when the program is built (j2g --property), and each ELF runs in its own $R, so they name the run's
+;; working directory through /proc/self/cwd, as the project path does: absolute, and the run's own.
 {:main-class G4Headless
  :roots :entry
  :prune true
  :properties {"java.class.path" "../../tree/ghidra/Ghidra/Framework/Utility/lib/Utility.jar:../../tree/ghidra/Ghidra/Framework/Generic/lib/Generic.jar:../../tree/ghidra/Ghidra/Framework/DB/lib/DB.jar:../../tree/ghidra/Ghidra/Framework/Gui/lib/Gui.jar:../../tree/ghidra/Ghidra/Framework/Help/lib/Help.jar:../../tree/ghidra/Ghidra/Framework/Docking/lib/Docking.jar:../../tree/ghidra/Ghidra/Framework/FileSystem/lib/FileSystem.jar:../../tree/ghidra/Ghidra/Framework/Project/lib/Project.jar:../../tree/ghidra/Ghidra/Framework/Graph/lib/Graph.jar:../../tree/ghidra/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar:../../tree/ghidra/Ghidra/Framework/Emulation/lib/Emulation.jar:../../tree/ghidra/Ghidra/Features/Base/lib/Base.jar:../../tree/ghidra/Ghidra/Processors/x86/lib/x86.jar"
-              "user.home" "home"
-              "java.io.tmpdir" "tmp"
-              "application.settingsdir" "settings"
-              "application.cachedir" "cache"
-              "application.tempdir" "tmp"
+              "user.home" "/proc/self/cwd/home"
+              "java.io.tmpdir" "/proc/self/cwd/tmp"
+              "application.settingsdir" "/proc/self/cwd/settings"
+              "application.cachedir" "/proc/self/cwd/cache"
+              "application.tempdir" "/proc/self/cwd/tmp"
               "java.awt.headless" "true"
               "file.encoding" "UTF8"
               "user.country" "US"
