@@ -6,7 +6,8 @@
 ;;   the Application found): RefJUnitG2 OUT CLASS, one EDN line a method into OUT; one run a class (Gradle's forkEvery = 1), the
 ;;   classes plan/tests-g2.classes (bin/census-g2's: DB's and Generic's).
 ;; - :properties: bin/ref-g2 junit's -D options (and refjunit.trace, the Go run's alone: RefJUnit's failure stacks on stderr, the
-;;   class's log, for the triage; not judged), absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
+;;   class's log, for the triage; not judged; and refjunit.diag.xml, round 3's: after ThreadedXmlParserTest, its bad XML parsed
+;;   again by bin/ref-g2.d/junit/ghidra/xml/RefJUnitXmlDiag, what hasNext() throws on stderr), absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
 ;;   ApplicationUtilities.getSystemPropertyFile refuses a relative path): bin/test-g2 plan writes $tmp as WORK/junit-tmp (the
 ;;   run's working directory), $tree as the private copy of Ghidra's tree WORK/junit-tree/TOP (bin/test-g2 classpath), $work
 ;;   as WORK. java.class.path names the Gradle layout's
@@ -58,7 +59,8 @@
               "user.country" "US"
               "user.language" "en"
               "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"
-              "refjunit.trace" "true"}
+              "refjunit.trace" "true"
+              "refjunit.diag.xml" "true"}
  ;; log4j-core depends on commons-lang3 (the user, 2026-12-05, from G2's round 2 on): its DatePatternConverter imports it, and
  ;; without the dependency A3's cut left it out, and with it RollingFileAppender (job 7's logs: %d printed literally,
  ;; "RollingFile CLASS_NOT_FOUND"; no judged row, the console goes to the real stdout)

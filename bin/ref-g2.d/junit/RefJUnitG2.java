@@ -18,6 +18,11 @@ public class RefJUnitG2 {
         b.append(']');
       }
       out.println(b.append('}'));
+      // round 3's diagnostic of testBadXml (plan/G2.md section 12.1, cause 3): the Go run's property alone; stderr only
+      if (Boolean.getBoolean("refjunit.diag.xml") && "ghidra.xml.ThreadedXmlParserTest".equals(cls)) {
+        try { Class.forName("ghidra.xml.RefJUnitXmlDiag").getMethod("run").invoke(null); }
+        catch (Throwable t) { System.err.println("refjunit-diag: not run: " + t); }
+      }
     };
     RefJUnit.main(a);
   }
