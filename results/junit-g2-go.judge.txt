@@ -1,10 +1,5 @@
 test-g2 judge: the Application's modules: 97 of 97 classes as on the JDK
-test-g2 judge: generic.timer.ExpiringSwingTimerTest.testGet_Timeout: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
-test-g2 judge: generic.timer.ExpiringSwingTimerTest.testRunWhenReady: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
-test-g2 judge: generic.timer.ExpiringSwingTimerTest.testRunWhenReady_Timeout: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
-test-g2 judge: generic.timer.ExpiringSwingTimerTest.testWorkOnlyHappensOnce: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
 test-g2 judge: ghidra.xml.ThreadedXmlParserTest.testBadXml: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
-test-g2 judge: ghidra.xml.ThreadedXmlParserTest.testDisposeInAnotherThread: want (':pass', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'), got (':fail', '0', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
-test-g2 judge: 787 of 793 methods as on the JDK (result and stdout), 6 differ, 0 extra, 77 :flaky-jdk judged by neither side
+test-g2 judge: 792 of 793 methods as on the JDK (result and stdout), 1 differ, 0 extra, 77 :flaky-jdk judged by neither side
 test-g2 judge: control (db.DBBufferTest.testCreatePutAndGet tampered in the reference): fails, as it must
 test-g2 judge: control (crossed pairs, each method against the next differing row): 0 of 2 pairs judged equal
