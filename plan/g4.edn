@@ -107,10 +107,17 @@
                      :variants ["$arbace/test/java/project/jdk-extra/java-desktop"]}]
         :outside [:platform :class-path]
         ;; A28: ClassSearcher's extension points rooted by rule, as it finds them: every concrete subtype of
-        ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest
+        ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest (read from the
+        ;; tree's files since Arbace's 73499fc3e: before it the $ghidra glob matched no resource path and the rule rooted
+        ;; nothing, 2026-12-06)
         :roots-by [{:subtype-of "ghidra.util.classfinder.ExtensionPoint"
                     :name-suffixes ["$ghidra/Ghidra/*/*/data/ExtensionPoint.manifest"]
-                    :concrete true}]}
+                    :concrete true}
+                   ;; Arbace's :names-in (2026-12-06, j2g-namesin-1206): the classes Ghidra loads by name from its tree's
+                   ;; data files outside the program's resources, rooted: FileSystem's client.rmi.serial.filter names the
+                   ;; remote interfaces GhidraObjectInputFilter checks with Class.forName (the fifth try's exploration
+                   ;; stopped on "Invalid remote interface ghidra.framework.remote.RemoteRepositoryHandle": pruned)
+                   {:names-in ["$ghidra/Ghidra/*/*/data/*.serial.filter"]}]}
  :resource-shadow ["version.properties"]
  :replace {"log4j-api" {:closure {:optional ["**"] :roots-from ["log4j-api-2.26.1"]}}
            "log4j-core" {:closure {:optional ["**"] :roots-from ["log4j-core-2.26.1"]} :add-deps ["commons-lang3"]}
