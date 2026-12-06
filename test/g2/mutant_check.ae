@@ -1,0 +1,54 @@
+(ns g2.mutant-check
+  "G2's mutant record checked against a kept program, no Go build (plan/G2.md §6.2 M4, §11.3 item 4; Arbace's A20,
+  doc/go/BUILD.md \"A mutant\"): the record read by arbace.build.go's read-mutant, the class's forms file found under the kept
+  program's go/arbace/jp_*/ (j2g's split: the record's :package must be the one package that holds it), that package collected
+  as the build collects it (arbace.repr.go.print/collect from its package file), and the rewrite applied by apply-mutant, the
+  build's own function: exactly one declaration must match, the record's :sha256 (when given) must be the declaration's. Prints
+  one map: the package, the Go file, the declaration, the digests before and after and the rewritten body's head. Run by
+  bin/test-g2 mutant-check on the tools' host.
+  Usage: g2.mutant-check RECORD PROG CLASS-FILE   (CLASS-FILE the forms file's name, e.g. J_generic_hash_FNV1a32MessageDigest.ae)"
+  (:require [arbace.build.go :as b]
+            [arbace.repr.go.print :as p]
+            [arbace.string :as str])
+  (:import [java.io File]))
+
+(defn- fail [msg]
+  (binding [*out* *err*] (println (str "g2.mutant-check: " msg)))
+  (System/exit 1))
+
+(defn -main [& args]
+  (let [[record prog class-file] args
+        _ (when-not (and record prog class-file) (fail "usage: g2.mutant-check RECORD PROG CLASS-FILE"))
+        rec (b/read-mutant (File. ^String record))
+        arb (File. (File. (File. ^String prog) "go") "arbace")
+        ;; j2g's split packages arbace/jp_N: the class's forms file in exactly one of them
+        homes (vec (for [^File d (sort-by #(.getName ^File %) (or (seq (.listFiles arb)) []))
+                         :when (and (.isDirectory d) (re-matches #"jp_\d+" (.getName d))
+                                    (.isFile (File. d ^String class-file)))]
+                     (str "arbace/" (.getName d))))
+        _ (when-not (= 1 (count homes))
+            (fail (str class-file " is in " (count homes) " packages of " prog "/go/arbace " homes)))
+        _ (when-not (= (first homes) (:package rec))
+            (fail (str "the record names " (:package rec) ", the kept program has " class-file " in " (first homes)
+                       " (j2g's split moved it: the record's :package and :sha256 are to be made again)")))
+        pkg-file (File. arb (str (subs (:package rec) (count "arbace/")) ".ae"))
+        pkg (p/collect pkg-file)
+        path (:path (:package pkg))
+        _ (when-not (= path (:package rec)) (fail (str (.getPath pkg-file) ": go/package :path " path)))
+        prog' {:module "arbace" :packages [(assoc pkg :file pkg-file :path path)]}
+        [prog'' applied] (b/apply-mutant prog' rec (File. ^String prog))
+        files (count (:files pkg))
+        after (:after applied)]
+    (binding [*print-length* nil *print-level* nil *print-meta* false]
+      (println (str "{:record " (pr-str record)))
+      (println (str " :package " (pr-str (:package applied)) " :files-in-package " files))
+      (println (str " :go-file " (pr-str (:go-file applied))))
+      (println (str " :decl " (pr-str (:decl applied))))
+      (println (str " :record-sha256 " (pr-str (:sha256 rec))))
+      (println (str " :before-sha256 " (pr-str (:before-sha256 applied))))
+      (println (str " :after-sha256 " (pr-str (:after-sha256 applied))))
+      (println (str " :marked " (pr-str (:mutant (first (:packages prog''))))))
+      (println (str " :after-head " (pr-str (take 5 after)) "}")))
+    (when (and (:sha256 rec) (not= (:sha256 rec) (:before-sha256 applied)))
+      (fail "the record's :sha256 is not the declaration's"))
+    (System/exit 0)))

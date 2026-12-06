@@ -31,6 +31,13 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
   reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
+- `plan/G2.md`: G2's plan (2026-11-17, before G1's run): DB's and Generic's tests and the Application with log4j's XML
+  configuration on the Go build; Arbace's work items A14-A22, the reference R1-R3, the light, medium and heavy pieces, and the
+  decisions GH13-GH20.
+- `census/g2.edn` and `census/G2.md`: G2's census (L1), made by `bin/census-g2` (G1's index and closure over G2's test sets),
+  with the class lists `plan/tests-g2.classes` and `plan/tests-g2-softwaremodeling.classes`; `bin/ref-g2` (R1-R3, the oracle
+  tier, by hand; `--plan` runs nothing); `bin/libs-g2` (the libraries R2's runs load, as modules of sources); `plan/tests-g2.edn` and `bin/test-g2` (the G2 test program and its judge);
+  `patches/`: the demo's dependency variants (hamcrest 2.2's, a candidate: `plan/G2.md` §10).
 
 ## Status
 
@@ -91,5 +98,20 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   Two stubs remained on the run's path; round 49 (the user) settled both: guava is a sources module (jsr305 3.0.2 and
   checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
   world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
+- **G2's A14 run, 2026-12-03** (`plan/G2.md` §11.7, `results/analyze-g2/`): `bin/run-g2 analyze` and `rank` on Arbace next, 0 analysis failures with the
+  libraries as stubs and as sources (commons-lang3, collections4 and io as modules of sources remove 3 of 9 causes; jdom2 with the jaxen cut, GX4, by a dependency patch).
+- **G2's light pieces, 2026-11-17** (`plan/G2.md` §10; Arbace `h-g2-arbace`): the census (140 classes, 1,385 `@Test` lines; 23
+  SoftwareModeling classes load a language), `bin/ref-g2` written and its class path checked against Gradle's, A16 and A18 in
+  Arbace, `bin/test-g2` with its judge's controls, the test sets read (both fronts and without javac equal); javac on Arbace's
+  rejection of hamcrest 2.2's sources found (GH21).
+- **G2 re-planned and its reference rechecked, 2026-12-03** (`plan/G2.md` §11, branch g2a): everything light and medium of G2 is
+  done (the census with its run-time needs, R1-R3 recorded 2026-11-30 and a fourth pass today with `-XX:-UsePerfData`: 1,385 methods,
+  one more `:flaky-jdk` row, 120 in all; Arbace's A14-A20 in next). The JDK's runs load commons-collections4, commons-lang3,
+  commons-io and jdom2 classes, which the program holds as binary jars outside the world: `bin/libs-g2` writes their modules of
+  sources (`plan/libs/modules.edn`, not wired until read). The heavy jobs wait for G1's job 4.
+- **G2's secondary proofs prepared, 2026-12-06** (`plan/G2.md` §12.4, branch g2-hardening-1206; light only): javac on Arbace's
+  class files of the test sets and their bases 986 of 986 equal to R1's (`bin/compare-classes --ref ref/classes-g2-jdk26.edn`); the
+  mutant record confirmed against job 7's kept program (`bin/test-g2 mutant-check`, `mutant-judge`); job 8's plan
+  (`plan/tests-g2-sm.edn`, `bin/test-g2 sm-*`) and job 9's G1 snapshot; their night scripts in Arbace's `.tmp/runs/`, not run.
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.

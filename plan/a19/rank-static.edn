@@ -1,0 +1,9 @@
+;; A14's ranking (bin/j2g-rank): each run's stubs on its path by cause, and the causes ranked by the runs that meet
+;; them alone (:sole), then by the runs that meet them (:runs). Written by bin/j2g-rank.
+{:runs 3 :blocked 3
+ :ranking
+ [{:cause [:world "a method not in the closed world"], :runs 3, :sole 3, :classes ["sun/security/util/Debug"]}]
+ :per-run
+ [{:run "ghidra.net.ApplicationKeyManagerFactoryTest", :loaded 72, :causes {[:world "a method not in the closed world"] ["sun/security/util/Debug"]}}
+  {:run "ghidra.net.CertToolTest", :loaded 82, :causes {[:world "a method not in the closed world"] ["sun/security/util/Debug"]}}
+  {:run "ghidra.net.PKIUtilsTest", :loaded 96, :causes {[:world "a method not in the closed world"] ["sun/security/util/Debug"]}}]}

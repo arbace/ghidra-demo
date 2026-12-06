@@ -1,0 +1,9 @@
+;; G2's java.desktop (job 7's round 2, 2026-12-05, plan/G2.md §12): Arbace's A32, java.desktop's headless subset as a program's
+;; world extension (A15's :jdk-extra with a measured :classes set: Arbace's test/java/project/jdk-extra/java-desktop.edn, its
+;; classes list of G4's run, G2's seven classes and the beans sample's, and its variants, the directory's .ae files, for the natives
+;; the static initializers call (headless, empty bodies since 7dd49f3d2) and for what jrt's world lacks). The rest of java.desktop stays outside the world (the program's
+;; :outside [:platform]). G2's runs are headless (java.awt.headless=true, plan/tests-g2.edn). bin/test-g2 plan appends this
+;; :jdk-extra to plan/xml-g2.edn's (:jdk-extra-from). Data only.
+{:java {:jdk-extra [{:module "java.desktop"
+                     :classes "$arbace/test/java/project/jdk-extra/java-desktop-classes.txt"
+                     :variants ["$arbace/test/java/project/jdk-extra/java-desktop"]}]}}

@@ -1,0 +1,8 @@
+javax.net.ssl.TrustManagerFactory
+javax.net.ssl.X509TrustManager
+javax.net.ssl.X509ExtendedTrustManager
+sun.security.ssl.TrustManagerFactoryImpl
+sun.security.ssl.TrustManagerFactoryImpl$PKIXFactory
+sun.security.ssl.X509TrustManagerImpl
+sun.security.validator.Validator
+sun.security.validator.PKIXValidator

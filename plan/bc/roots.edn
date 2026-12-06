@@ -1,0 +1,116 @@
+;; Made by bin/bc-roots (bin/bc-roots.py) from bcprov, bcutil and bcpkix 1.86's sources jars at release 25's layer and
+;; Ghidra's pinned tree: not to be edited (plan/BC.md). :tiers the $Mappings and service classes ghidra.net reaches on "BC"
+;; (:tests, then :certtool with CertTool's commands), :all the whole set's counts (all-services.edn lists it),
+;; :static-closure-files the static type-name closure's files by artifact (an over-approximation of A3's cut).
+{:provider "org.bouncycastle.jce.provider.BouncyCastleProvider"
+ :release 25
+ :tables {:asked 108
+          :present 108
+          :absent []
+          :jar-mappings 130
+          :unlisted-count 22
+          :unlisted ["org.bouncycastle.pqc.jcajce.provider.AIMer$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.BIKE$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.Faest$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.Falcon$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.HQC$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.Haetae$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.LMS$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.MQOM$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.Mayo$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.NH$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.NTRU$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.NTRUPlus$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.NTRUPrime$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.QRUOV$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.SABER$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.SDitH$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.SPHINCS$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.SQIsign$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.SmaugT$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.Snova$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.UOV$Mappings"
+                     "org.bouncycastle.pqc.jcajce.provider.XMSS$Mappings"]}
+ :setup-services [["X509Store.CERTIFICATE/COLLECTION" "org.bouncycastle.jce.provider.X509StoreCertCollection"] ["X509Store.ATTRIBUTECERTIFICATE/COLLECTION" "org.bouncycastle.jce.provider.X509StoreAttrCertCollection"] ["X509Store.CRL/COLLECTION" "org.bouncycastle.jce.provider.X509StoreCRLCollection"] ["X509Store.CERTIFICATEPAIR/COLLECTION" "org.bouncycastle.jce.provider.X509StoreCertPairCollection"] ["X509Store.CERTIFICATE/LDAP" "org.bouncycastle.jce.provider.X509StoreLDAPCerts"] ["X509Store.CRL/LDAP" "org.bouncycastle.jce.provider.X509StoreLDAPCRLs"] ["X509Store.ATTRIBUTECERTIFICATE/LDAP" "org.bouncycastle.jce.provider.X509StoreLDAPAttrCerts"] ["X509Store.CERTIFICATEPAIR/LDAP" "org.bouncycastle.jce.provider.X509StoreLDAPCertPairs"] ["X509StreamParser.CERTIFICATE" "org.bouncycastle.jce.provider.X509CertParser"] ["X509StreamParser.ATTRIBUTECERTIFICATE" "org.bouncycastle.jce.provider.X509AttrCertParser"] ["X509StreamParser.CRL" "org.bouncycastle.jce.provider.X509CRLParser"] ["X509StreamParser.CERTIFICATEPAIR" "org.bouncycastle.jce.provider.X509CertPairParser"] ["Cipher.BROKENPBEWITHMD5ANDDES" "org.bouncycastle.jce.provider.BrokenJCEBlockCipher$BrokePBEWithMD5AndDES"] ["Cipher.BROKENPBEWITHSHA1ANDDES" "org.bouncycastle.jce.provider.BrokenJCEBlockCipher$BrokePBEWithSHA1AndDES"] ["Cipher.OLDPBEWITHSHAANDTWOFISH-CBC" "org.bouncycastle.jce.provider.BrokenJCEBlockCipher$OldPBEWithSHAAndTwofish"] ["CertPathValidator.RFC3280" "org.bouncycastle.jce.provider.PKIXCertPathValidatorSpi_8"] ["CertPathBuilder.RFC3280" "org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi_8"] ["CertPathValidator.PKIX" "org.bouncycastle.jce.provider.PKIXCertPathValidatorSpi_8"] ["CertPathBuilder.PKIX" "org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi_8"] ["CertPathValidator.RFC3280" "org.bouncycastle.jce.provider.PKIXCertPathValidatorSpi"] ["CertPathBuilder.RFC3280" "org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi"] ["CertPathValidator.PKIX" "org.bouncycastle.jce.provider.PKIXCertPathValidatorSpi"] ["CertPathBuilder.PKIX" "org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi"] ["CertStore.Collection" "org.bouncycastle.jce.provider.CertStoreCollectionSpi"] ["CertStore.LDAP" "org.bouncycastle.jce.provider.X509LDAPCertStoreSpi"] ["CertStore.Multi" "org.bouncycastle.jce.provider.MultiCertStoreSpi"]]
+ :tiers {:tests {:mappings ["org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings" "org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings"]
+                 :services ["org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory" "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi" "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256"]
+                 :keys [["org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings" "CertificateFactory.X.509" "org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "KeyFactory.RSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "Signature.SHA256WITHRSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256"]]
+                 :mappings-count 2
+                 :services-count 3}
+         :certtool {:mappings ["org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings" "org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "org.bouncycastle.jcajce.provider.symmetric.AES$Mappings" "org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$Mappings"]
+                    :services ["org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory"
+                               "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi"
+                               "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256"
+                               "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyPairGeneratorSpi"
+                               "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA512"
+                               "org.bouncycastle.jcajce.provider.symmetric.AES$ECB"
+                               "org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$PBKDF"]
+                    :keys [["org.bouncycastle.jcajce.provider.asymmetric.X509$Mappings" "CertificateFactory.X.509" "org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "KeyFactory.RSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "Signature.SHA256WITHRSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "KeyPairGenerator.RSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyPairGeneratorSpi"] ["org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings" "Signature.SHA512WITHRSA" "org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA512"] ["org.bouncycastle.jcajce.provider.symmetric.AES$Mappings" "Cipher.AES" "org.bouncycastle.jcajce.provider.symmetric.AES$ECB"] ["org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$Mappings" "SecretKeyFactory.PBKDF-OPENSSL" "org.bouncycastle.jcajce.provider.symmetric.OpenSSLPBKDF$PBKDF"]]
+                    :mappings-count 4
+                    :services-count 7}}
+ :all {:mappings-count 108
+       :services-count 1414
+       :mappings-with-services 108}
+ :ghidra-files ["Ghidra/Framework/Generic/src/main/java/ghidra/net/CertTool.java"
+                "Ghidra/Framework/Generic/src/main/java/ghidra/net/NetworkUtils.java"
+                "Ghidra/Framework/Generic/src/main/java/ghidra/net/PKIUtils.java"
+                "Ghidra/Framework/Generic/src/test/java/ghidra/net/CertToolTest.java"
+                "Ghidra/Framework/Generic/src/test/java/ghidra/net/PKITestUtils.java"]
+ :ghidra-names {:bcprov ["org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers"
+                         "org.bouncycastle.asn1.x500.X500Name"
+                         "org.bouncycastle.asn1.x500.X500NameBuilder"
+                         "org.bouncycastle.asn1.x500.style.BCStyle"
+                         "org.bouncycastle.asn1.x500.style.RFC4519Style"
+                         "org.bouncycastle.asn1.x509.BasicConstraints"
+                         "org.bouncycastle.asn1.x509.ExtendedKeyUsage"
+                         "org.bouncycastle.asn1.x509.Extension"
+                         "org.bouncycastle.asn1.x509.ExtensionsGenerator"
+                         "org.bouncycastle.asn1.x509.GeneralName"
+                         "org.bouncycastle.asn1.x509.GeneralNames"
+                         "org.bouncycastle.asn1.x509.KeyPurposeId"
+                         "org.bouncycastle.asn1.x509.KeyUsage"
+                         "org.bouncycastle.asn1.x509.SubjectPublicKeyInfo"
+                         "org.bouncycastle.jce.provider.BouncyCastleProvider"
+                         "org.bouncycastle.util.IPAddress"
+                         "org.bouncycastle.util.Store"
+                         "org.bouncycastle.util.encoders.DecoderException"
+                         "org.bouncycastle.util.io.pem.PemObject"
+                         "org.bouncycastle.util.io.pem.PemReader"
+                         "org.bouncycastle.util.io.pem.PemWriter"]
+                :bcutil []
+                :bcpkix ["org.bouncycastle.cert.X509CertificateHolder"
+                         "org.bouncycastle.cert.X509v3CertificateBuilder"
+                         "org.bouncycastle.cert.jcajce.JcaX509CertificateConverter"
+                         "org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder"
+                         "org.bouncycastle.cms.CMSSignedData"
+                         "org.bouncycastle.openssl.PEMDecryptorProvider"
+                         "org.bouncycastle.openssl.PEMEncryptedKeyPair"
+                         "org.bouncycastle.openssl.PEMKeyPair"
+                         "org.bouncycastle.openssl.PEMParser"
+                         "org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter"
+                         "org.bouncycastle.openssl.jcajce.JcaPEMWriter"
+                         "org.bouncycastle.openssl.jcajce.JcePEMDecryptorProviderBuilder"
+                         "org.bouncycastle.openssl.jcajce.JcePEMEncryptorBuilder"
+                         "org.bouncycastle.operator.ContentSigner"
+                         "org.bouncycastle.operator.OperatorException"
+                         "org.bouncycastle.operator.jcajce.JcaContentSignerBuilder"
+                         "org.bouncycastle.pkcs.PKCS10CertificationRequest"
+                         "org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder"]}
+ :static-closure-files {:tests {:bcprov 1085
+                                :bcutil 0
+                                :bcpkix 0}
+                        :certtool {:bcprov 1192
+                                   :bcutil 0
+                                   :bcpkix 0}
+                        :all {:bcprov 2114
+                              :bcutil 0
+                              :bcpkix 0}
+                        :ghidra-names {:bcprov 1040
+                                       :bcutil 38
+                                       :bcpkix 98}
+                        :program-certtool {:bcprov 1127
+                                           :bcutil 38
+                                           :bcpkix 98}
+                        :jar-files {:bcprov 2986
+                                    :bcutil 543
+                                    :bcpkix 775}}}

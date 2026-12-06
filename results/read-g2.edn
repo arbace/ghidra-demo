@@ -1,0 +1,29 @@
+;; G2's read (plan/G2.md §6.1, L10), by day 2026-11-17: bin/test-g2 plan's program (its :outside line dropped: the read needs no
+;; A8) read by Arbace's bin/java-project (branch h-g2-arbace 5f85d4c6b, from next 55e8c0ae7; javac's tool
+;; .tmp/gate-exe/javac-09cfb08baf2525092d6d with REPR_JAVA_STALE_OK=1; next's stage 0 as the tools' host) through
+;; bin/read-g1 --plan ... --modules hamcrest,Generic.test,DB.test --chunk 40 (the store's work/read-g2). :front: both trees'
+;; forms equal; :nread: the forms read without javac equal to javac's read; :classes: compiled by javac on Arbace (the
+;; class files compared with R1, ref/classes-g2-jdk26.edn: :classes-against-jdk below). hamcrest 2.2 with the demo's
+;; variant patches/hamcrest-2.2-javac.patch (plan/G2.md §10, GH21): without it javac on Arbace rejects 8 of its 80 files.
+;; Times in seconds, peaks in GiB (busybox time -v, the largest process).
+{:modules
+ [{:module "hamcrest" :files 80 :front {:equal 80 :s 11 :peak 0.81} :nread {:equal 80 :native 80 :fallbacks 0 :peak 0.83} :classes {:classes 107 :peak 0.46}}
+  {:module "Generic.test" :files 89 :front {:equal 89 :s 46 :peak 1.28} :nread {:equal 89 :native 89 :fallbacks 0 :peak 1.22} :classes {:classes 154 :peak 0.67}}
+  {:module "DB.test" :files 22 :front {:equal 22 :s 24 :peak 1.29} :nread {:equal 22 :native 22 :fallbacks 0 :peak 1.21} :classes {:classes 33 :peak 0.61}}]
+ :total {:files 191 :front-equal 191 :nread-equal 191 :fallbacks 0 :classes 294}
+ ;; R1 (ref/classes-g2-jdk26.edn, bin/ref-g2 compile, 2026-11-30) against javac on Arbace, 2026-12-06 (branch g2-hardening-1206):
+ ;; bin/compare-classes --ref ref/classes-g2-jdk26.edn over Arbace's bin/java-project classes of today's plan (bin/test-g2 plan:
+ ;; the libraries as sources, :jdk-extra java.xml and java.desktop) --only Utility,Generic,DB,Generic.test,DB.test, on n2-1205
+ ;; at be72842fb with javac's tool .tmp/javac-r2 (key 9ca3867c...), each compile at most 1.65 GiB (bcprov), 4 min 20 s in all:
+ ;; every class file's SHA-256 equal, none missing or extra; the controls (a byte changed, another set's files) fail. The
+ ;; 2026-11-17 compile above (work/read-g2/classes) gives the same 986 of 986.
+ :classes-against-jdk {:sets {"Utility" 93 "Generic" 583 "DB" 123 "Generic.test" 154 "DB.test" 33}
+                       :equal 986 :of 986 :missing 0 :extra 0 :controls :fail
+                       :arbace "be72842fb" :javac-tool-key "9ca3867c019561db2d887fd4f97e6c1dda1e7a5ad68a17cb0b36d7c70a699e16"
+                       :by "bin/compare-classes --ref ref/classes-g2-jdk26.edn"}
+ ;; the whole program read (bin/java-project read, no --only, --chunk 40, --no-classes; the store's work/read-g2-all): the 12
+ ;; modules, 2,078 files converted, 0 failed, each process at most 1.35 GiB (guava), 8 min; forms.all 2,223 files. A16: 25 of
+ ;; hamcrest-core 1.3's 38 classes shadowed by hamcrest 2.2's (WORK/classes.shadowed; the other 13 hamcrest-core's alone or
+ ;; equal), META-INF's DEPENDENCIES, LICENSE and NOTICE of log4j-core by log4j-api's (WORK/resources.shadowed)
+ :whole {:modules 12 :files 2078 :failed 0 :forms-all 2223 :peak 1.35 :classes-shadowed 25 :shadowed-module "hamcrest-core"
+         :resources-shadowed ["META-INF/DEPENDENCIES" "META-INF/LICENSE" "META-INF/NOTICE"]}}

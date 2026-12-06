@@ -1,0 +1,4 @@
+[
+  {"name": "java.util.concurrent.ThreadPoolExecutor", "fields": [{"name": "threadFactory"}]},
+  {"name": "java.util.concurrent.Executors$DefaultThreadFactory", "fields": [{"name": "poolNumber"}]}
+]

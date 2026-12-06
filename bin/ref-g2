@@ -1,0 +1,393 @@
+#!/bin/bash
+# bin/ref-g2 [--plan] [STEP...]: G2's reference on the JDK (plan/G2.md §4), the oracle tier: run by hand, never a check's
+# dependency; covered by the user's approval of 2026-11-10 (JDK runs of Ghidra for the references; GH19 (a)). G1's script's
+# functions (bin/ref-g1, sourced with REF_G1_LIB=1): the JDK, its options, javac_set, the compile class paths, ident. STEPs,
+# in order by default:
+#   compile   R1: javac over Utility, Generic and DB (G1's options, Gradle's compile class paths), then Generic's and DB's
+#             src/test/java against their main classes and Gradle's test class path (the module's main output and its
+#             api jars, then testImplementation's hamcrest 2.2, junit 4.13.2 and hamcrest-core 1.3, in that order):
+#             ref/classes-g2-jdk26.edn. About 1 GiB, a minute
+#   probes    the JDK's javac over bin/ref-g2.d/probes/ (two files reproducing what javac on Arbace rejects in hamcrest:
+#             plan/G2.md §10) and over hamcrest 2.2's and hamcrest-core 1.3's sources unpatched: each accepted or rejected,
+#             ref/javac-probes-jdk26.edn. Light
+#   junit     R2: each class of plan/tests-g2.classes in its own JVM (Gradle's forkEvery = 1) on a private copy of the tree
+#             whose modules hold the compiled classes and resources in Gradle's layout (build/classes/java/{main,test},
+#             build/resources/{main,test}), the class path those directories (plan/tests-g2.edn's java.class.path, made
+#             absolute) and the jars, with -Xlog:class+load,class+init a class; the listener RefJUnitG2 (its last line the
+#             modules the Application found): ref/junit-db-jdk26.edn, ref/junit-generic-jdk26.edn and the loaded classes
+#             ref/junit-closure-g2-jdk26.edn (A14's input); then SoftwareModeling's G2 subset
+#             (plan/tests-g2-softwaremodeling.classes, GH17 (a)) on G1's compile and class path (bin/ref-g1 junit's):
+#             ref/junit-softwaremodeling-g2-jdk26.edn. About 3.5 GiB a JVM (-Xmx3g), one at a time, 15-30 minutes
+#   controls  R3 (GH18 (a)): junit twice more into REF_G2_WORK/again1 and again2; a method whose result or stdout differs
+#             between the three is marked :flaky-jdk in the references (judged by neither side); the tree's written files
+#             the same each time; the crossed pairs and a tampered row must fail (bin/test-g2's judge over the references):
+#             ref/controls-g2-jdk26.edn
+# --plan: nothing run (no JDK started): prints each step's javac and JVM command lines with their class paths, and checks
+# the test runtime path's jars against Gradle's, derived apart from the tree's build.gradle files and pin/maven.edn's
+# :transitive (exit 1 on a difference).
+# Each JVM at most -Xmx3g, one at a time, each started only while MemAvailable >= REF_G2_MIN_GIB (16) GiB. Work trees:
+# REF_G2_WORK (default the store's work/g2; G1's compile for the SoftwareModeling subset under it, g1/); never committed.
+set -euo pipefail
+dry=
+if [ "${1:-}" = --plan ]; then dry=1; shift; fi
+REF_G1_LIB=1 . "$(dirname "$0")/ref-g1"
+[ -n "$dry" ] || { [ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g2: no JDK at $JDK_HOME" >&2; exit 1; }
+  v=$("$java" -version 2>&1 | sed -n '1s/^[^"]*"\([0-9]*\).*/\1/p')
+  [ "$v" = 26 ] || { echo "ref-g2: $JDK_HOME is Java $v, not 26" >&2; exit 1; }; }
+work=${REF_G2_WORK:-$ARBACE_GHIDRA_STORE/work/g2}
+min_gib=${REF_G2_MIN_GIB:-16}
+mkdir -p "$work" "$ref"
+work=$(cd "$work" && pwd)
+log() { echo "ref-g2: $*" >&2; }
+run() { if [ -n "$dry" ]; then printf '  %q' "$@"; echo; else "$@"; fi; }
+
+g2_modules=(Utility Generic DB)
+g2_tests=(Generic.test DB.test)
+fw=$src/Ghidra/Framework
+
+# cp_test W SET: Gradle's test compile and runtime class path of SET (M.test) in work tree W, as directories of W: its main
+# output, the upstream modules' outputs, their api jars (G1's tables), then testImplementation's jars
+cp_test() {
+  local W=$1 m=${2%.test} parts=() x c
+  for x in $(closure "$m"); do parts+=("$W/classes/$x" "$W/resources/$x"); done
+  for x in $(closure "$m"); do for c in ${api[$x]}; do parts+=("$(jar "$c")"); done; done
+  for c in $test_deps; do parts+=("$(jar "$c")"); done
+  local IFS=:; echo "${parts[*]}"
+}
+test_src() { echo "$fw/${1%.test}/src/test/java"; }
+
+step_compile() {
+  local W=$work m r f n
+  [ -n "$dry" ] || rm -rf "$W/classes" "$W/resources" "$W/javac"
+  for m in "${g2_modules[@]}"; do
+    log "javac: $m"
+    if [ -n "$dry" ]; then echo "  javac $m: -cp $(cp_compile "$W" "$m")"
+    else
+      javac_set "$W" "$m" "$W/classes/$m" "$(cp_compile "$W" "$m")" "$fw/$m/src/main/java"
+      mkdir -p "$W/resources/$m"; r=$fw/$m/src/main/resources; [ ! -d "$r" ] || cp -r "$r/." "$W/resources/$m/"
+    fi
+  done
+  for n in "${g2_tests[@]}"; do
+    log "javac: $n"
+    if [ -n "$dry" ]; then echo "  javac $n $(test_src "$n"): -cp $(cp_test "$W" "$n")"
+    else javac_set "$W" "$n" "$W/classes/$n" "$(cp_test "$W" "$n")" "$(test_src "$n")"; fi
+  done
+  [ -z "$dry" ] || return 0
+  f=$ref/classes-g2-jdk26.edn
+  {
+    echo ";; G2's reference R1 (plan/G2.md §4): javac (jdk26u's JDK 26) over Utility, Generic and DB with G1's options and Gradle's"
+    echo ";; compile class paths (ref/classes-jdk26.edn's for these three), then Generic's and DB's src/test/java against their main"
+    echo ";; output and Gradle's test class path (the api jars, then hamcrest 2.2, junit 4.13.2, hamcrest-core 1.3). One map a set:"
+    echo ";; its sources, its class files' SHA-256 each, javac's wall ms and peak RSS (KiB). Written by bin/ref-g2 compile, by hand."
+    echo "{:step :compile-g2"
+    ident $(for m in "${g2_modules[@]}"; do echo ${api[$m]} ${conly[$m]:-}; done | tr ' ' '\n' | awk 'NF && !s[$0]++') $(echo $test_deps)
+    echo " :javac-options [$(printf '"%s" ' "${javac_opts[@]}" | sed 's/ $//')]"
+    echo " :sets"
+    echo " ["
+    for n in "${g2_modules[@]}" "${g2_tests[@]}"; do
+      printf '  {:set "%s" :sources %d :classes %d :wall-ms %s :peak-rss-kib %s\n   :class-files\n   [\n' "$n" \
+        "$(wc -l < "$W/javac/$n.files")" "$(find "$W/classes/$n" -name '*.class' | wc -l)" "$(cat "$W/javac/$n.wall-ms")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$W/javac/$n.time")"
+      class_digests "$W/classes/$n"
+      echo "   ]}"
+    done
+    echo " ]}"
+  } > "$f"
+  log "compile: $f"
+}
+
+# --- probes: what the JDK's javac says of javac on Arbace's rejections -------------------------------------------------
+step_probes() {
+  local W=$work/probes p name st rows=() hj
+  [ -n "$dry" ] || { rm -rf "$W"; mkdir -p "$W"; }
+  for p in "$repo"/bin/ref-g2.d/probes/r/*.java hamcrest:org.hamcrest:hamcrest:2.2 hamcrest-core:org.hamcrest:hamcrest-core:1.3; do
+    case $p in
+      *.java) name=$(basename "$p" .java)
+        if [ -n "$dry" ]; then echo "  javac probe $name: ${javac_opts[*]} $p"; continue; fi
+        mkdir -p "$W/$name"; st=0
+        "$javac" -J-XX:-UsePerfData -J-Xmx512m "${javac_opts[@]}" -d "$W/$name" "$p" > "$W/$name.out" 2>&1 || st=$? ;;
+      *) name=${p%%:*}; hj=$(jar "${p#*:}"); hj=${hj%.jar}-sources.jar
+        if [ -n "$dry" ]; then echo "  javac probe $name: ${javac_opts[*]} (every file of $hj, unpatched)"; continue; fi
+        rm -rf "$W/$name.src"; mkdir -p "$W/$name.src" "$W/$name"; (cd "$W/$name.src" && unzip -q "$hj")
+        find "$W/$name.src" -name '*.java' ! -name module-info.java | LC_ALL=C sort > "$W/$name.files"; st=0
+        "$javac" -J-XX:-UsePerfData -J-Xmx1g "${javac_opts[@]}" -d "$W/$name" @"$W/$name.files" > "$W/$name.out" 2>&1 || st=$? ;;
+    esac
+    rows+=("$(printf '  {:probe "%s" :accepted %s :errors %d}' "$name" "$([ $st = 0 ] && echo true || echo false)" "$(grep -c ': error:' "$W/$name.out" || true)")")
+    log "probes: $name: $([ $st = 0 ] && echo accepted || echo rejected)"
+  done
+  [ -z "$dry" ] || return 0
+  {
+    echo ";; The JDK's javac (jdk26u's JDK 26, G1's options) over what javac on Arbace rejects (plan/G2.md §10): the two probes of"
+    echo ";; bin/ref-g2.d/probes/ and hamcrest 2.2's and hamcrest-core 1.3's sources unpatched. Accepted: the rejection is javac on"
+    echo ";; Arbace's (an Arbace bug, A22), and the variants patches/hamcrest-2.2-javac.patch and Arbace's hamcrest-core-1.3-javac.patch"
+    echo ";; stand in for its fix. Written by bin/ref-g2 probes, by hand."
+    echo "{:step :javac-probes"
+    ident
+    echo " :probes"
+    echo " ["
+    printf '%s\n' "${rows[@]}"
+    echo " ]}"
+  } > "$ref/javac-probes-jdk26.edn"
+}
+
+# --- R2: the runs ---------------------------------------------------------------------------------------------------
+g2_helpers() { # the listeners (RefJUnit, RefJUnitG2) compiled into W/helpers against junit and Utility's and Generic's classes
+  local W=$1
+  mkdir -p "$W/helpers"
+  run "$javac" -J-XX:-UsePerfData -J-Xmx512m -nowarn -d "$W/helpers" -cp "$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1):$W/classes/Utility:$W/classes/Generic" \
+    "$repo/bin/ref-g1.d/junit/RefJUnit.java" "$repo/bin/ref-g2.d/junit/RefJUnitG2.java"
+}
+# the in-tree class path entries (plan/tests-g2.edn's java.class.path, relative to junit-tmp) made absolute in tree T
+cp_entries() { sed -n 's/^ *:properties {"java.class.path" "\([^"]*\)".*/\1/p' "$repo/plan/tests-g2.edn" | tr ':' '\n' | sed "s|^\.\./junit-tree/[^/]*/|$1/|; s|^\\\$tree/|$1/|"; }
+# lay_out W T: W's classes and resources into tree T's modules, Gradle's layout
+lay_out() {
+  local W=$1 T=$2 m d
+  for m in "${g2_modules[@]}"; do
+    d=$T/Ghidra/Framework/$m/build; mkdir -p "$d/classes/java/main" "$d/resources/main"
+    cp -a "$W/classes/$m/." "$d/classes/java/main/"; [ ! -d "$W/resources/$m" ] || cp -a "$W/resources/$m/." "$d/resources/main/"
+  done
+  for m in "${g2_tests[@]}"; do
+    d=$T/Ghidra/Framework/${m%.test}/build; mkdir -p "$d/classes/java/test"
+    cp -a "$W/classes/$m/." "$d/classes/java/test/"
+    [ ! -d "$fw/${m%.test}/src/test/resources" ] || { mkdir -p "$d/resources/test"; cp -a "$fw/${m%.test}/src/test/resources/." "$d/resources/test/"; }
+  done
+}
+jvm_opts() { # jvm_opts TMP TREE CLASSLOG: bin/ref-g1 junit's options, machine.name ref-g2, the class logs
+  local tmp=$1 tree=$2 cl=$3
+  printf '%s\n' -Xmx3g -XX:-UsePerfData -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
+    "-Xlog:class+load=info,class+init=info:file=$cl" \
+    "-Dlog4j.configurationFile=$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml" \
+    -Dghidra.test.property.batch.mode=true -Dghidra.test.property.parallel.mode=false \
+    "-Dghidra.test.property.output.dir=$tmp/out" "-Dghidra.test.property.report.dir=$tmp/report" \
+    -DSystemUtilities.isTesting=true -Dmachine.name=ref-g2 "-Djava.io.tmpdir=$tmp" "-Duser.home=$tmp/home" \
+    "-Duser.data.dir=$tmp/home/.ghidra/.ghidra-ref-g2-Test" -Dcpu.core.override=8 -Djava.awt.headless=true \
+    -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en \
+    -Djdk.serialFilterFactory=ghidra.framework.remote.GhidraSerialFilterFactory \
+    --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.desktop/sun.awt=ALL-UNNAMED \
+    --add-opens=java.desktop/sun.swing=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED \
+    --add-opens=java.desktop/javax.swing=ALL-UNNAMED --add-opens=java.desktop/javax.swing.text=ALL-UNNAMED \
+    --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow
+}
+g2_runtime_jars() { # the jars of the test runtime path: the api jars of DB's closure, then testImplementation's
+  local x c
+  for x in $(closure DB); do for c in ${api[$x]}; do echo "$c"; done; done
+  for c in $test_deps; do echo "$c"; done
+}
+# g2_run W OUT LIST: each class of LIST in its own JVM (W's compile), one EDN line a method into OUT
+g2_run() {
+  local W=$1 out=$2 list=$3 tree=$1/junit-tree/$(basename "$src") tmp=$1/junit-tmp cp c t0 o
+  if [ -z "$dry" ]; then
+    rm -rf "$W/junit-tree" "$tmp"; mkdir -p "$W/junit-tree" "$tmp/home" "$W/junit-log"; cp -a "$src" "$W/junit-tree/"
+    lay_out "$W" "$tree"
+  fi
+  g2_helpers "$W"
+  cp=$W/helpers:$(cp_entries "$tree" | paste -sd: -):$(g2_runtime_jars | while read -r c; do jar "$c"; done | paste -sd: -)
+  [ -n "$dry" ] || : > "$out"
+  mapfile -t o < <(jvm_opts "$tmp" "$tree" "$W/junit-log/CLASS.classlog")
+  if [ -n "$dry" ]; then
+    echo "  java (one JVM a class of $(grep -c . "$list") in $list, in $tmp):"; printf '    %q\n' "${o[@]}"; echo "    -cp $cp RefJUnitG2 $out CLASS"
+    return 0
+  fi
+  while IFS= read -r c; do
+    wait_mem; t0=$(now_ms)
+    mapfile -t o < <(jvm_opts "$tmp" "$tree" "$W/junit-log/$c.classlog")
+    (cd "$tmp" && "$java" "${o[@]}" -cp "$cp" RefJUnitG2 "$out" "$c") > "$W/junit-log/$c.log" 2>&1 || log "junit: $c: the JVM exited non-zero"
+    echo "$c $(( $(now_ms) - t0 ))" >> "$W/junit-log/wall-ms"
+  done < <(grep . "$list")
+  if [ -n "$(find "$src" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" | head -1)" ]; then
+    log "junit: the pinned tree $src was written to"; return 1
+  fi
+  find "$tree" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" ! -path '*/build/*' | sed "s|^$tree/||" | LC_ALL=C sort > "$W/junit-tree.written"
+}
+# sm_run W OUT: SoftwareModeling's G2 subset as bin/ref-g1 junit runs G1's classes (G1's compile in W/g1, its class path),
+# with RefJUnitG2 and the class logs
+sm_run() {
+  local W1=$1/g1 out=$2 tree tmp cp c t0 o
+  tree=$W1/junit-tree/$(basename "$src"); tmp=$W1/junit-tmp
+  if [ -n "$dry" ]; then echo "  SoftwareModeling's subset: bin/ref-g1's compile_all into $W1, then as g2_run over plan/tests-g2-softwaremodeling.classes with bin/ref-g1 junit's class path"; return 0; fi
+  [ -d "$W1/classes/SoftwareModeling.test" ] || compile_all "$W1"
+  rm -rf "$W1/junit-tree" "$tmp"; mkdir -p "$W1/junit-tree" "$tmp/home" "$W1/junit-log"; cp -a "$src" "$W1/junit-tree/"
+  g2_helpers "$W1"
+  cp=$W1/helpers:$W1/classes/SoftwareModeling.test-slow:$W1/classes/SoftwareModeling.test:$tree/Ghidra/Framework/SoftwareModeling/src/test/resources:$(cp_runtime "$W1")
+  for c in $test_deps; do cp+=:$(jar "$c"); done
+  : > "$out"
+  while IFS= read -r c; do
+    wait_mem; t0=$(now_ms)
+    mapfile -t o < <(jvm_opts "$tmp" "$tree" "$W1/junit-log/$c.classlog")
+    (cd "$tmp" && "$java" "${o[@]}" -cp "$cp" RefJUnitG2 "$out" "$c") > "$W1/junit-log/$c.log" 2>&1 || log "junit: $c: the JVM exited non-zero"
+    echo "$c $(( $(now_ms) - t0 ))" >> "$W1/junit-log/wall-ms"
+  done < <(grep . "$repo/plan/tests-g2-softwaremodeling.classes")
+}
+is_db() { [ -f "$fw/DB/src/test/java/$(echo "${1%%\$*}" | tr . /).java" ]; }
+write_junit() { # write_junit LINES FILE WHAT CLASSES...: a reference file of the lines of those classes
+  local lines=$1 f=$2 what=$3 c; shift 3
+  {
+    echo ";; G2's reference R2 (plan/G2.md §4.2): JUnit 4.13.2 on the JDK over $what, one JVM a class (Gradle's forkEvery = 1),"
+    echo ";; bin/ref-g1 junit's JVM options, the class path Gradle's test runtime path with its directories in the private tree's"
+    echo ";; modules; the listener bin/ref-g2.d/junit/RefJUnitG2 (G1's RefJUnit, and a line a class naming the modules the"
+    echo ";; Application found). One map a method: its result and what it wrote to System.out (size, SHA-256); a row :flaky-jdk"
+    echo ";; varied over R3's runs. Written by bin/ref-g2 junit (controls: the marks), by hand."
+    echo "{:step :junit-g2"
+    ident $(g2_runtime_jars)
+    echo " :classes $#"
+    printf ' :methods %d\n' "$(for c in "$@"; do grep -F "{:class \"$c\" :method \"" "$lines"; done | wc -l)"
+    echo " :methods-run"
+    echo " ["
+    for c in "$@"; do grep -F "{:class \"$c\" " "$lines"; done | LC_ALL=C sort | sed 's/^/  /'
+    echo " ]}"
+  } > "$f"
+}
+closure_g2() { # the loaded and initialized classes of each run (-Xlog), one map a class: A14's input
+  python3 -I - "$@" <<'PY'
+import os, re, sys
+out, dirs = sys.argv[1], sys.argv[2:]
+rows = []
+for d in dirs:
+    for n in sorted(os.listdir(d)):
+        if not n.endswith('.classlog'): continue
+        loaded, inited = set(), set()
+        for l in open(os.path.join(d, n), encoding='utf-8', errors='replace'):
+            m = re.search(r'\[class,load\s*\] (\S+) source: ', l)
+            if m: loaded.add(re.sub(r'([/+])0x[0-9a-f]+', r'\g<1>0x*', m.group(1))); continue
+            m = re.search(r"\[class,init\s*\] (?:\d+ )?Initializing '([^']+)'", l)
+            if m: inited.add(re.sub(r'([./+])0x[0-9a-f]+', r'\g<1>0x*', m.group(1)).replace('/', '.'))
+        rows.append((n[:-len('.classlog')], sorted(loaded), sorted(inited)))
+q = lambda s: '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+with open(out, 'w') as f:
+    f.write(';; G2\'s reference R2\'s class logs (plan/G2.md §4.2): each test class\'s run, the classes the JDK loaded\n')
+    f.write(';; (-Xlog:class+load) and initialized (-Xlog:class+init), a hidden class\'s /0x... suffix masked: A14\'s input (the\n')
+    f.write(';; run-path ranking). Written by bin/ref-g2 junit, by hand.\n{:step :junit-closure-g2\n :runs\n [\n')
+    for c, l, i in rows:
+        f.write(' {:class %s :loaded-count %d :initialized-count %d\n  :loaded [%s]\n  :initialized [%s]}\n' % (q(c), len(l), len(i), ' '.join(map(q, l)), ' '.join(map(q, i))))
+    f.write(' ]}\n')
+PY
+}
+step_junit() {
+  local W=$work c db=() gen=()
+  [ -n "$dry" ] || [ -d "$W/classes/DB.test" ] || step_compile
+  [ -n "$dry" ] || rm -f "$W/junit-log/wall-ms"
+  g2_run "$W" "$W/junit.lines" "$repo/plan/tests-g2.classes"
+  sm_run "$W" "$W/junit-sm.lines"
+  [ -z "$dry" ] || return 0
+  while IFS= read -r c; do if is_db "$c"; then db+=("$c"); else gen+=("$c"); fi; done < <(grep . "$repo/plan/tests-g2.classes")
+  write_junit "$W/junit.lines" "$ref/junit-db-jdk26.edn" "DB's test classes (plan/tests-g2.classes)" "${db[@]}"
+  write_junit "$W/junit.lines" "$ref/junit-generic-jdk26.edn" "Generic's test classes (plan/tests-g2.classes)" "${gen[@]}"
+  mapfile -t c < <(grep . "$repo/plan/tests-g2-softwaremodeling.classes")
+  write_junit "$W/junit-sm.lines" "$ref/junit-softwaremodeling-g2-jdk26.edn" \
+    "SoftwareModeling's :generic-test classes that load no language (GH17 (a), plan/tests-g2-softwaremodeling.classes)" "${c[@]}"
+  closure_g2 "$ref/junit-closure-g2-jdk26.edn" "$W/junit-log" "$W/g1/junit-log"
+  log "junit: $(grep -c ':method "' "$W/junit.lines") + $(grep -c ':method "' "$W/junit-sm.lines") methods: $(cat "$W/junit.lines" "$W/junit-sm.lines" | grep -o ':result :[a-z-]*' | sort | uniq -c | tr '\n' ' ')"
+}
+
+# --- R3: the controls -----------------------------------------------------------------------------------------------
+step_controls() {
+  local W=$work i
+  if [ -n "$dry" ]; then echo "  controls: junit again into $W/again1 and $W/again2 (their own trees, the same compile), then the marks"; return 0; fi
+  for r in junit-db-jdk26.edn junit-generic-jdk26.edn junit-softwaremodeling-g2-jdk26.edn; do [ -f "$ref/$r" ] || step_junit; done
+  # REF_G2_NORERUN=1: the passes already made (W, again1, again2) are not run again; REF_G2_EXTRA_RUNS: more passes' work trees
+  # (each with its junit.lines, junit-sm.lines and junit-tree.written, as a pass of bin/ref-g2 junit leaves them), compared too
+  for i in 1 2; do
+    [ -z "${REF_G2_NORERUN:-}" ] || continue
+    mkdir -p "$W/again$i"; rm -rf "$W/again$i/classes" "$W/again$i/resources" "$W/again$i/g1"
+    cp -a "$W/classes" "$W/resources" "$W/again$i/"
+    mkdir -p "$W/again$i/g1"; cp -a "$W/g1/classes" "$W/again$i/g1/"
+    g2_run "$W/again$i" "$W/again$i/junit.lines" "$repo/plan/tests-g2.classes"
+    sm_run "$W/again$i" "$W/again$i/junit-sm.lines"
+  done
+  python3 -I - "$ref" "$W" ${REF_G2_EXTRA_RUNS:-} <<'PY'
+import os, re, sys
+ref, W, extra = sys.argv[1], sys.argv[2], sys.argv[3:]
+pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) ')
+def rows(f):
+    out = {}
+    for l in open(f, encoding='utf-8'):
+        m = pat.search(l)
+        if m: out[(m.group(1), m.group(2))] = l.strip()
+    return out
+dirs = (W, W + '/again1', W + '/again2') + tuple(extra)
+runs = [{**rows(os.path.join(d, 'junit.lines')), **rows(os.path.join(d, 'junit-sm.lines'))} for d in dirs]
+keys = set().union(*runs)
+flaky = sorted(k for k in keys if len({r.get(k) for r in runs}) > 1)
+for name in ('junit-db-jdk26.edn', 'junit-generic-jdk26.edn', 'junit-softwaremodeling-g2-jdk26.edn'):
+    p = os.path.join(ref, name); ls = open(p, encoding='utf-8').read().splitlines()
+    for i, l in enumerate(ls):
+        m = pat.search(l)
+        if m and (m.group(1), m.group(2)) in flaky:
+            ls[i] = re.sub(r':result :[a-z-]+', ':result :flaky-jdk', l)
+    open(p, 'w').write('\n'.join(ls) + '\n')
+written = [open(os.path.join(d, 'junit-tree.written')).read() for d in dirs]
+with open(os.path.join(ref, 'controls-g2-jdk26.edn'), 'w') as f:
+    f.write(';; G2\'s reference R3 (plan/G2.md §4.3, GH18 (a)): R2 %d times; a method whose row differs is :flaky-jdk in the\n' % len(dirs))
+    f.write(';; references; the tree\'s written files compared; the judge\'s controls (bin/test-g2 judge-selftest) over the references.\n')
+    f.write(';; Written by bin/ref-g2 controls, by hand.\n')
+    f.write('{:step :controls-g2 :passes %d :methods %d :flaky-jdk [%s] :tree-written-same %s}\n' % (len(dirs),
+        len(keys), ' '.join('"%s.%s"' % k for k in flaky), 'true' if len(set(written)) == 1 else 'false'))
+print('ref-g2 controls: %d methods, %d :flaky-jdk, the tree written the same: %s' % (len(keys), len(flaky), len(set(written)) == 1))
+PY
+  local r
+  for r in junit-db-jdk26.edn junit-generic-jdk26.edn junit-softwaremodeling-g2-jdk26.edn; do
+    TEST_G2_SELFTEST_REF=$ref/$r "$repo/bin/test-g2" judge-selftest || return 1
+  done
+}
+
+# --- --plan: the class path against Gradle's ------------------------------------------------------------------------
+gradle_check() {
+  python3 -I - "$src" "$repo/pin/maven.edn" <<PY
+import os, re, sys
+src, pin = sys.argv[1], sys.argv[2]
+fw = os.path.join(src, 'Ghidra', 'Framework')
+def gradle(m):
+    t = re.sub(r'/\*.*?\*/', '', open(os.path.join(fw, m, 'build.gradle')).read(), flags=re.S)
+    t = re.sub(r'//[^\n]*', '', t)
+    projs = re.findall(r"\bapi\s+project\(\s*'[:]([^']+)'\s*\)", t)
+    coords = re.findall(r'\bapi\s*\(?\s*"([^"]+:[^"]+:[^"]+)"', t)
+    # an exclude in a dependency's block applies to that dependency's transitive ones alone
+    excl = {}
+    for c, body in re.findall(r'\bapi\s*\(\s*"([^"]+)"\s*\)\s*\{(.*?)\}', t, re.S):
+        excl[c] = {g + ':' + a for g, a in re.findall(r"exclude\s+group:\s*'([^']+)',\s*module:\s*'([^']+)'", body)}
+    return projs, coords, excl
+pt = open(pin).read()
+trans = {}
+for m in re.finditer(r'\{:coord "([^"]+)" :role :transitive :modules \[([^\]]*)\]', pt):
+    for by in re.findall(r'"([^"]+)"', m.group(2)): trans.setdefault(by, []).append(m.group(1))
+def with_transitive(cs, excl):
+    out = []
+    todo = [(c, excl.get(c, set())) for c in cs]
+    while todo:
+        c, ex = todo.pop(0)
+        if c in out or ':'.join(c.split(':')[:2]) in ex: continue
+        out.append(c); todo += [(t, ex) for t in trans.get(c, [])]
+    return out
+seen, order, jars = set(), [], []
+def visit(m):
+    if m in seen: return
+    seen.add(m); p, cs, ex = gradle(m)
+    for x in p: visit(x)
+    order.append(m); jars.extend(with_transitive(cs, ex))
+visit('DB')
+jp = open(os.path.join(src, 'gradle', 'javaProject.gradle')).read()
+tests = re.findall(r'^\s*testImplementation\s+"([^"]+)"', jp, re.M)
+jars.extend(with_transitive(tests, {}))
+mine = """$(g2_runtime_jars)""".split()
+g = set(jars); r = set(mine)
+print('ref-g2 --plan: modules %s; Gradle test runtime path: %d jars, ref-g2: %d' % (' '.join(order), len(g), len(r)))
+for c in sorted(g - r): print('ref-g2 --plan: Gradle has, ref-g2 lacks: ' + c)
+for c in sorted(r - g): print('ref-g2 --plan: ref-g2 has, Gradle lacks: ' + c)
+tj = [c for c in mine if c.startswith(('org.hamcrest:', 'junit:'))]
+print('ref-g2 --plan: the test jars in order: ' + ' '.join(tj))
+ok = g == r and tj == ['org.hamcrest:hamcrest:2.2', 'junit:junit:4.13.2', 'org.hamcrest:hamcrest-core:1.3']
+print('ref-g2 --plan: the class path ' + ('equals Gradle\'s (as sets of jars; hamcrest 2.2 before hamcrest-core 1.3)' if ok else 'DIFFERS from Gradle\'s'))
+sys.exit(0 if ok else 1)
+PY
+}
+
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(compile probes junit controls)
+"$repo/bin/fetch-deps" --check >&2
+"$repo/bin/fetch-ghidra" --check >&2
+for s in "${steps[@]}"; do
+  case $s in
+    compile|probes|junit|controls) [ -z "$dry" ] || echo "ref-g2 --plan: $s"; "step_$s" ;;
+    *) echo "usage: bin/ref-g2 [--plan] [compile|probes|junit|controls]..." >&2; exit 2 ;;
+  esac
+done
+[ -z "$dry" ] || gradle_check

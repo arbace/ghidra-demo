@@ -1,0 +1,98 @@
+;; G2's tests (plan/G2.md §5): what the G2 test program takes of plan/softwaremodeling.edn and adds to it, which bin/test-g2 plan
+;; merges into the program's program.edn. Data only.
+;;
+;; - :keep-modules: the base plan's modules kept, DB's transitive :deps (unchanged, so the read's cache is G1's).
+;; - :main-class: bin/ref-g2.d/junit/RefJUnitG2, the reference's own listener (G1's RefJUnit, and a last line naming the modules
+;;   the Application found): RefJUnitG2 OUT CLASS, one EDN line a method into OUT; one run a class (Gradle's forkEvery = 1), the
+;;   classes plan/tests-g2.classes (bin/census-g2's: DB's and Generic's).
+;; - :properties: bin/ref-g2 junit's -D options (and refjunit.trace, the Go run's alone: RefJUnit's failure stacks on stderr, the
+;;   class's log, for the triage; not judged; and refjunit.diag.xml, round 3's: after ThreadedXmlParserTest, its bad XML parsed
+;;   again by bin/ref-g2.d/junit/ghidra/xml/RefJUnitXmlDiag, what hasNext() throws on stderr), absolute as there (job 7, 2026-12-05, G1's round 2 lesson: Ghidra's
+;;   ApplicationUtilities.getSystemPropertyFile refuses a relative path): bin/test-g2 plan writes $tmp as WORK/junit-tmp (the
+;;   run's working directory), $tree as the private copy of Ghidra's tree WORK/junit-tree/TOP (bin/test-g2 classpath), $work
+;;   as WORK. java.class.path names the Gradle layout's
+;;   directories inside the private tree's modules (build/classes/java/{test,main}, build/resources/{test,main}), so that
+;;   GhidraApplicationLayout and ClasspathFilter find the same modules as the reference, whose class path has the same
+;;   directories, filled (plan/G2.md §1.7, §4.2). One path for both sets: DB's test runtime path with Generic's test
+;;   classes (Generic's tests see DB's module too, on both sides; a decision of this plan, not Gradle's per-project path).
+;; - :replace: Generic's binary junit and hamcrest jars out (its compileOnly class path): JUnit and both hamcrests are
+;;   modules of sources (A10), which Generic depends on as its compileOnly does, hamcrest 2.2 first.
+;; - :add-modules: hamcrest 2.2 from its sources jar (with the demo's variant patches/hamcrest-2.2-javac.patch, a candidate for
+;;   the user's decision: plan/G2.md §10), before hamcrest-core 1.3 in the plan's order, as the reference's class
+;;   path has them (GH14 (a): a class of both is hamcrest 2.2's, Arbace's A16, WORK/classes.shadowed); JUnit 4.13.2 and
+;;   hamcrest-core 1.3 with Arbace's two variants (test/programs/junit4/patches/; JUnit compiled against hamcrest-core
+;;   1.3, as Maven resolves it); Generic's and DB's test sets; the listener.
+;; - bouncycastle (GH16 (a), plan/BC.md): Generic's three binary jars out, bcprov, bcutil and bcpkix 1.86 modules of sources in
+;;   their place (:add-module-files, plan/bc/modules.edn, made by bin/bc-roots), each cut by A3 from Ghidra's names and, for
+;;   bcprov, BouncyCastleProvider's $Mappings and service classes ghidra.net reaches on "BC", which the provider loads by
+;;   name: rooted for j2g by bcprov's resources, plan/bc/resources' native-image reflect-config.json (A6).
+;; - the libraries the JDK's runs load (plan/G2.md §11.4, bin/libs-g2): commons-lang3, commons-collections4, commons-io and jdom2 (GX4: jaxen cut, patches/jdom2-2.0.6.1-jaxen-cut.patch) as
+;;   modules of sources (plan/libs/modules.edn, G1's rule for guava), their binary jars out of Generic's :artifacts.
+;; - the test harness's deep reflection (job 7, 2026-12-05): ConcurrentQTest's tearDown reads ThreadPoolExecutor's private
+;;   threadFactory and Executors$DefaultThreadFactory's private static poolNumber by getDeclaredField, which the reference's JVM
+;;   allows by --add-opens=java.base/java.util.concurrent=ALL-UNNAMED (bin/ref-g2's jvm_opts). On Arbace a closed world lists a
+;;   JDK class's non-public field for reflection when the program's native-image metadata names it (Arbace's g2-job7-1205,
+;;   meta/metadata-fields): refjunit's resources plan/junit-g2/resources/META-INF/native-image/ghidra-g2-tests/reflect-config.json,
+;;   the --add-opens' counterpart, these two fields alone.
+;; - java.desktop (job 7's round 2, Arbace's A32): plan/desktop-g2.edn, the headless subset, after java.xml in :jdk-extra-from.
+;; - java.xml (GH13 (a), Arbace's A15): :jdk-extra-from names plan/xml-g2.edn, whose :java :jdk-extra (java.xml cut by A3 from
+;;   JAXP's factories, their default implementations and XInclude's handler, read from jdk26u at the platform's pin) the
+;;   program's :java takes; M2 (bin/read-xml-g2) reads the same cut alone.
+{:name "junitg2"
+ :main-class RefJUnitG2
+ :keep-modules ["log4j-api" "log4j-core" "guava" "Utility" "Generic" "DB"]
+ :classes "tests-g2.classes"
+ :properties {"java.class.path" "$tree/Ghidra/Framework/DB/build/classes/java/test:$tree/Ghidra/Framework/Generic/build/classes/java/test:$tree/Ghidra/Framework/Generic/build/resources/test:$tree/Ghidra/Framework/DB/build/classes/java/main:$tree/Ghidra/Framework/Generic/build/classes/java/main:$tree/Ghidra/Framework/Generic/build/resources/main:$tree/Ghidra/Framework/Utility/build/classes/java/main"
+              "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+              "ghidra.test.property.batch.mode" "true"
+              "ghidra.test.property.parallel.mode" "false"
+              "ghidra.test.property.output.dir" "$tmp/out"
+              "ghidra.test.property.report.dir" "$tmp/report"
+              "SystemUtilities.isTesting" "true"
+              "machine.name" "ref-g2"
+              "java.io.tmpdir" "$tmp"
+              "user.home" "$tmp/home"
+              "user.data.dir" "$tmp/home/.ghidra/.ghidra-ref-g2-Test"
+              "cpu.core.override" "8"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"
+              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"
+              "refjunit.trace" "true"
+              "refjunit.diag.xml" "true"}
+ ;; log4j-core depends on commons-lang3 (the user, 2026-12-05, from G2's round 2 on): its DatePatternConverter imports it, and
+ ;; without the dependency A3's cut left it out, and with it RollingFileAppender (job 7's logs: %d printed literally,
+ ;; "RollingFile CLASS_NOT_FOUND"; no judged row, the console goes to the real stdout)
+ :replace {"log4j-core" {:add-deps ["commons-lang3"]}
+            "Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"
+                                         "org.bouncycastle:bcpkix-jdk18on:1.86" "org.bouncycastle:bcprov-jdk18on:1.86"
+                                         "org.bouncycastle:bcutil-jdk18on:1.86"
+                                         "org.apache.commons:commons-lang3:3.20.0"
+                                         "org.apache.commons:commons-collections4:4.6.0"
+                                         "commons-io:commons-io:2.19.0" "org.jdom:jdom2:2.0.6.1"]
+                      :add-deps ["hamcrest" "junit" "bcprov" "bcpkix" "commons-lang3" "commons-collections4" "commons-io" "jdom2"]}}
+ :add-module-files ["bc/modules.edn" "libs/modules.edn"]
+ ;; :locations (G1's job 4, rounds 5-6, 2026-12-04/05): each Ghidra module's and test set's class-path entry located at the
+ ;; reference's java.class.path directory in the private tree, so the classes' class-file URLs name it (file:DIR/p/C.class, as
+ ;; on the JDK) and Application.getModuleForClass and the layout find the same modules; without them every class names the
+ ;; executable and G1's SolverTest failed (plan/G1.md §13).
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility/build/classes/java/main"
+             "Generic" "$tree/Ghidra/Framework/Generic/build/classes/java/main"
+             "DB" "$tree/Ghidra/Framework/DB/build/classes/java/main"
+             "Generic.test" "$tree/Ghidra/Framework/Generic/build/classes/java/test"
+             "DB.test" "$tree/Ghidra/Framework/DB/build/classes/java/test"}
+ :jdk-extra-from ["xml-g2.edn" "desktop-g2.edn"]
+ :add-modules
+ [{:name "hamcrest" :artifact "org.hamcrest:hamcrest:2.2"
+   :patches ["$repo/patches/hamcrest-2.2-javac.patch"]}
+  {:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
+   :patches ["$arbace/test/programs/junit4/patches/hamcrest-core-1.3-javac.patch"]}
+  {:name "junit" :artifact "junit:junit:4.13.2" :deps ["hamcrest-core"]
+   :patches ["$arbace/test/programs/junit4/patches/junit-4.13.2-jdk18.patch"]}
+  {:name "Generic.test" :src ["$ghidra/Ghidra/Framework/Generic/src/test/java"]
+   :resources ["$ghidra/Ghidra/Framework/Generic/src/test/resources"]
+   :deps ["Generic" "hamcrest" "junit"]}
+  {:name "DB.test" :src ["$ghidra/Ghidra/Framework/DB/src/test/java"] :deps ["DB" "hamcrest" "junit"]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g2.d/junit"] :deps ["junit" "log4j-api" "Generic"]
+   :resources ["$repo/plan/junit-g2/resources"]}]}

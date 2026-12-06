@@ -1,0 +1,23 @@
+;; G2's M4 (plan/G2.md §6.2; Arbace's A20, GH20 (a)): the sensitivity control's mutant record, for Arbace's
+;; bin/build-go --mutant plan/mutants/g2-fnv1a32-digest.edn over job 7's kept program (the round script's j2g output,
+;; junitg2-ROUND/j2g/prog; bin/arbace-go --build-program WORK/program --mutant FILE does the same for a program kept by
+;; ARBACE_PROGRAM_KEEP=1, programs/junitg2/j2g/prog).
+;; Target: generic.hash.FNV1a32MessageDigest's digest(byte[],int,int), which MessageDigest.digest() calls
+;; (AbstractMessageDigest.digest: digest(results, 0, digestLength)). In the pinned tree only FNV1a32MessageDigestFactory and
+;; generic.hash.FNV1a32MessageDigestTest name the class, and no class of DB's and Generic's tests names the factory, so the
+;; mutant must fail FNV1a32MessageDigestTest's three methods (testBasicValues, testLongEquivalence, testLongerRequests: each
+;; digests through it) and leave the other 96 classes' rows as the original program's: a narrow control (bin/test-g2
+;; mutant-judge).
+;; Confirmed against job 7's round 4 kept program (n2-1205's .tmp/night/junitg2-4/j2g/prog, j2g at n2 0e0931edf, 2026-12-06) by
+;; bin/test-g2 mutant-check (test/g2/mutant_check.ae: the build's read-mutant and apply-mutant over the package collected as the
+;; build collects it, no Go build): j2g's auto split put the class in arbace/jp_2 (J_generic_hash_FNV1a32MessageDigest.ae, one
+;; of the package's files); the method's receiver J2G-SPEC §4.4's J_generic_hash_FNV1a32MessageDigest_J, its name
+;; Digest_B1_I_I__I. :sha256 the declaration's digest there (apply-mutant's :before-sha256): another kept program (another
+;; split, another j2g) is refused by the build, and mutant-check says which package holds the class now.
+{:name "g2-fnv1a32-digest"
+ :package "arbace/jp_2"
+ :receiver "J_generic_hash_FNV1a32MessageDigest_J"
+ :func "Digest_B1_I_I__I"
+ :rewrite :panic
+ :sha256 "612ca1387356cfa399d903c8db6113909c12773308145ab99967ef8e0f95add3"
+ :why "FNV1a32MessageDigest.digest(byte[],int,int) panics: FNV1a32MessageDigestTest's three methods must fail, no other class's row changes"}

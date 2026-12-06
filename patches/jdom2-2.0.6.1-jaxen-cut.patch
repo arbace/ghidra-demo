@@ -1,0 +1,38 @@
+The demo's cut of jdom2 2.0.6.1 at JaxenXPathFactory (GX4: decided, the main session, 2026-12-03; plan/G2.md §11.7). jdom2's
+XPathFactory names JaxenXPathFactory directly (an import and `new JaxenXPathFactory()` in instance()), and JaxenXPathFactory names
+org.jaxen (jaxen:jaxen:1.2.0, optional in jdom2's POM, not pinned), so A3's cascade takes XPathFactory, then JDOMConstants (which
+imports XPathFactory for its javadoc), then the roots out. The JDK's runs never load JaxenXPathFactory (R2's lists: one jdom2 class,
+XMLReaderJDOMFactory). The default factory is named by its class name instead, which newInstance(String) loads as it does the
+property's (ReflectionConstructor): the same behaviour wherever jaxen is present; where it is not (this program), instance()'s
+default fails when called, as the JDK's jdom2 fails without jaxen on its class path, with the reflection constructor's exception
+instead of a NoClassDefFoundError. The jaxen package's three files are then not reached at all (A3 keeps 84 files, leaves none out). Applied by Arbace's
+bin/java-project (the module's :patches, -p1 over the unpacked sources).
+
+--- a/org/jdom2/xpath/XPathFactory.java
++++ b/org/jdom2/xpath/XPathFactory.java
+@@ -64,7 +64,6 @@
+ import org.jdom2.filter.Filters;
+ import org.jdom2.internal.ReflectionConstructor;
+ import org.jdom2.internal.SystemProperty;
+-import org.jdom2.xpath.jaxen.JaxenXPathFactory;
+ 
+ /**
+  * XPathFactory allows JDOM users to configure which XPath implementation to use
+@@ -111,7 +110,7 @@
+ 	 * The default mechanism will inspect the system property (only once)
+ 	 * {@link JDOMConstants#JDOM2_PROPERTY_XPATH_FACTORY} to determine what
+ 	 * class should be used for the XPathFactory. If that property is not set
+-	 * then JDOM will use the {@link JaxenXPathFactory}.
++	 * then JDOM will use the {@code org.jdom2.xpath.jaxen.JaxenXPathFactory}.
+ 	 * 
+ 	 * @return the default XPathFactory instance
+ 	 */
+@@ -120,7 +119,7 @@
+ 		if (ret != null) {
+ 			return ret;
+ 		}
+-		XPathFactory fac = DEFAULTFACTORY == null ? new JaxenXPathFactory()
++		XPathFactory fac = DEFAULTFACTORY == null ? newInstance("org.jdom2.xpath.jaxen.JaxenXPathFactory")
+ 				: newInstance(DEFAULTFACTORY);
+ 		if (defaultreference.compareAndSet(null, fac)) {
+ 			return fac;

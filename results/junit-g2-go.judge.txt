@@ -1,0 +1,5 @@
+test-g2 judge: the Application's modules: 97 of 97 classes as on the JDK
+test-g2 judge: 870 of 870 methods as on the JDK: 793 by result and stdout, 77 by result alone in the class :flaky-jdk (divergences.edn); 0 differ unclassed, 0 :flaky-jdk rows in no class, 0 bad class rows, 0 extra; 868 of 870 pass by JUnit on the judged side
+test-g2 judge: control (db.DBBufferTest.testCreatePutAndGet tampered in the reference): fails, as it must
+test-g2 judge: control (crossed pairs, each method against the next differing row): 0 of 2 pairs judged equal
+test-g2 judge: control (ghidra.util.prop.ObjectValueMapTest.testSerialization, class :flaky-jdk, its result made :pass on the judged side): fails, as it must
