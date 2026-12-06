@@ -1,0 +1,30 @@
+;; G2's job 8 (plan/G2.md §6.3, §11.3 item 2, GH17 (a)): SoftwareModeling's G2 subset (plan/tests-g2-softwaremodeling.classes, 43
+;; classes, 515 methods) on G1's test program, with G1's own 34 classes (377 methods) in the same run: no second test program.
+;; bin/test-g2 sm-plan reads this file. Data only.
+;;
+;; - :g1-commit: G1's test program as G1 proved it last, the demo's g1-job1-record-1206 (7e8bff4: job 4's round 6, 377 of 377,
+;;   plan/G1.md §13, and job 1's record), not g2a's copies of G1's files (g2a branched from G1 at 0fa796a, before job 4's rounds
+;;   2-6: G1's plan/softwaremodeling.edn with commons-lang3, commons-collections4 and commons-io as modules of sources,
+;;   plan/tests-g1.edn with the absolute path properties, :locations, msv's modules, java.xml's :jdk-extra and
+;;   :resource-shadow, and bin/test-g1's junit-cp symlink). sm-plan takes that commit's bin/, plan/, census/ and ref/ by git
+;;   archive into WORK/g1-repo and runs its bin/test-g1 plan (TEST_G1_WORK=WORK): the program as job 4's round 6 built it.
+;; - Then G2's changes, nothing else (G1's :properties unchanged, so its 377 are judged under the reference's options):
+;;   :name (the program's), :main-class RefJUnitG2 (G2's listener: G1's RefJUnit with the line a class naming the modules the
+;;   Application found, as ref/junit-softwaremodeling-g2-jdk26.edn was recorded; G1's judge reads only the method lines),
+;;   :refjunit (the listener module's :src, :deps and :resources replaced: RefJUnitG2 calls Generic's Application, the
+;;   resources are G2's native-image metadata of two private fields, the --add-opens' counterpart),
+;;   :add-properties (refjunit.trace: a failure's stack on stderr, the class log; the judged lines unchanged), and
+;;   :jdk-extra-from (their :java :jdk-extra lists appended to G1's own, java.xml's: A32's headless java.desktop, which
+;;   AbstractGenericTest's classes reach as G2's job 7 showed).
+;; - The subset's reference (bin/ref-g2 junit's sm_run) ran on G1's compile and class path with machine.name ref-g2; the program
+;;   keeps G1's ref-g1, which shows only in the class's first method's log lines, the rows ref/controls-g2-jdk26.edn marks
+;;   :flaky-jdk and the classes judge by result alone.
+{:name "junitg1x"
+ :g1-commit "7e8bff46baf73109308c2e3407341f6c1a2a2096"
+ :main-class RefJUnitG2
+ :refjunit {:src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g2.d/junit"]
+            :deps ["junit" "log4j-api" "Generic"]
+            :resources ["$repo/plan/junit-g2/resources"]}
+ :add-properties {"refjunit.trace" "true"}
+ :jdk-extra-from ["desktop-g2.edn"]
+ :classes "tests-g2-softwaremodeling.classes"}

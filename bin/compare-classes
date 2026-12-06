@@ -1,24 +1,27 @@
 #!/bin/bash
-# bin/compare-classes CLASSES [SET...]: the class files Arbace's javac on Arbace wrote (CLASSES/SET/, bin/read-g1
-# --check classes's WORK/classes) against the JDK's reference (ref/classes-jdk26.edn, bin/ref-g1 compile), set by set
-# (default every set of the reference that CLASSES has): each class file's SHA-256 equal, none missing or extra.
+# bin/compare-classes [--ref FILE] CLASSES [SET...]: the class files Arbace's javac on Arbace wrote (CLASSES/SET/, bin/read-g1
+# --check classes's WORK/classes) against the JDK's reference (default ref/classes-jdk26.edn, bin/ref-g1 compile; G2's test
+# sets: --ref ref/classes-g2-jdk26.edn, bin/ref-g2 compile's R1), set by set (default every set of the reference that CLASSES
+# has): each class file's SHA-256 equal, none missing or extra.
 # Writes nothing; prints a line a set and the differing paths (at most 20 a set). Exit 1 on any difference.
-#   bin/compare-classes --controls CLASSES   the negative controls, each of which must fail: Utility with one class
+#   bin/compare-classes [--ref FILE] --controls CLASSES
+#                                            the negative controls, each of which must fail: Utility with one class
 #                                            file changed by a byte, and DB's class files judged as Utility's
 #                                            (in a scratch copy under TMPDIR)
 set -euo pipefail
 export LC_ALL=C
 repo=$(cd "$(dirname "$0")/.." && pwd)
+ref=$repo/ref/classes-jdk26.edn
+if [ "${1:-}" = --ref ]; then ref=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift 2; fi
 if [ "${1:-}" = --controls ]; then
   c=${2:?usage: bin/compare-classes --controls CLASSES}; t=$(mktemp -d); st=0
-  cp -a "$c/Utility" "$t/Utility"; f=$(find "$t/Utility" -name '*.class' | LC_ALL=C sort | head -1); printf x >> "$f"
-  if "$0" "$t" Utility > "$t/1.log"; then echo "control PASSED (must fail): a changed class file"; st=1; else echo "control fails: a changed class file ($(head -1 "$t/1.log"))"; fi
+  cp -a "$c/Utility" "$t/Utility"; f=$(find "$t/Utility" -name '*.class' | LC_ALL=C sort | sed -n 1p); printf x >> "$f"
+  if "$0" --ref "$ref" "$t" Utility > "$t/1.log"; then echo "control PASSED (must fail): a changed class file"; st=1; else echo "control fails: a changed class file ($(head -1 "$t/1.log"))"; fi
   rm -rf "$t/Utility"; cp -a "$c/DB" "$t/Utility"
-  if "$0" "$t" Utility > "$t/2.log"; then echo "control PASSED (must fail): another set's class files"; st=1; else echo "control fails: another set's class files ($(head -1 "$t/2.log"))"; fi
+  if "$0" --ref "$ref" "$t" Utility > "$t/2.log"; then echo "control PASSED (must fail): another set's class files"; st=1; else echo "control fails: another set's class files ($(head -1 "$t/2.log"))"; fi
   rm -rf "$t"; exit $st
 fi
-classes=${1:?usage: bin/compare-classes CLASSES [SET...]}; shift
-ref=$repo/ref/classes-jdk26.edn
+classes=${1:?usage: bin/compare-classes [--ref FILE] CLASSES [SET...]}; shift
 sets=("$@")
 if [ ${#sets[@]} = 0 ]; then
   for s in $(sed -n 's/^  {:set "\([^"]*\)".*/\1/p' "$ref"); do [ ! -d "$classes/$s" ] || sets+=("$s"); done
