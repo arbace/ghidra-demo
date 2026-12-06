@@ -52,6 +52,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     analyzers, reflective and native sites, threads, the project's files, the tree's files read).
   - `plan/g4.edn` (with `plan/g4-roots/`) is the program, as additions to `plan/softwaremodeling.edn`; `bin/run-g4` builds,
     runs and judges it (written, not run); `plan/mutants/g4-pcodeop-tostring.edn` is its sensitivity control.
+  - `plan/G4-preflight.md`, `census/g4-preflight.edn`, made by `bin/preflight-g4` from a build's j2g report and the
+    reference's class-load logs: the classes the JDK's runs load that the build lacks, ranked by first load, with the
+    plan's `:roots-by` rules simulated over the release jars.
 
 - G3 (`plan/G3.md`): Ghidra's disassembler and p-code over Arbace's own objects.
   - `census/g3.edn`, made by `bin/census-g3` (static, with G1's machinery, plus the JDK run's closure).
