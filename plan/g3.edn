@@ -55,7 +55,13 @@
               "user.country" "US"
               "user.language" "en"}
  :replace {"SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
-                               :add-deps ["msv" "xsdlib" "isorelax"]}}
+                               :add-deps ["msv" "xsdlib" "isorelax"]}
+           ;; the two libraries Generic holds as binary jars that the JDK's runs load a class of (work/g3/ref/run1's class
+           ;; logs: commons-io's FilenameUtils, from SleighLanguageFile.fromSlaFilename; jdom2's XMLReaderJDOMFactory): modules
+           ;; of sources, as G4's plan has them (G3's second run, 2026-12-05: "class org.apache.commons.io.FilenameUtils is
+           ;; outside the closed world", the provider's initialization failed, no language)
+           "Generic" {:remove-artifacts ["commons-io:commons-io:2.19.0" "org.jdom:jdom2:2.0.6.1"]
+                      :add-deps ["commons-io" "jdom2"]}}
  :add-modules
  [{:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar
    :deps ["xsdlib" "isorelax" "relaxngDatatype"]
@@ -63,6 +69,11 @@
   {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar :closure {:optional ["**"]}}
   {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"]}}
   {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
+  ;; jdom2 with the patch of G4's plan (the user's decision of 2026-12-05: XPathFactory makes JaxenXPathFactory by reflection)
+  {:name "jdom2" :artifact "org.jdom:jdom2:2.0.6.1" :resources :jar :patches ["$repo/patches/jdom2-2.0.6.1-xpath.patch"]
+   :closure {:optional ["**"] :roots ["org.jdom2.input.sax.XMLReaderJDOMFactory"]}}
+  {:name "commons-io" :artifact "commons-io:commons-io:2.19.0" :resources :jar
+   :closure {:optional ["**"] :roots ["org.apache.commons.io.FilenameUtils"]}}
   {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
  :resource-shadow ["version.properties"]
  :locations {"Utility" "$tree/Ghidra/Framework/Utility/lib/Utility.jar"
