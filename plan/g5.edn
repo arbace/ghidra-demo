@@ -1,0 +1,37 @@
+;; G5's build plan (plan/G5.md §5): G4's program (plan/g4.edn over plan/softwaremodeling.edn, merged by bin/run-g4 plan) with
+;; the Decompiler module and the demo's G5 launcher and export, for Arbace's bin/java-project and bin/arbace-go --build-program.
+;; Data only. bin/run-g5 plan makes G4's program.edn first (bin/run-g4's plan step, its work G5's), then applies this, and
+;; only as follows:
+;; - :name and :main-class replace G4's;
+;; - :class-path-append: appended to the properties' java.class.path (the release tree's jars, as GhidraLauncher names them);
+;; - :replace NAME {...}: module NAME's keys replaced (here the demo's module: G4Headless out, G5Headless and G5Export in);
+;; - :add-modules-before NAME [...]: modules inserted before module NAME (each after its deps);
+;; - :locations NAME PATH: as plan/g4.edn's ($tree the run's private release tree, made absolute);
+;; - :census: the classes the JDK's release-mode runs loaded beyond G4's (census/g5.edn's :new :named, bin/ref-g5 census),
+;;   checked by bin/run-g5 plan, not added: each named Ghidra class must be a source of one of the program's modules; each
+;;   java.base class must be in Arbace's JDK forms (jdk/forms, an anonymous class by its outer class) or in
+;;   :jdk-not-in-go-build with the reason. The roots are G4's plan's (:roots :entry :prune true, Arbace's A30, since g4a's
+;;   7a524b4): the entry G5Headless (G5Export, DecompInterface and what their code names), A28's :roots-by (the Decompiler
+;;   module's DecompilerInitializer by Generic's Initializer suffix, its three analyzers by Base's Analyzer suffix) and the
+;;   classes their forms name; plan/G5-preflight.md §1 finds every census class of the module reached that way.
+;;
+;; DecompilerDependent is left out, as from the reference (the user's decision (a) of 2026-12-05, plan/G5.md §6).
+;; The Decompiler module's build.gradle: api Base and SoftwareModeling, no jar; its resources are images (Decompiler's help
+;; and plugin icons); its data/ (decompiler.theme.properties) and os/linux_x86_64/decompile come from the release tree
+;; (bin/run-g5 tree: a copy of bin/ref-g5's, with the pinned executable, checked against pin/decompile-g5.edn).
+{:name "analyzeg5"
+ :main-class G5Headless
+ :class-path-append ["../../tree/ghidra/Ghidra/Features/Decompiler/lib/Decompiler.jar"]
+ :replace {"g4demo" {:name "g5demo"
+                     :src ["$repo/bin/ref-g4.d/export" "$repo/bin/ref-g5.d/export" "$repo/bin/ref-g5.d/launch"]
+                     :deps ["x86" "Base" "Decompiler"]}}
+ :add-modules-before {"g4demo" [{:name "Decompiler" :src ["$ghidra/Ghidra/Features/Decompiler/src/main/java"]
+                                 :resources ["$ghidra/Ghidra/Features/Decompiler/src/main/resources"]
+                                 :deps ["Base" "SoftwareModeling"]}]}
+ :locations {"Decompiler" "$tree/Ghidra/Features/Decompiler/lib/Decompiler.jar"}
+ :census "census/g5.edn"
+ ;; java.base classes the JDK loads on the decompiler's path that the Go build does not have, by design
+ :jdk-not-in-go-build {"jdk.internal.event.ProcessStartEvent"
+                       "a JFR event: overlay/jdk/variants/ProcessBuilder.ae's start records none (jdk.internal.event is not in the Go build)"
+                       "java.lang.StackTraceElement$HashedModules"
+                       "StackTraceElement is jrt's own Go (go/arbace/jrt); the JDK's cache of hashed modules for stack traces has no use there"}}

@@ -1,0 +1,60 @@
+#!/bin/bash
+# bin/elf-g4 [--record]: G4's inputs, Arbace's AX4 static ELFs (plan/G4.md §1): six of Arbace's run tests (test/asm/run/, their
+# own verdicts in their headers) assembled and linked by Arbace's x86-64 assembler and linker (arbace.asm.link's build, what
+# `bin/repr-asm run-check` runs; no host assembler or linker) into the store's work/g4-elf, then checked against pin/elf-g4.edn
+# (--record: the pin written from this build, with Arbace's commit and the sources' digests). Light: one Arbace process, ~15 s,
+# under 1 GiB. ARBACE: the Arbace checkout (default /root/arbace); its stage 0 hosts the tools (ARBACE_HOST_EXE, default
+# ARBACE/target/seed/amd64/arbace). The pin, not this script, is what bin/ref-g4 and bin/run-g4 read.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+A=${ARBACE:-/root/arbace}
+export ARBACE_HOST_EXE=${ARBACE_HOST_EXE:-$A/target/seed/amd64/arbace}
+out=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
+musl=${REPR_ASM_SRC:-$A/.tmp/asm/src}/musl-1.2.6
+names=(p4-hello calls loop-sum two-objects musl-string data-bss)
+pin=$repo/pin/elf-g4.edn
+record=; [ "${1:-}" = --record ] && record=1
+rm -rf "$out"; mkdir -p "$out"
+for n in "${names[@]}"; do printf '%s\t%s\n' "$n" "$A/test/asm/run/$n.s"; done > "$out/list.tsv"
+(cd "$A" && REPR_ASM_TABLE=$A/asm/amd64/table.edn bash -c 'root=$PWD; . bin/lib/tmpdir.bash; . bin/lib/tools.bash; arbace_tool -m arbace.asm.link build "$@"' _ \
+  "$out/list.tsv" "$out" "$musl" amd64) >&2
+for n in "${names[@]}"; do grep -q "^$n	built" "$out/build.tsv" || { echo "elf-g4: $n not built ($out/build.tsv)" >&2; exit 1; }; done
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+srcs() { # the test's sources: its own file and the ones its header names (with:, before:)
+  local f=$A/test/asm/run/$1.s w
+  echo "test/asm/run/$1.s"
+  for w in $(sed -n 's/^# \(with\|before\): *//p' "$f"); do
+    case $w in musl:*) echo "musl-1.2.6/${w#musl:}" ;; *) echo "test/asm/run/$w" ;; esac
+  done
+}
+if [ -n "$record" ]; then
+  commit=$(git -C "$A" rev-parse HEAD)
+  {
+    echo ";; G4's inputs (plan/G4.md §1): Arbace's AX4 static ELFs, x86-64 Linux ET_EXEC, freestanding (no libc), made by bin/elf-g4 with"
+    echo ";; Arbace's own assembler and linker (arbace.asm.amd64.obj, arbace.asm.link; doc/asm/AMD64-SURVEY.md \"As built: AX4\") from six"
+    echo ";; of Arbace's run tests, each with its own verdict (exit status and stdout, from its header). Two builds give the same bytes."
+    echo ";; :sources are relative to the Arbace checkout (musl's to its pinned musl 1.2.6 tarball's tree). Written by bin/elf-g4 --record."
+    printf '{:arbace-commit "%s"\n :made-by "arbace.asm.link build (bin/repr-asm run-check'"'"'s), stage 0 %s"\n :elfs\n [\n' "$commit" "$(sha "$ARBACE_HOST_EXE" | cut -c1-16)"
+    for n in "${names[@]}"; do
+      IFS=$'\t' read -r _ ex so < <(grep "^$n	" "$out/want.tsv")
+      printf '  {:name "%s" :bytes %d :sha256 "%s" :exit %s :stdout-hex "%s"\n   :sources [' "$n" "$(stat -c %s "$out/$n")" "$(sha "$out/$n")" "$ex" "$so"
+      first=1
+      while read -r s; do
+        case $s in musl-1.2.6/*) p=$musl/${s#musl-1.2.6/} ;; *) p=$A/$s ;; esac
+        [ $first = 1 ] || printf ' '; first=0
+        printf '{:path "%s" :sha256 "%s"}' "$s" "$(sha "$p")"
+      done < <(srcs "$n")
+      printf ']}\n'
+    done
+    echo " ]}"
+  } > "$pin"
+  echo "elf-g4: recorded $pin" >&2
+fi
+bad=0
+for n in "${names[@]}"; do
+  want=$(sed -n "s/^ *{:name \"$n\" .*:sha256 \"\([0-9a-f]*\)\".*/\1/p" "$pin")
+  [ "$want" = "$(sha "$out/$n")" ] || { echo "elf-g4: $n differs from $pin" >&2; bad=1; }
+done
+[ $bad = 0 ] && echo "elf-g4: ${#names[@]} ELFs in $out as pinned" >&2
+exit $bad

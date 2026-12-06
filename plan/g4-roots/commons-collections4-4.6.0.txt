@@ -1,0 +1,38 @@
+# the classes of commons-collections4-4.6.0.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.apache.commons.collections4.BoundedMap
+org.apache.commons.collections4.CollectionUtils
+org.apache.commons.collections4.Factory
+org.apache.commons.collections4.Get
+org.apache.commons.collections4.IterableGet
+org.apache.commons.collections4.IterableMap
+org.apache.commons.collections4.IteratorUtils
+org.apache.commons.collections4.KeyValue
+org.apache.commons.collections4.MapIterator
+org.apache.commons.collections4.OrderedIterator
+org.apache.commons.collections4.OrderedMap
+org.apache.commons.collections4.OrderedMapIterator
+org.apache.commons.collections4.Put
+org.apache.commons.collections4.ResettableIterator
+org.apache.commons.collections4.ResettableListIterator
+org.apache.commons.collections4.Transformer
+org.apache.commons.collections4.Unmodifiable
+org.apache.commons.collections4.functors.FactoryTransformer
+org.apache.commons.collections4.iterators.AbstractEmptyIterator
+org.apache.commons.collections4.iterators.AbstractEmptyMapIterator
+org.apache.commons.collections4.iterators.EmptyIterator
+org.apache.commons.collections4.iterators.EmptyListIterator
+org.apache.commons.collections4.iterators.EmptyMapIterator
+org.apache.commons.collections4.iterators.EmptyOrderedIterator
+org.apache.commons.collections4.iterators.EmptyOrderedMapIterator
+org.apache.commons.collections4.iterators.UnmodifiableIterator
+org.apache.commons.collections4.map.AbstractHashedMap
+org.apache.commons.collections4.map.AbstractIterableMap
+org.apache.commons.collections4.map.AbstractLinkedMap
+org.apache.commons.collections4.map.AbstractMapDecorator
+org.apache.commons.collections4.map.AbstractReferenceMap
+org.apache.commons.collections4.map.HashedMap
+org.apache.commons.collections4.map.LRUMap
+org.apache.commons.collections4.map.LazyMap
+org.apache.commons.collections4.map.ReferenceMap

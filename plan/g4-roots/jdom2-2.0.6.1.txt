@@ -1,0 +1,39 @@
+# the classes of jdom2-2.0.6.1.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.jdom2.Attribute
+org.jdom2.AttributeList
+org.jdom2.AttributeType
+org.jdom2.CDATA
+org.jdom2.CloneBase
+org.jdom2.Content
+org.jdom2.ContentList
+org.jdom2.DataConversionException
+org.jdom2.DocType
+org.jdom2.Element
+org.jdom2.IllegalAddException
+org.jdom2.IllegalDataException
+org.jdom2.IllegalNameException
+org.jdom2.JDOMException
+org.jdom2.Namespace
+org.jdom2.NamespaceAware
+org.jdom2.Parent
+org.jdom2.Text
+org.jdom2.Verifier
+org.jdom2.filter.Filter
+org.jdom2.input.sax.XMLReaderJDOMFactory
+org.jdom2.internal.ArrayCopy
+org.jdom2.internal.SystemProperty
+org.jdom2.output.EscapeStrategy
+org.jdom2.output.Format
+org.jdom2.output.LineSeparator
+org.jdom2.output.XMLOutputter
+org.jdom2.output.support.AbstractFormattedWalker
+org.jdom2.output.support.AbstractOutputProcessor
+org.jdom2.output.support.AbstractXMLOutputProcessor
+org.jdom2.output.support.FormatStack
+org.jdom2.output.support.Walker
+org.jdom2.output.support.WalkerNORMALIZE
+org.jdom2.output.support.XMLOutputProcessor
+org.jdom2.util.IteratorIterable
+org.jdom2.util.NamespaceStack

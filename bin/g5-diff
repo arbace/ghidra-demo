@@ -1,0 +1,399 @@
+#!/bin/bash
+# bin/g5-diff [OPTIONS] REF RUN: G5's judging helper (plan/G5-judging.md). Compares two of G5Export's outputs and prints, for
+# each pair that differs, its first real difference. REF and RUN are two output directories (DIR/NAME.{export,meta,
+# decompile}.edn and DIR/reopen/NAME.{export,meta,decompile}.edn, each pair in turn; NAME from REF's files) or two files of
+# one kind. REF is the JDK's (the store's work/g5/ref/analyze/release/out), RUN the Go build's (work/run-g5/runs/out).
+#   NAME.export.edn and NAME.meta.edn (G4Export's) go to bin/g4-diff, file by file: the section, the item, the fields.
+#   NAME.decompile.edn (G5Export's C) is compared here: the program line (:sha256 the input's digest, :open), the functions by
+#   entry (only in REF, only in RUN), then in each function its header's fields (:completed :valid :timed-out
+#   :failed-to-start :error :signature) and its C: the first line that differs (its number in the function and in the file,
+#   its part: prototype, declarations, body, a warning comment), the first token that differs and its kind (a generated
+#   name and its uniq number, a program symbol, a type, an integer or float constant, punctuation, indentation), the same
+#   lines in another order, a missing or extra line; and where to look (plan/G5-judging.md §3, §4).
+# The judged files are the export, the reopened export, the C, the reopened C and the meta (bin/run-g5 judge); the reopened
+# meta (whose analyzer lists are empty: no analysis on reopen) is compared too, marked "not judged".
+# OPTIONS:
+#   --all              every difference of each pair, not only the first (bin/g4-diff --all; every function of the C)
+#   --ignore S,S...    leave these sections out: bin/g4-diff's (:memory, :instructions ...), and :c (the decompiled C),
+#                      :c-header (the functions' header fields), :c-body (the functions' C lines)
+#   --dev-meta         bin/g4-diff's: drop the development mode's extension points (to hold run1/run2 to the release meta)
+#   --threads          also NAME.threads.txt (information only, never judged)
+#   --self-test DIR    the helper's own controls over a reference output directory (crafted changes it must catch, each
+#                      found where it was made; DIR against itself shows nothing); exit 0 when all hold
+# No normalisation of the C: the JDK's knob runs (plan/G5-judging.md §2) found no benign variation in it, so every
+# difference there is real until triaged. Exit: 0 no difference, 1 a difference, 2 usage.
+set -euo pipefail
+G4DIFF=$(cd "$(dirname "$0")" && pwd)/g4-diff
+export G4DIFF
+exec python3 -I - "$@" <<'PY'
+import difflib, os, re, shutil, subprocess, sys, tempfile, io, contextlib
+
+G4DIFF = os.environ['G4DIFF']
+HINT_C = {
+    'program': 'the program line: :sha256 is the input ELF\'s digest (the wrong ELF, or getExecutableSHA256: jrt MessageDigest); :open false is DecompInterface.openProgram failing (the decompiler not started: Application.getOSFile, Runtime.exec, the pipes; :open-message has its words)',
+    'missing-function': 'a function the export also lacks or has elsewhere: look at the export\'s :functions first (the C follows the analysis)',
+    'completed': 'a decompile that did not complete: :timed-out (the 60 s GTimer: a stalled pipe, a slow or blocked reader), :failed-to-start (exec, the executable, its shared libraries), :error (the decompiler\'s own message, or "Decompiler process died": EOF on its stdout)',
+    'signature': 'the prototype: the function\'s name, calling convention and parameters as the program holds them (the export\'s :functions, Call Convention ID\'s result) and as the decompiler re-derives them',
+    'prototype': 'the prototype line: as :signature',
+    'declaration': 'the local declarations: a variable\'s type (the data types sent through DecompileCallback: the program\'s DataTypeManager, the .gdt archive) or its name',
+    'warning': 'a decompiler warning comment: a flow it could not follow (an instruction or byte the Java side answered differently: getBytes, getPcode packed)',
+    'body': 'the statements: the p-code the Java side sends (instructions, flows, injects), the symbols and references it answers, the decompiler\'s options (DecompileOptions.encode)',
+    'generated': 'a generated name\'s uniq number (uVarN, param_N, local_X): the decompiler numbers variables in its own order, so a different number is a different set or order of varnodes, i.e. different input p-code or symbols: look for the first structural difference (an earlier line, a declaration)',
+    'symbol': 'a name from the program (FUN_, DAT_, LAB_, s_, PTR_, a symbol): the Java side\'s answer to getSymbol/getMappedSymbols (the export\'s :symbols at that address)',
+    'type': 'a type name: a data type sent by the Java side (DataTypeManager, the archive) or the decompiler\'s core types (registerProgram\'s coretypes)',
+    'integer': 'an integer constant: a byte answered by getBytes (the export\'s :memory :sha256), a register value (getTrackedRegisters), an address (the image base)',
+    'float': 'a float constant: printed by the decompiler (C++, its FloatFormat), not by Java: the bytes behind it differ, or the cspec/pspec float formats sent differ',
+    'string': 'a string literal: getStringData\'s answer (the Java side decodes the bytes with the program\'s charset: jrt\'s charsets)',
+    'punct': 'the expression\'s shape: the decompiler produced different code (input p-code or options)',
+    'indent': 'indentation only: the decompiler\'s break tokens and ClangLine indent (DecompileOptions\' indent width) or PrettyPrinter.INDENT_STRING',
+    'order': 'the same lines in another order: the decompiler\'s output order is deterministic for one input; an order change is an input difference (symbols or types sent in another order: a Java Map/Set iteration on the callback path)',
+}
+GEN = re.compile(r'^(?:[a-z]{1,3}Var\d+|[a-z]{1,3}Stack_[0-9a-f]+|local_[0-9a-f]+(?:_[0-9a-f]+)?|param_\d+|in_[A-Za-z0-9_]+|extraout_[A-Za-z0-9_]+|unaff_[A-Za-z0-9_]+|in_stack_[0-9a-f]+|stack0x[0-9a-f]+|UNRECOVERED_JUMPTABLE(?:_\d+)?|CONCAT\d+|SUB\d+|ZEXT\d+|SEXT\d+)$')
+SYM = re.compile(r'^(?:FUN|DAT|LAB|PTR|s|u|switchD|caseD|thunk_FUN|SUB|_DAT|EXT_FUN)_[0-9A-Za-z_]+$')
+TYPES = {'void', 'char', 'short', 'int', 'long', 'float', 'double', 'bool', 'byte', 'word', 'dword', 'qword', 'uchar', 'ushort',
+         'uint', 'ulong', 'longlong', 'ulonglong', 'code', 'undefined', 'undefined1', 'undefined2', 'undefined3', 'undefined4',
+         'undefined5', 'undefined6', 'undefined7', 'undefined8', 'undefined16', 'float10', 'wchar_t', 'char16_t', 'char32_t',
+         'unsigned', 'signed', 'size_t', 'string', 'pointer'}
+TOK = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|0x[0-9a-fA-F]+|\d+\.\d*(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+|\d+|[A-Za-z_]\w*|\s+|.')
+
+def die(msg):
+    print('g5-diff: ' + msg, file=sys.stderr); sys.exit(2)
+
+def unq(s):
+    """an EDN string's text"""
+    if not (s.startswith('"') and s.endswith('"')): return s
+    return re.sub(r'\\u([0-9a-fA-F]{4})|\\(.)', lambda m: chr(int(m.group(1), 16)) if m.group(1) else {'n': '\n', 't': '\t'}.get(m.group(2), m.group(2)), s[1:-1])
+
+def head_fields(line):
+    out, i, s = [], 0, line.strip().lstrip('{')
+    rx = re.compile(r'\s*(:[a-z0-9-]+)\s+("(?:\\.|[^"\\])*"|[^\s{}\[\]]+)')
+    for m in rx.finditer(s):
+        out.append((m.group(1), m.group(2)))
+    return out
+
+def parse_c(text):
+    """(program-line, [function]) of a NAME.decompile.edn; a function: dict(entry, name, head line no, fields, c [(lineno, text)])"""
+    lines = text.split('\n')
+    prog, fns, cur = None, [], None
+    for no, l in enumerate(lines, 1):
+        if l.startswith('{:program '):
+            prog = (no, l)
+        elif l.startswith('  {:entry '):
+            f = dict(head_fields(l))
+            cur = dict(entry=unq(f.get(':entry', '?')), name=unq(f.get(':name', '?')), no=no, line=l, fields=head_fields(l), c=[])
+            fns.append(cur)
+        elif l.startswith('    "') and cur is not None:
+            cur['c'].append((no, unq(l.strip())))
+    return prog, fns
+
+def part_of(fn, k):
+    """the part of the k-th C line of fn: prototype, declaration, body, warning"""
+    c = [t for _, t in fn['c']]
+    t = c[k]
+    if '/* WARNING' in t: return 'warning'
+    try: ob = c.index('{')
+    except ValueError: ob = len(c)
+    if k < ob: return 'prototype' if t.strip() else 'prototype'
+    if k == ob: return 'body'
+    # declarations: after '{' until the first indent-only or empty line
+    j = ob + 1
+    while j < len(c) and c[j].strip(): j += 1
+    return 'declaration' if k < j else 'body'
+
+def tok_kind(a, b):
+    def k(t):
+        if t is None: return None
+        if t.isspace(): return 'indent'
+        if t.startswith('"') or t.startswith("'"): return 'string'
+        if re.match(r'^\d+\.\d*|^\d+[eE]', t): return 'float'
+        if re.match(r'^(0x[0-9a-fA-F]+|\d+)$', t): return 'integer'
+        if GEN.match(t): return 'generated'
+        if t in TYPES or t.startswith('undefined'): return 'type'
+        if SYM.match(t): return 'symbol'
+        if re.match(r'^[A-Za-z_]\w*$', t): return 'symbol'
+        return 'punct'
+    ka, kb = k(a), k(b)
+    if ka == kb or kb is None: return ka
+    if ka is None: return kb
+    if 'float' in (ka, kb): return 'float'
+    if 'generated' in (ka, kb) and ka in ('generated', 'symbol') and kb in ('generated', 'symbol'): return 'generated'
+    return ka
+
+def first_token_diff(la, lb):
+    ta, tb = TOK.findall(la), TOK.findall(lb)
+    i = 0
+    while i < min(len(ta), len(tb)) and ta[i] == tb[i]: i += 1
+    a = ta[i] if i < len(ta) else None; b = tb[i] if i < len(tb) else None
+    col = len(''.join(ta[:i])) + 1
+    if a is not None and b is not None and a.strip() == '' and b.strip() == '' or (la.strip() == lb.strip() and la != lb):
+        return col, a, b, 'indent'
+    kind = tok_kind(a, b)
+    if kind == 'generated':
+        ma, mb = re.match(r'^([A-Za-z_]*?)(\d+|_[0-9a-f]+)$', a or ''), re.match(r'^([A-Za-z_]*?)(\d+|_[0-9a-f]+)$', b or '')
+        if ma and mb and ma.group(1) == mb.group(1):
+            kind = 'generated'
+    return col, a, b, kind
+
+def compare_c(pa, pb, opts, label, out):
+    la = open(pa, encoding='utf-8', errors='replace').read()
+    lb = open(pb, encoding='utf-8', errors='replace').read()
+    if la == lb:
+        print('%s: equal' % label, file=out); return 0
+    print('%s: DIFFERS' % label, file=out)
+    if ':c' in opts['ignore']:
+        print('  (the difference is only in sections left out by --ignore)', file=out); return 1
+    (pra, fa), (prb, fb) = parse_c(la), parse_c(lb)
+    shown = 0
+    def show(msg):
+        nonlocal shown
+        print(msg, file=out); shown += 1
+        return not opts['all']
+    if pra and prb and pra[1] != prb[1]:
+        da, db = dict(head_fields(pra[1])), dict(head_fields(prb[1]))
+        ks = [k for k, _ in head_fields(pra[1]) if da.get(k) != db.get(k)] + [k for k in db if k not in da]
+        print('  section :program: line %d|%d' % (pra[0], prb[0]), file=out)
+        for k in ks: print('    %s: A %s | B %s' % (k, da.get(k, '<absent>'), db.get(k, '<absent>')), file=out)
+        print('    where to look: %s' % HINT_C['program'], file=out); shown += 1   # a header: the functions are still compared
+    after_program = shown
+    ka = [(f['entry'], f['name']) for f in fa]; kb = [(f['entry'], f['name']) for f in fb]
+    ia = {k: f for k, f in zip(ka, fa)}; ib = {k: f for k, f in zip(kb, fb)}
+    only_a = [k for k in ka if k not in ib]; only_b = [k for k in kb if k not in ia]
+    if only_a or only_b:
+        print('  section :functions: %d|%d functions, %d only in A, %d only in B' % (len(fa), len(fb), len(only_a), len(only_b)), file=out)
+        for k in only_a:
+            if show('  only in A, line %d: function %s %s\n    where to look: %s' % (ia[k]['no'], k[0], k[1], HINT_C['missing-function'])): return 1
+        for k in only_b:
+            if show('  only in B, line %d: function %s %s\n    where to look: %s' % (ib[k]['no'], k[0], k[1], HINT_C['missing-function'])): return 1
+    for k in ka:
+        if k not in ib: continue
+        x, y = ia[k], ib[k]
+        if x['line'] == y['line'] and [t for _, t in x['c']] == [t for _, t in y['c']]: continue
+        if x['line'] != y['line'] and ':c-header' not in opts['ignore']:
+            da, db = dict(x['fields']), dict(y['fields'])
+            diffs = [(f, da.get(f), db.get(f, '<absent>')) for f, _ in x['fields'] if da.get(f) != db.get(f)]
+            print('  function %s %s, header line %d|%d' % (k[0], k[1], x['no'], y['no']), file=out)
+            for f, a, b in diffs: print('    %s: A %s | B %s' % (f, a, b), file=out)
+            hk = 'completed' if any(f in (':completed', ':valid', ':timed-out', ':failed-to-start', ':error') for f, _, _ in diffs) else 'signature'
+            if show('    where to look: %s' % HINT_C[hk]): return 1
+        if ':c-body' in opts['ignore']: continue
+        ta, tb = [t for _, t in x['c']], [t for _, t in y['c']]
+        if ta == tb: continue
+        sm = difflib.SequenceMatcher(a=ta, b=tb, autojunk=False)
+        ops = [o for o in sm.get_opcodes() if o[0] != 'equal']
+        same_set = sorted(ta) == sorted(tb)
+        print('  function %s %s: C %d|%d lines%s' % (k[0], k[1], len(ta), len(tb), ', the same lines in another order' if same_set else ''), file=out)
+        for op, i1, i2, j1, j2 in ops:
+            if op == 'replace' and not same_set:
+                a_no, a_t = x['c'][i1]; b_no, b_t = y['c'][j1]
+                col, a, b, kind = first_token_diff(a_t, b_t)
+                print('  first difference: C line %d|%d of the function (file line %d|%d), %s, column %d' % (i1 + 1, j1 + 1, a_no, b_no, part_of(x, i1), col), file=out)
+                print('    A: %s\n    B: %s' % (a_t, b_t), file=out)
+                print('    token: A %r | B %r (%s)' % (a, b, kind), file=out)
+                if kind == 'generated':
+                    # a renumbering alone: the same line once the generated names' numbers are masked
+                    mask = lambda s: re.sub(r'\b([a-z]{1,3}Var|param_|local_|[a-z]{1,3}Stack_)[0-9a-f]+\b', r'\1N', s)
+                    if [mask(t) for t in ta] == [mask(t) for t in tb]:
+                        print('    the whole function equal once the generated names\' numbers are masked: a renumbering', file=out)
+                hint = HINT_C.get(kind) if kind in ('generated', 'symbol', 'type', 'integer', 'float', 'string', 'indent') else HINT_C[part_of(x, i1)]
+                if show('    where to look: %s' % hint): return 1
+            elif same_set:
+                a_no, a_t = x['c'][i1] if i1 < len(x['c']) else (0, '')
+                if show('  first moved line: C line %d of the function (file line %d), %s: %s\n    where to look: %s' % (i1 + 1, a_no, part_of(x, i1) if i1 < len(ta) else 'body', a_t, HINT_C['order'])): return 1
+                break
+            else:
+                for i in range(i1, i2):
+                    if show('  only in A: C line %d of the function (file line %d), %s: %s\n    where to look: %s' % (i + 1, x['c'][i][0], part_of(x, i), x['c'][i][1], HINT_C[part_of(x, i)])): return 1
+                for j in range(j1, j2):
+                    if show('  only in B: C line %d of the function (file line %d), %s: %s\n    where to look: %s' % (j + 1, y['c'][j][0], part_of(y, j), y['c'][j][1], HINT_C[part_of(y, j)])): return 1
+    if shown == after_program and after_program > 0:
+        print('  the functions, their headers and their C are equal', file=out)
+    elif shown == 0:
+        if opts['ignore'] & {':c-header', ':c-body'}:
+            print('  (the difference is only in sections left out by --ignore)', file=out)
+        else:
+            print('  (a difference outside the program line, the functions\' headers and their C: the comment line or layout)', file=out)
+            for l in list(difflib.unified_diff(la.split('\n'), lb.split('\n'), 'A', 'B', n=0, lineterm=''))[:8]: print('    ' + l, file=out)
+    return 1
+
+def compare_g4(pa, pb, opts, label, out):
+    args = [G4DIFF]
+    if opts['all']: args.append('--all')
+    ig = sorted(s for s in opts['ignore'] if not s.startswith(':c'))
+    if ig: args += ['--ignore', ','.join(ig)]
+    if opts['dev_meta']: args.append('--dev-meta')
+    r = subprocess.run(args + [pa, pb], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    text = r.stdout
+    base = os.path.basename(pb)
+    if label != base: text = text.replace(base + ':', label + ':', 1)
+    out.write(text)
+    return r.returncode
+
+def compare(pa, pb, opts, label, out):
+    for p in (pa, pb):
+        if not os.path.exists(p):
+            print('%s: %s is absent (the run wrote no file: look at its log first)' % (label, p), file=out); return 1
+    if pa.endswith('.decompile.edn'): return compare_c(pa, pb, opts, label, out)
+    return compare_g4(pa, pb, opts, label, out)
+
+def pairs(a, b, opts):
+    if os.path.isfile(a) or os.path.isfile(b):
+        return [(a, b, os.path.basename(b))]
+    rx = r'\.(export|meta|decompile)\.edn$'
+    names = sorted({re.sub(rx, '', f) for f in os.listdir(a) if re.search(rx, f)})
+    if not names: die('no NAME.decompile.edn or NAME.export.edn in ' + a)
+    kinds = ['export.edn', 'decompile.edn', 'meta.edn'] + (['threads.txt'] if opts['threads'] else [])
+    out = []
+    for n in names:
+        for k in kinds:
+            out.append((os.path.join(a, n + '.' + k), os.path.join(b, n + '.' + k), n + '.' + k))
+        for k in kinds:
+            if os.path.exists(os.path.join(a, 'reopen', n + '.' + k)):
+                out.append((os.path.join(a, 'reopen', n + '.' + k), os.path.join(b, 'reopen', n + '.' + k),
+                            'reopen/' + n + '.' + k + (' (not judged)' if k != 'export.edn' and k != 'decompile.edn' else '')))
+    return out
+
+def run_pairs(a, b, opts, out):
+    st, summary = 0, {}
+    for x, y, l in pairs(a, b, opts):
+        s = compare(x, y, opts, l, out)
+        st = max(st, s)
+        n = l.split(' ')[0]
+        summary.setdefault(re.sub(r'^reopen/|\.(export|meta|decompile)\.edn$|\.threads\.txt$', '', n), []).append((n, s))
+    if len(summary) > 1 or os.path.isdir(a):
+        eq = [n for n, v in summary.items() if all(s == 0 for _, s in v)]
+        print('g5-diff: %d of %d ELFs equal%s' % (len(eq), len(summary), '' if len(eq) == len(summary) else
+              '; differ: ' + ', '.join('%s (%s)' % (n, ' '.join(p.split('.')[-2] if not p.startswith('reopen/') else 'reopen-' + p.split('.')[-2] for p, s in v if s)) for n, v in summary.items() if n not in eq)), file=out)
+    return st
+
+def self_test(ref):
+    ok = True
+    base = dict(all=False, ignore=set(), dev_meta=False, raw=False, threads=False)
+    def run(a, b, want, what, expect=(), **o):
+        nonlocal ok
+        opts = dict(base, **o)
+        buf = io.StringIO()
+        st = run_pairs(a, b, opts, buf)
+        text = buf.getvalue()
+        good = st == want and all(e in text for e in expect)
+        print('g5-diff self-test: %s: %s' % (what, 'holds' if good else 'FAILED'))
+        if not good:
+            print(text); ok = False
+    run(ref, ref, 0, 'the reference against itself: no difference', ['equal'])
+    cs = sorted(f for f in os.listdir(ref) if f.endswith('.decompile.edn'))
+    if not cs: die('self-test: no NAME.decompile.edn in ' + ref)
+    # the ELF with the most C lines
+    name = max(cs, key=lambda f: open(os.path.join(ref, f)).read().count('\n    "'))[:-len('.decompile.edn')]
+    t = tempfile.mkdtemp(prefix='g5-diff-', dir=os.environ.get('TMPDIR'))
+    try:
+        c = os.path.join(ref, name + '.decompile.edn'); e = os.path.join(ref, name + '.export.edn')
+        text = open(c, encoding='utf-8').read()
+        L = text.split('\n')
+        prog, fns = parse_c(text)
+        fn = max(fns, key=lambda f: len(f['c']))
+        def craft(tag, lines=None, txt=None):
+            d = os.path.join(t, tag); os.makedirs(d)
+            open(os.path.join(d, name + '.decompile.edn'), 'w').write(txt if txt is not None else '\n'.join(lines))
+            return os.path.join(d, name + '.decompile.edn')
+        def cline(f, pred):
+            for k, (no, s) in enumerate(f['c']):
+                if pred(s): return k, no
+            return None, None
+        # 1. a space added to a body line
+        k, no = cline(fn, lambda s: s.endswith(';') and s.startswith('  ') and '=' in s)
+        L1 = list(L); L1[no - 1] = L1[no - 1][:-1] + ' "'
+        run(c, craft('space', L1), 1, 'a space added to C line %d of %s: found at that line' % (k + 1, fn['name']),
+            ['function %s %s' % (fn['entry'], fn['name']), 'C line %d|%d' % (k + 1, k + 1), 'file line %d|%d' % (no, no)])
+        # 2. a generated name renumbered through the function
+        names = sorted({m for _, s in fn['c'] for m in re.findall(r'\b[a-z]{1,3}Var\d+\b', s)})
+        if names:
+            old = names[0]; new = re.sub(r'\d+$', '9', old)
+            L2 = list(L)
+            for no2, _ in fn['c']: L2[no2 - 1] = re.sub(r'\b%s\b' % old, new, L2[no2 - 1])
+            run(c, craft('renum', L2), 1, 'the generated name %s renumbered %s in %s: a generated name, a renumbering' % (old, new, fn['name']),
+                ['(generated)', 'a renumbering', 'declaration'])
+        # 3. a function deleted
+        f0 = fns[0]
+        end = next(i for i in range(f0['no'], len(L)) if L[i] == '   ]}') + 1
+        L3 = L[:f0['no'] - 1] + L[end:]
+        run(c, craft('deleted', L3), 1, 'the function %s deleted: only in A' % f0['name'], ['only in A, line %d: function %s' % (f0['no'], f0['entry'])])
+        # 4. two declaration lines swapped
+        decl = [k for k in range(len(fn['c'])) if part_of(fn, k) == 'declaration']
+        if len(decl) >= 2:
+            L4 = list(L); a, b = fn['c'][decl[0]][0], fn['c'][decl[1]][0]
+            L4[a - 1], L4[b - 1] = L4[b - 1], L4[a - 1]
+            run(c, craft('swapped', L4), 1, 'two declarations of %s swapped: the same lines in another order' % fn['name'],
+                ['the same lines in another order', 'first moved line', 'declaration'])
+        # 5. a timeout: the header's :timed-out true, :completed false, the C emptied
+        L5 = list(L)
+        L5[fn['no'] - 1] = L5[fn['no'] - 1].replace(':completed true', ':completed false').replace(':timed-out false', ':timed-out true')
+        L5 = [l for i, l in enumerate(L5, 1) if i not in {no2 for no2, _ in fn['c']}]
+        run(c, craft('timeout', L5), 1, 'a timeout in %s: found by its header fields' % fn['name'],
+            [':completed: A true | B false', ':timed-out: A false | B true', 'GTimer'])
+        # 6. an integer constant changed
+        f6 = next((f for f in fns if any(re.search(r'\b(0x[0-9a-f]+|\d+)\b', s) and '(' not in s.split('=')[0] and '=' in s for _, s in f['c'])), None)
+        if f6:
+            k6, no6 = cline(f6, lambda s: '=' in s and re.search(r'= .*\b(0x[0-9a-f]+|[0-9]+)\b', s))
+            if no6:
+                L6 = list(L)
+                m = list(re.finditer(r'(?<![\w.])(0x[0-9a-f]+|[0-9]+)(?![\w.])', L6[no6 - 1]))[-1]
+                v = m.group(1); nv = '0x%x' % (int(v, 16) + 1) if v.startswith('0x') else str(int(v) + 1)
+                L6[no6 - 1] = L6[no6 - 1][:m.start()] + nv + L6[no6 - 1][m.end():]
+                run(c, craft('const', L6), 1, 'an integer constant %s made %s in %s: an integer constant' % (v, nv, f6['name']), ['(integer)'])
+        # 7. a float constant's last digit (crafted on both sides: these ELFs' C holds no float)
+        k7, no7 = cline(fn, lambda s: s.endswith(';') and s.startswith('  ') and '=' in s)
+        La = list(L); Lb = list(L)
+        La.insert(no7, '    "  fVar99 = 0.1;"'); Lb.insert(no7, '    "  fVar99 = 0.1000000000000001;"')
+        run(craft('float-a', La), craft('float-b', Lb), 1, 'a float constant 0.1 against 0.1000000000000001: a float constant', ['(float)', 'FloatFormat'])
+        # 8. the program line's input digest changed
+        L8 = list(L); L8[prog[0] - 1] = re.sub(r':sha256 "([0-9a-f])', lambda m: ':sha256 "' + ('0' if m.group(1) != '0' else '1'), L8[prog[0] - 1], count=1)
+        run(c, craft('input', L8), 1, 'the program line\'s :sha256 changed: found in :program', ['section :program', ':sha256: A'])
+        # 9. a symbol name changed (a call's FUN_/name)
+        callee = None
+        for f9 in sorted(fns, key=lambda f: -len(f['c'])):
+            callee = next((f2['name'] for f2 in fns if f2 is not f9 and any(re.search(r'\b%s\(' % re.escape(f2['name']), s) for _, s in f9['c'])), None)
+            if callee: break
+        if callee:
+            fn = f9
+            L9 = list(L)
+            for no2, s in fn['c']:
+                if re.search(r'\b%s\(' % re.escape(callee), s): L9[no2 - 1] = re.sub(r'\b%s\(' % re.escape(callee), 'FUN_00badbad(', L9[no2 - 1]); break
+            run(c, craft('symbol', L9), 1, 'a call to %s renamed FUN_00badbad in %s: a program symbol' % (callee, fn['name']), ['(symbol)', 'getSymbol'])
+        # 10. --ignore :c leaves the C out but still differs
+        run(c, os.path.join(t, 'space', name + '.decompile.edn'), 1, '--ignore :c: the change still differs but is not shown', ['left out by --ignore'], ignore={':c'})
+        # 11. directories: a change only in the reopened C is found under reopen/, the summary names it
+        d = os.path.join(t, 'dir'); shutil.copytree(ref, d)
+        open(os.path.join(d, 'reopen', name + '.decompile.edn'), 'w').write('\n'.join(L1))
+        run(ref, d, 1, 'a change only in reopen/%s.decompile.edn: found there, the summary names it' % name,
+            ['reopen/%s.decompile.edn: DIFFERS' % name, '%s.decompile.edn: equal' % name, 'differ: %s (reopen-decompile)' % name])
+        # 12. the export through bin/g4-diff: the first COPY made COPx is found in :instructions
+        et = open(e, encoding='utf-8').read()
+        if 'COPY' in et:
+            open(os.path.join(d, 'reopen', name + '.decompile.edn'), 'w').write(text)
+            open(os.path.join(d, name + '.export.edn'), 'w').write(et.replace('COPY', 'COPx', 1))
+            run(ref, d, 1, 'the export\'s first COPY made COPx: bin/g4-diff finds it in :instructions', ['%s.export.edn: DIFFERS' % name, 'section :instructions', ':pcode'])
+        # 13. a missing C file
+        os.remove(os.path.join(d, name + '.decompile.edn'))
+        run(ref, d, 1, 'a missing NAME.decompile.edn: reported absent', ['%s.decompile.edn: ' % name, 'is absent'])
+    finally:
+        shutil.rmtree(t)
+    print('g5-diff self-test: %s' % ('all controls hold' if ok else 'FAILED'))
+    return 0 if ok else 1
+
+def main(argv):
+    opts = dict(all=False, ignore=set(), dev_meta=False, raw=False, threads=False)
+    args, i = [], 0
+    while i < len(argv):
+        x = argv[i]
+        if x == '--all': opts['all'] = True
+        elif x == '--ignore': i += 1; opts['ignore'] |= {s if s.startswith(':') else ':' + s for s in argv[i].split(',')}
+        elif x == '--dev-meta': opts['dev_meta'] = True
+        elif x == '--threads': opts['threads'] = True
+        elif x == '--self-test': i += 1; return self_test(argv[i])
+        elif x.startswith('--'): die('unknown option ' + x)
+        else: args.append(x)
+        i += 1
+    if len(args) != 2: die('usage: bin/g5-diff [--all] [--ignore S,...] [--dev-meta] [--threads] REF RUN | --self-test DIR')
+    return run_pairs(args[0], args[1], opts, sys.stdout)
+
+sys.exit(main(sys.argv[1:]))
+PY

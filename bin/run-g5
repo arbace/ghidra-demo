@@ -1,0 +1,314 @@
+#!/bin/bash
+# bin/run-g5 STEP...: G5's run half (plan/G5.md §5): G4's program (bin/run-g4, whose definitions it sources with RUN_G4_LIB=1)
+# with the Decompiler module and the demo's G5Headless and G5Export, built by Arbace into a Go executable and run over G4's
+# ELFs with the pinned decompiler (pin/decompile-g5.edn) in its tree; each export and its decompiled C judged against the
+# JDK's (ref/decompile-jdk26.edn). Written for the main session to schedule: its analyze, build and run are Arbace builds of a
+# Ghidra program, never run by an agent on its own. STEPs:
+#   plan      WORK/program/program.edn: bin/run-g4's plan (G4's program, its tree WORK/tree/ghidra), then plan/g5.edn applied
+#             (its comment says how); the census's classes checked (plan/g5.edn :census). Light
+#   tree      WORK/tree/ghidra: a copy of bin/ref-g5's release tree (release layout, the fourteen modules' jars, x86's .sla,
+#             Decompiler/os/linux_x86_64/decompile), the decompiler checked against pin/decompile-g5.edn. Checks 25 GiB free
+#   analyze   bin/j2g --analyze-only over the program's forms (as bin/run-g4 analyze, --entry G5Headless). Heavy: night
+#   build     bin/arbace-go --build-program over WORK/program (:name analyzeg5): WORK/analyzeg5. Heavy: night
+#   run       the executable over each ELF as bin/ref-g5 runs the JDK (bin/run-g4's run_elf; the tree's decompiler checked
+#             before each), one at a time: WORK/runs/out, results/decompile-go.edn
+#   judge     results/decompile-go.edn against ref/decompile-jdk26.edn ELF by ELF: the export's, the reopened export's, the
+#             decompiled C's and the reopened C's SHA-256 (the JDK's are equal, :reopen-equal), the meta's against the JDK's
+#             release-mode meta, status 0; then the controls: crossed pairs (each C against the next ELF's reference), a
+#             tampered C line, the RET mutants' run (retmutant) when taken: each C must differ
+#   retmutant (only when named) the executable over bin/ref-g5's RET mutants (W5REF/analyze/ret-inputs/elf): WORK/ret/out
+#   selfcheck (light, no build) the judge over the JDK's own release-mode outputs (bin/ref-g5's W5REF/analyze/release/out,
+#             written as a results file): must pass; then the same with one C line of the first ELF changed: must fail; and
+#             the tree's guard over bin/ref-g5's flipped decompiler (W5REF/refused/decompile): must refuse
+# Environment: bin/run-g4's (ARBACE, REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR, G4_JAVACC); RUN_G5_WORK
+# (default the store's work/run-g5), REF_G5_WORK (bin/ref-g5's work, default the store's work/g5/ref), RUN_G4_ELFS=a,b.
+set -euo pipefail
+repo5=$(cd "$(dirname "$0")/.." && pwd)
+usage5() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage5
+RUN_G4_WORK=${RUN_G5_WORK:-${ARBACE_GHIDRA_STORE:-/root/arbace/.tmp/ghidra}/work/run-g5} RUN_G4_LIB=1 . "$repo5/bin/run-g4"
+repo=$repo5
+w5ref=${REF_G5_WORK:-$ARBACE_GHIDRA_STORE/work/g5/ref}
+exe=$work/analyzeg5
+results=${RUN_G5_RESULTS:-$repo/results/decompile-go.edn}
+pin=$repo/pin/decompile-g5.edn
+log() { echo "run-g5: $*" >&2; }
+guard() { # guard EXE: the decompiler as pin/decompile-g5.edn pins it, else refused
+  local want got
+  want=$(edn_str "$pin" sha256); got=$( [ -f "$1" ] && sha256sum < "$1" | cut -c1-64 || echo missing)
+  [ "$want" = "$got" ] || { log "guard: REFUSED $1: SHA-256 $got, pinned $want"; return 1; }
+}
+
+step_plan5() {
+  step_plan                                  # bin/run-g4's: G4's program.edn into WORK/program, its tree WORK/tree/ghidra
+  python3 -I - "$work/program/program.edn" "$repo/plan/g5.edn" "$work/tree/ghidra" "$repo" "$src" "/root/arbace" "${ARBACE:-/root/arbace}" <<'PY'
+import os, re, sys
+prog_f, g5_f, tree, repo, ghidra, _, arbace = sys.argv[1:8]
+tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
+def read(text):
+    ts = [t for t in tok.findall(text) if t.strip() and t != ',' and not t.startswith(';')]
+    pos = 0
+    def form():
+        nonlocal pos
+        t = ts[pos]; pos += 1
+        if t == '{':
+            m = {}
+            while ts[pos] != '}':
+                k = form(); m[k] = form()
+            pos += 1; return m
+        if t == '[':
+            v = []
+            while ts[pos] != ']': v.append(form())
+            pos += 1; return v
+        if t.startswith('"'): return ('str', bytes(t[1:-1], 'utf-8').decode('unicode_escape'))
+        return ('sym', t)
+    return form()
+def write(x, ind=0):
+    if isinstance(x, dict):
+        return '{' + ('\n' + ' ' * (ind + 1)).join(write(k) + ' ' + write(v, ind + 1) for k, v in x.items()) + '}'
+    if isinstance(x, list):
+        return '[' + ('\n' + ' ' * (ind + 1)).join(write(v, ind + 1) for v in x) + ']'
+    if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return x[1]
+K = lambda k: ('sym', ':' + k)
+S = lambda s: ('str', s)
+prog = read(open(prog_f).read()); g5 = read(open(g5_f).read())
+prog[K('name')] = g5[K('name')]; prog[K('main-class')] = g5[K('main-class')]
+props = prog[K('properties')]
+cp = props[S('java.class.path')][1]
+props[S('java.class.path')] = S(':'.join([cp] + [x[1] for x in g5[K('class-path-append')]]))
+mods = prog[K('java')][K('modules')]
+names = [m[K('name')][1] for m in mods]
+for before, add in g5[K('add-modules-before')].items():
+    i = names.index(before[1])
+    mods[i:i] = add; names[i:i] = [m[K('name')][1] for m in add]
+for name, rep in g5[K('replace')].items():
+    md = next(m for m in mods if m[K('name')] == name)
+    for k, v in rep.items(): md[k] = v
+for name, loc in g5[K('locations')].items():
+    md = next(m for m in mods if m[K('name')] == name)
+    md[K('location')] = S(loc[1].replace('$tree', tree))
+# each module this plan inserts or replaces after its deps (G4's own modules are bin/run-g4 plan's: since g4a's 7a524b4
+# log4j-core depends on commons-lang3, a module of :add-modules after it, which java-project accepts)
+ours = {m[K('name')][1] for ms in g5[K('add-modules-before')].values() for m in ms} | {r[K('name')][1] for r in g5[K('replace')].values()}
+seen = set()
+for m in mods:
+    for d in m.get(K('deps'), []):
+        if m[K('name')][1] in ours and d[1] not in seen: sys.exit('run-g5 plan: %s comes before its dep %s' % (m[K('name')][1], d[1]))
+    seen.add(m[K('name')][1])
+open(prog_f, 'w').write(';; Made by bin/run-g5 plan from bin/run-g4 plan\'s program.edn and plan/g5.edn: not to be edited.\n' + write(prog) + '\n')
+# the census's classes (plan/g5.edn :census): each named Ghidra class a source of a program module; each java.base class in
+# Arbace's JDK forms (an anonymous class by its outer class), jrt's own Go (its manifest), or :jdk-not-in-go-build
+def subst(p): return p.replace('$ghidra', ghidra).replace('$repo', repo)
+srcs = [subst(s[1]) for m in mods if K('src') in m for s in m[K('src')]]
+census = open(os.path.join(repo, g5[K('census')][1])).read()
+named = re.findall(r'^\s*\["([^"]+)" "([^"]+)"\]$', census.split(' :gone {')[0], re.M)
+notin = {k[1]: v[1] for k, v in g5[K('jdk-not-in-go-build')].items()}
+manifest = open(os.path.join(arbace, 'go/arbace/jrt/manifest.edn')).read()
+bad = 0; counts = {}
+for origin, c in named:
+    top = re.sub(r'\$.*', '', c)
+    if origin.startswith('jrt:'):
+        f = os.path.join(arbace, 'jdk/forms', top.replace('.', '/') + '.ae')
+        inner = c.split('$')[-1] if '$' in c else None
+        if c in notin: how = 'not in the Go build'
+        elif os.path.exists(f) and (inner is None or inner.isdigit() or re.search(r'\(defclass [^\n]*\b%s\b' % re.escape(inner), open(f).read())): how = 'jdk/forms'
+        elif ('"%s"' % c) in manifest: how = 'jrt'
+        else: how = None
+    else:
+        rel = top.replace('.', '/') + '.java'
+        how = next((s for s in srcs if os.path.isfile(os.path.join(s, rel)) or (s.endswith('.java') and s.endswith('/' + rel))), None) \
+              or next((s for s in srcs if os.path.isfile(os.path.join(s, os.path.basename(rel)))), None)
+    counts[origin] = counts.get(origin, 0) + 1
+    if not how: print('run-g5 plan: census: %s %s is in no module of the program and not in the Go build\'s JDK' % (origin, c), file=sys.stderr); bad = 1
+print('run-g5 plan: census: %d named classes checked (%s)%s' % (len(named), ', '.join('%s %d' % kv for kv in sorted(counts.items())),
+      '' if not bad else ': MISSING ones above'), file=sys.stderr)
+sys.exit(bad)
+PY
+  log "plan: $work/program/program.edn ($(grep -c ':location ' "$work/program/program.edn") modules located)"
+}
+
+step_tree5() {
+  local free R=$w5ref/release/ghidra
+  [ -d "$R/Ghidra" ] || { log "no release tree $R (bin/ref-g5 controls)"; return 1; }
+  free=$(df -k --output=avail "$work" | tail -1); free=$((free / 1048576))
+  [ "$free" -ge 25 ] || { log "tree: ${free} GiB free, under 25: not copied"; return 1; }
+  rm -rf "$work/tree"; mkdir -p "$work/tree"; cp -a "$R" "$work/tree/"
+  guard "$work/tree/ghidra/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+  log "tree: $work/tree/ghidra ($(du -sh "$work/tree" | cut -f1)), the decompiler as pinned"
+}
+
+step_analyze5() {
+  inputs_check
+  [ -f "$work/program/program.edn" ] || step_plan5
+  local jp=$work/java-project
+  JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} "$arbace/bin/java-project" read "$work/program" "$jp" --no-classes $(java_args) \
+    > "$work/analyze-read.log" 2>&1 || { tail -20 "$work/analyze-read.log" >&2; return 1; }
+  local res=() a
+  for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
+  # the plan's :roots :entry and :prune true (Arbace's A30, G4's plan since g4a's 7a524b4), as bin/arbace-go --build-program
+  # passes them (bin/run-g4 analyze's)
+  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G5Headless --own-roots entry --prune \
+     --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
+    > "$work/analyze.log" 2>&1 || true
+  grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true
+  [ -f "$work/analyze/report.edn" ] || { log "analyze: no report ($work/analyze.log)"; return 1; }
+  log "analyze: $work/analyze/report.edn"
+}
+
+step_build5() {
+  inputs_check
+  [ -f "$work/program/program.edn" ] || step_plan5
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/analyzeg5/amd64/analyzeg5" "$exe"
+  local r=$arbace/target/arbace-go/programs/analyzeg5/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s; $(grep -E 'Maximum resident' "$work/build.log" | sort -k6 -n | tail -1 | sed 's/^\s*//')"
+}
+
+write_results() { # write_results DIR EXE-OR-LABEL OUT NAME...: one map an ELF from DIR's runs (DIR/out, DIR/NAME.status ...)
+  python3 -I - "$@" <<'PY'
+import hashlib, os, re, sys
+D, exe, out, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.exists(p) else 'nil'
+def rd(p): return open(p).read().strip() if os.path.exists(p) else 'nil'
+def tv(p, k):
+    m = re.search(k + r': (\S+)', open(p).read()) if os.path.exists(p) else None
+    return m.group(1) if m else 'nil'
+with open(out, 'w') as o:
+    o.write(";; G5's run half (plan/G5.md §5): the demo's G5 launcher built by Arbace (bin/run-g5 build) and run over G4's ELFs with\n")
+    o.write(";; the pinned decompiler, as bin/ref-g5 runs the JDK. One map an ELF. Written by bin/run-g5 run (or selfcheck); judged by\n")
+    o.write(";; bin/run-g5 judge.\n")
+    o.write('{:step :decompile-go\n :executable %s\n :elfs\n [\n' % ('"%s"' % sha(exe) if os.path.isfile(exe) else '"%s"' % exe))
+    for n in names:
+        p = lambda k, sub='': os.path.join(D, 'out', sub, n + '.' + k + '.edn')
+        o.write('  {:name "%s" :export-sha256 "%s" :meta-sha256 "%s" :decompile-sha256 "%s" :reopen-export-sha256 "%s" :reopen-decompile-sha256 "%s"\n   :status %s :wall-ms %s :peak-rss-kib %s}\n' % (
+            n, sha(p('export')), sha(p('meta')), sha(p('decompile')), sha(p('export', 'reopen')), sha(p('decompile', 'reopen')),
+            rd(os.path.join(D, n + '.status')), rd(os.path.join(D, n + '.wall-ms')),
+            tv(os.path.join(D, n + '.time'), r'Maximum resident set size \(kbytes\)')))
+    o.write(' ]}\n')
+PY
+}
+
+run_dir() { # run_dir DIR ELFDIR: the executable over each ELF of ELFDIR, the tree's decompiler checked before each
+  local D=$1 E=$2 n
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do
+    guard "$work/tree/ghidra/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" || return 1
+    elfdir=$E run_elf "$exe" "$D" "$n"
+  done
+}
+step_run5() {
+  [ -x "$exe" ] || { log "no executable $exe (run-g5 build)"; return 1; }
+  [ -d "$work/tree/ghidra/Ghidra" ] || step_tree5
+  run_dir "$work/runs" "$elfdir"
+  mkdir -p "$(dirname "$results")"
+  write_results "$work/runs" "$exe" "$results" $(elf_names)
+  log "run: $results"
+}
+step_retmutant() {
+  [ -x "$exe" ] || { log "no executable $exe (run-g5 build)"; return 1; }
+  [ -d "$w5ref/analyze/ret-inputs/elf" ] || { log "no RET mutants (bin/ref-g5 retmutant)"; return 1; }
+  run_dir "$work/ret" "$w5ref/analyze/ret-inputs/elf"
+}
+
+judge() { # judge RESULTS OUTDIR RETDIR: the judge; status 0 when G5 passes
+  python3 -I - "$repo/ref/decompile-jdk26.edn" "$@" <<'PY'
+import hashlib, os, re, sys
+ref_f, got_f, outd, retd = sys.argv[1:5]
+def rows(f, keys):
+    out = {}; cur = None
+    for l in open(f, encoding='utf-8'):
+        m = re.search(r'\{:name "([^"]*)"', l)
+        if m: cur = m.group(1); out[cur] = {}
+        if cur:
+            for k in keys:
+                v = re.search(':%s "?([^" }]*)' % k, l)
+                if v: out[cur][k] = v.group(1)
+    return out
+ref = rows(ref_f, ['decompile-sha256', 'c-sha256', 'export-sha256', 'release-meta-sha256', 'reopen-equal'])
+got = rows(got_f, ['export-sha256', 'meta-sha256', 'decompile-sha256', 'reopen-export-sha256', 'reopen-decompile-sha256', 'status'])
+names = list(ref)
+def csha(p):  # bin/ref-g5's :c-sha256: the functions' header and C lines alone
+    if not os.path.exists(p): return None
+    keep = [l for l in open(p, 'rb').read().split(b'\n') if l.startswith(b'    "') or l.startswith(b'  {:entry')]
+    return hashlib.sha256(b'\n'.join(keep)).hexdigest()
+ok = True
+for n in names:
+    g, r = got.get(n), ref[n]
+    if not g: print('run-g5 judge: %s: no run' % n); ok = False; continue
+    assert r['reopen-equal'] == 'true'   # the JDK's reopened export and C are its export and C
+    checks = [('export', g.get('export-sha256') == r['export-sha256']), ('reopened export', g.get('reopen-export-sha256') == r['export-sha256']),
+              ('C', g.get('decompile-sha256') == r['decompile-sha256']), ('reopened C', g.get('reopen-decompile-sha256') == r['decompile-sha256']),
+              ('meta', g.get('meta-sha256') == r['release-meta-sha256'])]
+    print('run-g5 judge: %s: %s, status %s' % (n, ', '.join('%s %s' % (k, 'equal' if v else 'DIFFERS') for k, v in checks), g.get('status')))
+    ok &= all(v for _, v in checks) and g.get('status') == '0'
+# controls
+crossed = [n for i, n in enumerate(names) if n in got and got[n].get('decompile-sha256') == ref[names[(i + 1) % len(names)]]['decompile-sha256']]
+print('run-g5 judge: control: %d of %d crossed pairs equal (want 0)' % (len(crossed), len(names)))
+ok &= not crossed
+p = os.path.join(outd, names[0] + '.decompile.edn')
+if os.path.exists(p):
+    b = open(p, 'rb').read().split(b'\n')
+    i = next(k for k, l in enumerate(b) if l.startswith(b'    "') and l != b'    ""')
+    t = b[:]; t[i] = t[i][:-1] + b' "'
+    d = hashlib.sha256(b'\n'.join(t)).hexdigest() != ref[names[0]]['decompile-sha256']
+    print('run-g5 judge: control: a tampered C line of %s %s' % (names[0], 'differs' if d else 'DOES NOT DIFFER'))
+    ok &= d
+if os.path.isdir(os.path.join(retd, 'out')):
+    same = [n for n in names if csha(os.path.join(retd, 'out', n + '.decompile.edn')) == ref[n]['c-sha256']]
+    print('run-g5 judge: control: %d of %d RET mutants\' C equal to the reference (want 0)' % (len(same), len(names)))
+    ok &= not same
+else:
+    print('run-g5 judge: control: no RET mutant run (run-g5 retmutant): that control not taken')
+print('run-g5 judge: %s' % ('G5 passes' if ok else 'G5 fails'))
+sys.exit(0 if ok else 1)
+PY
+}
+step_judge5() {
+  [ -f "$results" ] || { log "no $results (run-g5 run)"; return 1; }
+  judge "$results" "$work/runs/out" "$work/ret"
+}
+
+step_selfcheck() {
+  local D=$w5ref/analyze/release S=$work/selfcheck st n
+  [ -d "$D/out" ] || { log "no JDK release-mode outputs $D (bin/ref-g5 controls)"; return 1; }
+  rm -rf "$S"; mkdir -p "$S"
+  write_results "$D" "jdk26 release mode (bin/ref-g5)" "$S/jdk.edn" $(elf_names)
+  st=0; judge "$S/jdk.edn" "$D/out" "$w5ref/analyze/ret-inputs" > "$S/jdk.judge" 2>&1 || st=$?
+  echo "$st" > "$S/jdk.status"
+  # the control: the JDK's outputs with one C line of the first ELF changed must fail
+  n=$(elf_names | head -1)
+  mkdir -p "$S/tampered"; cp -a "$D/out" "$S/tampered/"; cp "$D"/*.status "$S/tampered/" 2>/dev/null || true
+  python3 -I - "$S/tampered/out/$n.decompile.edn" <<'PY'
+import sys
+p = sys.argv[1]; b = open(p, 'rb').read().split(b'\n')
+i = next(k for k, l in enumerate(b) if l.startswith(b'    "') and l != b'    ""')
+b[i] = b[i][:-1] + b' "'; open(p, 'wb').write(b'\n'.join(b))
+PY
+  write_results "$S/tampered" "jdk26 release mode, one C line of $n changed" "$S/tampered.edn" $(elf_names)
+  st=0; judge "$S/tampered.edn" "$S/tampered/out" "$w5ref/analyze/ret-inputs" > "$S/tampered.judge" 2>&1 || st=$?
+  echo "$st" > "$S/tampered.status"
+  st=0; guard "$w5ref/refused/decompile" 2> "$S/guard.err" || st=$?
+  echo "$st" > "$S/guard.status"
+  log "selfcheck: the JDK's outputs: judge status $(cat "$S/jdk.status") ($(tail -1 "$S/jdk.judge")); one C line changed: status $(cat "$S/tampered.status") ($(grep -c DIFFERS "$S/tampered.judge") DIFFERS); the flipped decompiler: guard status $(cat "$S/guard.status")"
+  [ "$(cat "$S/jdk.status")" = 0 ] && [ "$(cat "$S/tampered.status")" != 0 ] && [ "$(cat "$S/guard.status")" != 0 ]
+}
+
+for s in "$@"; do
+  case $s in
+    plan) step_plan5 ;;
+    tree) step_tree5 ;;
+    analyze) step_analyze5 ;;
+    build) step_build5 ;;
+    run) step_run5 ;;
+    retmutant) step_retmutant ;;
+    judge) step_judge5 ;;
+    selfcheck) step_selfcheck ;;
+    *) usage5 ;;
+  esac
+done

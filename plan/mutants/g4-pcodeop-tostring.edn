@@ -1,0 +1,14 @@
+;; G4's sensitivity control (plan/G4.md §5.3; Arbace's A20, GH20 (a)): the mutant record for Arbace's
+;; bin/arbace-go --build-program WORK/program --mutant plan/mutants/g4-pcodeop-tostring.edn over the kept program
+;; (bin/run-g4 build keeps it: ARBACE_PROGRAM_KEEP=1, programs/analyzeg4/j2g/prog). DRAFT, written before the kept program
+;; exists, as G2's g2-fnv1a32-digest.edn: :package, :receiver and :func follow J2G-SPEC §4.4's names (toString()String's
+;; mangling to be confirmed against j2g/prog); no :sha256 yet (the first --mutant run's applied record gives it).
+;; Target: ghidra.program.model.pcode.PcodeOp's toString(), which G4Export calls for every instruction's p-code and nothing
+;; on the analysis path calls (the JDK reference's export is the only text it reaches): the mutant's export must be absent
+;; or differ from the reference's on every ELF with an instruction, and the analysis before the export is unchanged.
+{:name "g4-pcodeop-tostring"
+ :package "arbace/lang"
+ :receiver "PcodeOp"
+ :func "ToString__String"
+ :rewrite :panic
+ :why "PcodeOp.toString() panics: G4Export's p-code lines are not written, the export must not equal the reference's"}

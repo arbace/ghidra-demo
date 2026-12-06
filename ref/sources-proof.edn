@@ -231,7 +231,7 @@
     {:class "org.hamcrest.core.CombinableMatcher$CombinableBothMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}
     {:class "org.hamcrest.core.CombinableMatcher$CombinableEitherMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}]
    :control {:class "org.hamcrest.BaseMatcher" :literal "\"was \"" :changed-to "\"was #gx\"" :fails true}}
-  {:coord "msv:msv:20050913-r1680" :plans ["g3"]
+  {:coord "msv:msv:20050913-r1680" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
    :jar-classes 516 :source-files 365 :source-files-left-out 1
    :counts {:equal 511 :left-out 5}
@@ -242,7 +242,7 @@
     {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
     {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
    :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
-  {:coord "msv:msv:20050913" :plans ["g4"] :record-only true :note "Maven Central's sources jar, which g4a's plan/g4.edn still names (GX2: not the jar's source)"
+  {:coord "msv:msv:20050913" :plans [] :record-only true :note "Maven Central's sources jar, not the binary jar's source (GX2); no plan names it since g4a followed GX2 (2026-12-03)"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
    :jar-classes 516 :source-files 365 :source-files-left-out 1
    :counts {:differs 9 :equal 502 :left-out 5}
@@ -262,7 +262,7 @@
     {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
     {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
    :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
-  {:coord "msv:xsdlib:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:xsdlib:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 118} :versioned-not-compared 0 :module-info false
    :jar-classes 118 :source-files 104 :source-files-left-out 1
    :counts {:equal 115 :equal-api 1 :left-out 2}
@@ -271,7 +271,7 @@
    :left-out [{:class "com.sun.msv.datatype.xsd.regex.XercesImpl" :why "package org.apache.xerces.impl.xpath.regex does not exist"}
     {:class "com.sun.msv.datatype.xsd.regex.XercesImpl$1" :why "package org.apache.xerces.impl.xpath.regex does not exist"}]
    :control {:class "com.sun.msv.datatype.xsd.AnyURIType" :literal "\"anyURI\"" :changed-to "\"anyURI#gx\"" :fails true}}
-  {:coord "msv:isorelax:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:isorelax:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 58} :versioned-not-compared 0 :module-info false
    :jar-classes 58 :source-files 49 :source-files-left-out 8
    :counts {:equal 50 :left-out 8}
@@ -285,7 +285,7 @@
     {:class "org.iso_relax.ant.JARVTask" :why "package org.apache.tools.ant does not exist"}
     {:class "org.iso_relax.jaxp.ValidatingDocumentBuilderFactory" :why "ValidatingDocumentBuilderFactory is not abstract and does not override abstract method getFeature(String) in DocumentBuilderFactory"}]
    :control {:class "org.iso_relax.verifier.Verifier" :literal "\"http://www.iso-relax.org/verifier/filter\"" :changed-to "\"http://www.iso-relax.org/verifier/filter#gx\"" :fails true}}
-  {:coord "msv:relaxngDatatype:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+  {:coord "msv:relaxngDatatype:20050913" :plans ["g3" "g4"]
    :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {45 16} :versioned-not-compared 0 :module-info false
    :jar-classes 16 :source-files 10 :source-files-left-out 0
    :counts {:equal 16}
@@ -354,7 +354,7 @@
    :counts {:equal 198 :switch-map 5}
    :loaded 142 :loaded-equal 142 :loaded-by-kind {:equal 142}
    :control {:class "com.google.gson.FormattingStyle" :literal "\"newline == null\"" :changed-to "\"newline == null#gx\"" :fails true}}
-  {:coord "org.ow2.asm:asm:9.7.1" :plans ["g4"]
+  {:coord "org.ow2.asm:asm:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 38} :versioned-not-compared 0 :module-info true
    :jar-classes 38 :source-files 35 :source-files-left-out 0
    :counts {:differs 3 :equal 35}
@@ -363,19 +363,19 @@
     {:class "org.objectweb.asm.Constants"}
     {:class "org.objectweb.asm.Handle"}]
    :control {:class "org.objectweb.asm.AnnotationVisitor" :literal "\"Unsupported api \"" :changed-to "\"Unsupported api #gx\"" :fails true}}
-  {:coord "org.ow2.asm:asm-tree:9.7.1" :plans ["g4"]
+  {:coord "org.ow2.asm:asm-tree:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 38} :versioned-not-compared 0 :module-info true
    :jar-classes 38 :source-files 36 :source-files-left-out 0
    :counts {:equal 38}
    :loaded 5 :loaded-equal 5 :loaded-by-kind {:equal 5}
    :control {:class "org.objectweb.asm.tree.AbstractInsnNode" :literal "0" :changed-to "1" :fails true}}
-  {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans ["g4"]
+  {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 14} :versioned-not-compared 0 :module-info true
    :jar-classes 14 :source-files 13 :source-files-left-out 0
    :counts {:equal 14}
    :loaded 2 :loaded-equal 2 :loaded-by-kind {:equal 2}
    :control {:class "org.objectweb.asm.tree.analysis.Analyzer" :literal "\"Error at instruction 0: \"" :changed-to "\"Error at instruction 0: #gx\"" :fails true}}
-  {:coord "org.ow2.asm:asm-util:9.7.1" :plans ["g4"]
+  {:coord "org.ow2.asm:asm-util:9.7.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 26} :versioned-not-compared 0 :module-info true
    :jar-classes 26 :source-files 20 :source-files-left-out 0
    :counts {:differs 2 :equal 24}
@@ -383,13 +383,13 @@
    :differs [{:class "org.objectweb.asm.util.CheckClassAdapter"}
     {:class "org.objectweb.asm.util.Printer"}]
    :control {:class "org.objectweb.asm.util.CheckFrameAnalyzer" :literal "\"JSR instructions are unsupported\"" :changed-to "\"JSR instructions are unsupported#gx\"" :fails true}}
-  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans ["g4"]
+  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {61 200} :versioned-not-compared 0 :module-info false
    :jar-classes 200 :source-files 132 :source-files-left-out 0
    :counts {:equal 199 :switch-map 1}
    :loaded 3 :loaded-equal 3 :loaded-by-kind {:equal 3}
    :control {:class "aQute.lib.io.ByteBufferInputStream" :literal "\" lim=\"" :changed-to "\" lim=#gx\"" :fails true}}
-  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans ["g4"]
+  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans [] :note "binary in g4 since GX3 (b), 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 3 :class-versions {61 1001} :versioned-not-compared 0 :module-info false
    :jar-classes 1001 :source-files 655 :source-files-left-out 36
    :counts {:differs 1 :equal 907 :left-out 76 :package-info 3 :switch-map 17}
@@ -491,7 +491,7 @@
     {:class "org.osgi.util.tracker.ServiceTracker"}]
    :not-in-sources-jar-sample ["org.apache.felix.resolver.Activator" "org.apache.felix.resolver.Candidates" "org.apache.felix.resolver.Candidates$1" "org.apache.felix.resolver.Candidates$DynamicImportFailed" "org.apache.felix.resolver.Candidates$FragmentNotSelectedError" "org.apache.felix.resolver.Candidates$MissingRequirementError" "org.apache.felix.resolver.Candidates$PopulateResult" "org.apache.felix.resolver.Logger" "org.apache.felix.resolver.ResolutionError" "org.apache.felix.resolver.ResolverImpl" "org.apache.felix.resolver.ResolverImpl$1" "org.apache.felix.resolver.ResolverImpl$1Computer" "org.apache.felix.resolver.ResolverImpl$2" "org.apache.felix.resolver.ResolverImpl$3" "org.apache.felix.resolver.ResolverImpl$4" "org.apache.felix.resolver.ResolverImpl$5" "org.apache.felix.resolver.ResolverImpl$6" "org.apache.felix.resolver.ResolverImpl$7" "org.apache.felix.resolver.ResolverImpl$Blame" "org.apache.felix.resolver.ResolverImpl$DumbExecutor"]
    :control {:class "org.osgi.framework.InvalidSyntaxException" :literal "\": \"" :changed-to "\": #gx\"" :fails true}}
-  {:coord "com.formdev:flatlaf:3.5.4" :plans ["g4"]
+  {:coord "com.formdev:flatlaf:3.5.4" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 329} :versioned-not-compared 5 :module-info true
    :jar-classes 329 :source-files 175 :source-files-left-out 0
    :counts {:differs 2 :equal 326 :switch-map 1}
@@ -517,13 +517,13 @@
     {:class "javax.help.tagext.TOCItemTag" :why "cannot find symbol"}
     {:class "javax.help.tagext.ValidateTag" :why "package javax.servlet does not exist"}]
    :control {:class "com.sun.java.help.impl.JHSecondaryViewer" :literal "\"javax.help.Popup\"" :changed-to "\"javax.help.Popup#gx\"" :fails true}}
-  {:coord "org.jgrapht:jgrapht-core:1.5.1" :plans ["g4"]
+  {:coord "org.jgrapht:jgrapht-core:1.5.1" :plans [] :note "binary in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes): compared, built by no plan"
    :release 11 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {55 644} :versioned-not-compared 0 :module-info true
    :jar-classes 644 :source-files 449 :source-files-left-out 0
    :counts {:equal 641 :package-info 41 :switch-map 3}
    :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
    :control {:class "org.jgrapht.GraphTests" :literal "\"Graph cannot be null\"" :changed-to "\"Graph cannot be null#gx\"" :fails true}}
-  {:coord "org.slf4j:slf4j-api:1.7.25" :plans ["g4"]
+  {:coord "org.slf4j:slf4j-api:1.7.25" :plans [] :note "not in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes; only bndlib named it): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 34} :versioned-not-compared 0 :module-info false
    :jar-classes 34 :source-files 32 :source-files-left-out 0
    :counts {:absent-from-jar 3 :equal 34}
@@ -532,7 +532,7 @@
     {:class "org.slf4j.impl.StaticMDCBinder"}
     {:class "org.slf4j.impl.StaticMarkerBinder"}]
    :control {:class "org.slf4j.Logger" :literal "\"ROOT\"" :changed-to "\"ROOT#gx\"" :fails true}}
-  {:coord "org.slf4j:slf4j-nop:1.7.25" :plans ["g4"]
+  {:coord "org.slf4j:slf4j-nop:1.7.25" :plans [] :note "not in g4 since its roots came from release mode, 2026-12-03 (release mode loads none of its classes; only bndlib named it): compared, built by no plan"
    :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 3} :versioned-not-compared 0 :module-info false
    :jar-classes 3 :source-files 3 :source-files-left-out 0
    :counts {:equal 3}

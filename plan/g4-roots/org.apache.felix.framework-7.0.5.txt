@@ -1,0 +1,9 @@
+# the classes of org.apache.felix.framework-7.0.5.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.osgi.framework.Bundle
+org.osgi.framework.BundleReference
+org.osgi.framework.Filter
+org.osgi.framework.FrameworkUtil
+org.osgi.framework.InvalidSyntaxException
+org.osgi.framework.connect.FrameworkUtilHelper

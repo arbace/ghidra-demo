@@ -1,0 +1,15 @@
+waitFor(200 ms) on a live child: false
+isAlive: true
+streams: java.lang.ProcessImpl$ProcessPipeInputStream java.lang.ProcessImpl$ProcessPipeOutputStream java.lang.ProcessImpl$ProcessPipeInputStream
+command: bursts 2,3 frames 'registerProgram' '0' 60000 bytes sum 475362342746240144 (want 475362342746240144)
+round trips: 500 of 500 equal, lengths' hash -1069119108817786618
+available after the replies: 0
+after destroy: waitFor 143, exitValue 143, isAlive false
+waitFor(200 ms) after the end: true
+read after destroy: java.io.IOException: Stream closed
+write after destroy: java.io.IOException: Stream closed
+sh: burst 6
+sh: Decompiler process died
+sh: waitFor 3, isAlive false
+missing: Cannot run program "/nonexistent/os/linux_x86_64/decompile": Exec failed, error: 2 (No such file or directory) 
+done

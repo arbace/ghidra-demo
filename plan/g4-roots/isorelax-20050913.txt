@@ -1,0 +1,10 @@
+# the classes of isorelax-20050913.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+org.iso_relax.verifier.Schema
+org.iso_relax.verifier.Verifier
+org.iso_relax.verifier.VerifierConfigurationException
+org.iso_relax.verifier.VerifierFactory
+org.iso_relax.verifier.VerifierFilter
+org.iso_relax.verifier.VerifierHandler
+org.iso_relax.verifier.impl.VerifierImpl

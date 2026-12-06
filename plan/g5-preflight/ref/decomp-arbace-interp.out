@@ -1,0 +1,7 @@
+waitFor(200 ms): false, isAlive true
+bad command: bursts 6 16 'Bad command: bogusCommand' 17 7
+flushNative 0: bursts 6 10 [14 'decompiler' 15] [14 'No architecture registered with decompiler' 15] 11
+stdin closed: waitFor 1, isAlive false, read -1
+waitFor(200 ms): false, isAlive true
+destroyed: waitFor 143, isAlive false
+done

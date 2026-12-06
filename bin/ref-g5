@@ -1,0 +1,395 @@
+#!/bin/bash
+# bin/ref-g5 [STEP...]: G5's reference on the JDK (plan/G5.md §3), the oracle tier: run by hand, never a check's dependency;
+# covered by the user's approval of 2026-11-10 (JDK runs of Ghidra for the references) and GH10 (a) (the host-built
+# decompiler). G4's run (bin/ref-g4, whose definitions it sources with REF_G4_LIB=1) with the Decompiler module added and the
+# decompiler process in place; the export G4's plus each function's decompiled C (bin/ref-g5.d/export/G5Export.java).
+# STEPs, in order by default:
+#   inputs    G4's ELFs as pinned (pin/elf-g4.edn), and the decompiler as pinned (bin/decompile-g5 check)
+#   compile   G4's thirteen modules' class files checked against ref/classes-g4-jdk26.edn (bin/ref-g4 compile made them in
+#             the store's work/g4), then javac over the Decompiler module (Gradle's compile class path: Base and
+#             SoftwareModeling's closures and their api jars; G4's javac options), then the demo's G4Export, G5Export and
+#             G5Headless against the fourteen; G5Headless.java must be G4Headless.java rewritten (its header says how):
+#             ref/classes-g5-jdk26.edn
+#   tree      the private tree W/tree/ghidra as bin/ref-g4 tree makes it, with the Decompiler module (Module.manifest, data/,
+#             src/main/java, bin/main) and the pinned decompiler installed as Decompiler/os/linux_x86_64/decompile
+#   analyze   the demo's launcher G5Headless over every ELF, one JVM an ELF as G4's (fresh project, home, temp directory,
+#             --reopen): W/analyze/run1; the decompiler's digest checked before every run
+#   controls  run2 (determinism, W/analyze/run2); the release layout (W/release, MODULE/lib/MODULE.jar: release mode, as on
+#             Arbace; W/analyze/release); each ELF with its entry's first byte's low bit flipped (W/analyze/mutant-inputs):
+#             (G4's mutant: informative, the C need not show the changed register); retmutant: each ELF with its entry's first
+#             byte made RET (0xc3, W/analyze/ret-inputs): its C must differ; the real analyzeHeadless with -postScript G5Export.java (W/headless); a decompiler with one
+#             byte flipped refused by bin/decompile-g5 check and by this script's guard (W/refused)
+#   retmutant (controls runs it) the RET mutants alone
+#   record    ref/decompile-jdk26.edn
+#   classlog  (only when named) the release layout with -Xlog:class+load over every ELF (W/analyze/release-classlog)
+#   census    (only when named) census/g5.edn: the classes classlog's runs loaded, against G4's release mode's
+# The JDK, the memory rule and the one-JVM-at-a-time rule are bin/ref-g4's. Work: REF_G5_WORK (default the store's
+# work/g5/ref), scratch only, never committed. REF_G4_WORK names G4's work (its class files). REF_G4_ELFS=a,b: those ELFs.
+set -euo pipefail
+repo5=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+REF_G4_LIB=1 . "$repo5/bin/ref-g4"
+repo=$repo5
+w4=$work                                    # G4's work: its compiled modules
+work=${REF_G5_WORK:-$ARBACE_GHIDRA_STORE/work/g5/ref}
+mkdir -p "$work"; work=$(cd "$work" && pwd)
+T=$work/tree/ghidra
+pin=$repo/pin/decompile-g5.edn
+modules+=(Decompiler)
+area[Decompiler]=Features; up[Decompiler]="Base SoftwareModeling"; api[Decompiler]=""; decl[Decompiler]=""
+log() { echo "ref-g5: $*" >&2; }
+
+guard() { # guard EXE: refuse a decompiler whose SHA-256 is not pin/decompile-g5.edn's
+  local want got
+  want=$(edn_str "$pin" sha256); got=$( [ -f "$1" ] && sha "$1" || echo missing)
+  [ "$want" = "$got" ] || { log "guard: REFUSED $1: SHA-256 $got, pinned $want"; return 1; }
+}
+
+step_inputs() {
+  local n want got bad=0
+  for n in $(elf_names); do
+    want=$(sed -n "s/^ *{:name \"$n\" .*:sha256 \"\([0-9a-f]*\)\".*/\1/p" "$repo/pin/elf-g4.edn")
+    got=$( [ -f "$elfdir/$n" ] && sha "$elfdir/$n" || echo missing)
+    [ "$want" = "$got" ] || { log "inputs: $n is $got, pinned $want (bin/elf-g4)"; bad=1; }
+  done
+  [ $bad = 0 ] || exit 1
+  log "inputs: $(elf_names | wc -l) ELFs as pinned"
+  "$repo/bin/decompile-g5" check
+}
+
+# --- compile -----------------------------------------------------------------------------------------------------------
+step_compile() {
+  local m c all=()
+  # G4's class files as ref/classes-g4-jdk26.edn records them (each set but the demo's)
+  python3 -I - "$repo/ref/classes-g4-jdk26.edn" "$w4/classes" <<'PY'
+import hashlib, os, re, sys
+ref, C = sys.argv[1:3]
+cur = None; want = {}
+for l in open(ref):
+    m = re.match(r'\s*\{:set "([^"]+)"', l)
+    if m: cur = m.group(1); want[cur] = {}; continue
+    m = re.match(r'\s*\{:path "([^"]+)" :sha256 "([0-9a-f]+)"\}', l)
+    if m and cur: want[cur][m.group(1)] = m.group(2)
+bad = 0
+for s, files in want.items():
+    if s == 'g4': continue
+    d = os.path.join(C, s)
+    have = {}
+    for root, _, fs in os.walk(d):
+        for f in fs:
+            if f.endswith('.class'):
+                p = os.path.join(root, f); have[os.path.relpath(p, d)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    if have != files: print('ref-g5: compile: G4\'s %s differs from ref/classes-g4-jdk26.edn' % s, file=sys.stderr); bad = 1
+if bad: sys.exit(1)
+print('ref-g5: compile: G4\'s %d module sets as ref/classes-g4-jdk26.edn' % (len(want) - 1), file=sys.stderr)
+PY
+  # G5Headless.java: G4Headless.java rewritten, after its five-line header
+  if ! diff -q <(tail -n +6 "$repo/bin/ref-g5.d/launch/G5Headless.java") \
+      <(sed 's/G4Headless/G5Headless/g; s/G4Export\.write/G5Export.write/g' "$repo/bin/ref-g4.d/launch/G4Headless.java") >/dev/null; then
+    log "compile: bin/ref-g5.d/launch/G5Headless.java is not G4Headless.java rewritten"; exit 1
+  fi
+  rm -rf "$work/classes" "$work/resources" "$work/javac"
+  mkdir -p "$work/classes" "$work/resources"
+  for m in "${modules[@]}"; do
+    [ "$m" = Decompiler ] && continue
+    ln -s "$w4/classes/$m" "$work/classes/$m"; ln -s "$w4/resources/$m" "$work/resources/$m"
+  done
+  log "javac: Decompiler"
+  javac_set "$work" Decompiler "$work/classes/Decompiler" "$(cp_compile "$work" Decompiler)" "$(mdir Decompiler)/src/main/java"
+  mkdir -p "$work/resources/Decompiler"; cp -r "$(mdir Decompiler)/src/main/resources/." "$work/resources/Decompiler/"
+  log "javac: the demo's classes"
+  javac_set "$work" g5 "$work/classes/g5" "$(helpers_cp "$work")" "$repo/bin/ref-g4.d/export/G4Export.java" \
+    "$repo/bin/ref-g5.d/export" "$repo/bin/ref-g5.d/launch"
+  for m in "${modules[@]}"; do for c in ${api[$m]} ${conly[$m]:-}; do all+=("$c"); done; done
+  local f=$repo/ref/classes-g5-jdk26.edn n
+  {
+    echo ";; G5's reference, compile (plan/G5.md §3): G4's thirteen modules' class files (bin/ref-g4 compile's, checked against"
+    echo ";; ref/classes-g4-jdk26.edn), then javac (jdk26u's JDK 26) over the Decompiler module with Gradle's compile class path"
+    echo ";; (Base and SoftwareModeling's closures, G4's javac options), then the demo's G4Export, G5Export and G5Headless"
+    echo ";; (bin/ref-g4.d, bin/ref-g5.d). One map a set: its sources, its class files' SHA-256 each, javac's wall ms and peak RSS"
+    echo ";; (KiB). Written by bin/ref-g5 compile, by hand."
+    echo "{:step :compile-g5"
+    ident $(printf '%s\n' "${all[@]}" | awk '!s[$0]++')
+    echo " :javac-options [$(printf '"%s" ' "${javac_opts[@]}" | sed 's/ $//')]"
+    echo " :sets"
+    echo " ["
+    for n in Decompiler g5; do
+      printf '  {:set "%s" :sources %d :classes %d :wall-ms %s :peak-rss-kib %s\n   :class-files\n   [\n' "$n" \
+        "$(wc -l < "$work/javac/$n.files")" "$(find "$work/classes/$n" -name '*.class' | wc -l)" "$(cat "$work/javac/$n.wall-ms")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$work/javac/$n.time")"
+      class_digests "$work/classes/$n"
+      echo "   ]}"
+    done
+    echo " ]}"
+  } > "$f"
+  for n in Decompiler g5; do
+    log "compile: $n $(wc -l < "$work/javac/$n.files") sources, $(find "$work/classes/$n" -name '*.class' | wc -l) classes, $(cat "$work/javac/$n.wall-ms") ms"
+  done
+}
+
+# --- the tree ----------------------------------------------------------------------------------------------------------
+tree_cp() { # the launcher's class path: the demo's classes, every module's bin/main in the tree, then the jars
+  local m c parts=("$work/classes/g5")
+  for m in "${modules[@]}"; do parts+=("$T/Ghidra/${area[$m]}/$m/bin/main"); done
+  while read -r c; do parts+=("$c"); done < "$T/build/libraryDependencies.txt"
+  local IFS=:; echo "${parts[*]}"
+}
+release_cp() {
+  local m j R=$work/release/ghidra parts=("$work/classes/g5")
+  for m in "${modules[@]}"; do
+    parts+=("$R/Ghidra/${area[$m]}/$m/lib/$m.jar")
+    for j in $(cd "$R/Ghidra/${area[$m]}/$m/lib" && ls | LC_ALL=C sort); do [ "$j" = "$m.jar" ] || parts+=("$R/Ghidra/${area[$m]}/$m/lib/$j"); done
+  done
+  local IFS=:; echo "${parts[*]}"
+}
+install_decompiler() { # install_decompiler ROOT: the store's pinned executable into ROOT's Decompiler/os/linux_x86_64
+  local d=$1/Ghidra/Features/Decompiler/os/linux_x86_64
+  "$repo/bin/decompile-g5" check
+  mkdir -p "$d"; install -m 755 "$ARBACE_GHIDRA_STORE/natives/g5/linux_x86_64/decompile" "$d/decompile"
+  guard "$d/decompile"
+}
+step_tree5() {
+  step_tree                                  # bin/ref-g4's, over the fourteen modules, into W/tree
+  install_decompiler "$T"
+  log "tree: the decompiler in $T/Ghidra/Features/Decompiler/os/linux_x86_64"
+}
+
+# --- the runs ----------------------------------------------------------------------------------------------------------
+run_one5() { # run_one5 ROUTE DIR NAME [EXTRA...]: one JVM over one ELF into DIR/out (bin/ref-g4's run_one, G5's launcher)
+  local route=$1 D=$2 n=$3; shift 3
+  local R=$D/$n t0 st=0 root
+  case $route in release) root=$work/release/ghidra ;; *) root=$T ;; esac
+  guard "$root/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" || return 1
+  rm -rf "$R"; mkdir -p "$R/home" "$R/tmp" "$R/cache" "$R/settings" "$R/project" "$D/out"
+  local dirs=("-Duser.home=$R/home" "-Djava.io.tmpdir=$R/tmp" "-Dapplication.settingsdir=$R/settings"
+    "-Dapplication.cachedir=$R/cache" "-Dapplication.tempdir=$R/tmp")
+  wait_mem; t0=$(now_ms)
+  case $route in
+    launcher)
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$java" "${jvm_common[@]}" "$@" "${dirs[@]}" \
+        -cp "$(tree_cp)" G5Headless /proc/self/cwd/project "$n" "$D/out" --reopen "${ELF_PATH:-$elfdir/$n}") > "$D/$n.log" 2>&1 || st=$? ;;
+    release)
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$java" "${jvm_common[@]}" "$@" "${dirs[@]}" \
+        -cp "$(release_cp)" G5Headless /proc/self/cwd/project "$n" "$D/out" --reopen "$elfdir/$n") > "$D/$n.log" 2>&1 || st=$? ;;
+    headless)
+      rm -rf "$D/scripts"; mkdir -p "$D/scripts"
+      cp "$repo/bin/ref-g4.d/export/G4Export.java" "$repo/bin/ref-g5.d/export/G5Export.java" "$D/scripts/"
+      (cd "$R" && /usr/bin/time -v -o "$D/$n.time" "$java" -Djava.system.class.loader=ghidra.GhidraClassLoader "${jvm_common[@]}" "$@" \
+        "${dirs[@]}" -cp "$T/Ghidra/Framework/Utility/bin/main" ghidra.Ghidra \
+        ghidra.app.util.headless.AnalyzeHeadless /proc/self/cwd/project "$n" -import "$elfdir/$n" -scriptPath "$D/scripts" \
+        -postScript G5Export.java "$D/out" -max-cpu 1) > "$D/$n.log" 2>&1 || st=$? ;;
+  esac
+  echo $(( $(now_ms) - t0 )) > "$D/$n.wall-ms"; echo "$st" > "$D/$n.status"
+  [ -f "$D/out/$n.decompile.edn" ] || { log "$route: $n wrote no decompiled C (status $st; $D/$n.log)"; tail -30 "$D/$n.log" >&2; return 1; }
+  log "$route: $n status $st, $(cat "$D/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB, C $(grep -c '^    "' "$D/out/$n.decompile.edn") lines"
+}
+step_analyze() {
+  local n D=$work/analyze/run1
+  rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one5 launcher "$D" "$n"; done
+}
+step_retmutant() { # seeded mutants that reach the C: each ELF with its entry's first byte made RET (0xc3): W/analyze/ret-inputs
+  local n D=$work/analyze/ret-inputs
+  rm -rf "$D"; mkdir -p "$D/elf"
+  for n in $(elf_names); do
+    python3 -I - "$elfdir/$n" "$D/elf/$n" <<'PY'
+import struct, sys
+b = bytearray(open(sys.argv[1], 'rb').read())
+entry, phoff = struct.unpack_from('<QQ', b, 24); phentsize, phnum = struct.unpack_from('<HH', b, 54)
+for i in range(phnum):
+    typ, flags, off, vaddr, paddr, filesz = struct.unpack_from('<IIQQQQ', b, phoff + i * phentsize)
+    if typ == 1 and vaddr <= entry < vaddr + filesz:
+        b[off + entry - vaddr] = 0xc3; break
+else: sys.exit('no PT_LOAD holds the entry')
+open(sys.argv[2], 'wb').write(b)
+PY
+    ELF_PATH=$D/elf/$n run_one5 launcher "$D" "$n"
+  done
+}
+step_controls() {
+  local n D
+  D=$work/analyze/run2; rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one5 launcher "$D" "$n"; done
+  # release mode: bin/ref-g4's release layout over the fourteen modules, the decompiler in it (copied with the tree's os/)
+  step_release
+  guard "$work/release/ghidra/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+  D=$work/analyze/release; rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one5 release "$D" "$n"; done
+  # seeded input mutants: each ELF with the low bit of its entry point's first byte flipped
+  D=$work/analyze/mutant-inputs; rm -rf "$D"; mkdir -p "$D/elf"
+  for n in $(elf_names); do
+    python3 -I - "$elfdir/$n" "$D/elf/$n" <<'PY'
+import struct, sys
+b = bytearray(open(sys.argv[1], 'rb').read())
+entry, phoff = struct.unpack_from('<QQ', b, 24); phentsize, phnum = struct.unpack_from('<HH', b, 54)
+for i in range(phnum):
+    typ, flags, off, vaddr, paddr, filesz = struct.unpack_from('<IIQQQQ', b, phoff + i * phentsize)
+    if typ == 1 and vaddr <= entry < vaddr + filesz:
+        b[off + entry - vaddr] ^= 1; break
+else: sys.exit('no PT_LOAD holds the entry')
+open(sys.argv[2], 'wb').write(b)
+PY
+    ELF_PATH=$D/elf/$n run_one5 launcher "$D" "$n"
+  done
+  step_retmutant
+  # the real tool: analyzeHeadless with -postScript G5Export.java (OSGi, the scripts compiled at run time)
+  D=$work/headless; rm -rf "$D"; mkdir -p "$D"
+  for n in $(elf_names); do run_one5 headless "$D" "$n"; done
+  # a wrong decompiler: the pinned one with one byte flipped (its middle byte's low bit), refused twice
+  D=$work/refused; rm -rf "$D"; mkdir -p "$D"
+  python3 -I -c 'import sys; b = bytearray(open(sys.argv[1], "rb").read()); b[len(b) // 2] ^= 1; open(sys.argv[2], "wb").write(b)' \
+    "$ARBACE_GHIDRA_STORE/natives/g5/linux_x86_64/decompile" "$D/decompile"
+  local st=0; DECOMPILE_G5_EXE=$D/decompile "$repo/bin/decompile-g5" check 2> "$D/check.err" || st=$?
+  echo "$st" > "$D/check.status"
+  st=0; guard "$D/decompile" 2> "$D/guard.err" || st=$?
+  echo "$st" > "$D/guard.status"
+  log "controls: the flipped decompiler: decompile-g5 check status $(cat "$D/check.status"), guard status $(cat "$D/guard.status")"
+}
+
+step_classlog() { # (only when named) the release layout with -Xlog:class+load over every ELF: W/analyze/release-classlog
+  local n D=$work/analyze/release-classlog
+  [ -d "$work/release/ghidra/Ghidra" ] || { log "classlog: no release tree (ref-g5 controls)"; return 1; }
+  rm -rf "$D"; mkdir -p "$D/classlog"
+  for n in $(elf_names); do run_one5 release "$D" "$n" "-Xlog:class+load=info:file=$D/classlog/$n.classlog:uptime,tags"; done
+}
+step_census() { # (only when named) census/g5.edn: the classes the release mode's runs loaded (classlog), against G4's
+  local g4log=$w4/analyze/release-classlog/classlog
+  [ -d "$g4log" ] || { log "census: no G4 class logs $g4log (ref-g4 releaselog)"; return 1; }
+  mkdir -p "$repo/census"
+  python3 -I - "$work/analyze/release-classlog/classlog" "$g4log" "$repo/census/g5.edn" "$(elf_names | paste -sd, -)" <<'PY'
+import os, re, sys
+g5d, g4d, out, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].split(',')
+def origin(src):
+    if src.startswith('jrt:/'): return 'jrt:' + src[5:]
+    m = re.search(r'/Ghidra/[^/]+/([^/]+)/lib/\1\.jar$', src)
+    if m: return m.group(1)
+    m = re.search(r'/lib/([^/]+\.jar)$', src)
+    if m: return 'jar:' + m.group(1)
+    m = re.search(r'/classes/(g[45])/?$', src)
+    if m: return m.group(1)
+    if not src.startswith('file:'): return 'generated'   # hidden classes (lambdas, proxies): their source is a class name
+    return 'other:' + src
+def load(d):
+    cls = {}
+    for n in names:
+        for l in open(os.path.join(d, n + '.classlog')):
+            m = re.search(r'\[class,load\] (\S+) source: (.*)$', l.rstrip('\n'))
+            if m: cls.setdefault(m.group(1), origin(m.group(2)))
+    return cls
+g5, g4 = load(g5d), load(g4d)
+def by(cs):
+    c = {}
+    for o in cs.values(): c[o] = c.get(o, 0) + 1
+    return ' '.join('"%s" %d' % kv for kv in sorted(c.items(), key=lambda kv: (-kv[1], kv[0])))
+def hidden(n): return '$$Lambda' in n or '/0x' in n or 'LambdaForm$' in n or '$$' in n
+# the named classes alone: a hidden class's name holds its address, which differs from run to run
+new = {k: v for k, v in g5.items() if k not in g4 and v != 'generated' and not hidden(k)}
+gone = {k: v for k, v in g4.items() if k not in g5 and v != 'generated' and not hidden(k)}
+def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+with open(out, 'w') as w:
+    w.write(';; G5\'s census (plan/G5.md §4): the classes the release mode\'s runs loaded (bin/ref-g5 classlog: -Xlog:class+load over\n')
+    w.write(';; the six ELFs, the union), against G4\'s release mode\'s (bin/ref-g4 releaselog). By origin: a Ghidra module (its\n')
+    w.write(';; lib/MODULE.jar), a jar, a JDK module (jrt:), the demo\'s classes, generated (lambdas, proxies, hidden classes). :new: the\n')
+    w.write(';; named classes G5 loaded and G4 did not (generated ones left out: their names hold addresses); :gone: the reverse. Written by bin/ref-g5 census.\n')
+    w.write('{:elfs [%s]\n' % ' '.join(q(n) for n in names))
+    w.write(' :g5 {:classes %d :by-origin {%s}}\n' % (len(g5), by(g5)))
+    w.write(' :g4 {:classes %d :by-origin {%s}}\n' % (len(g4), by(g4)))
+    w.write(' :new {:classes %d :by-origin {%s}\n' % (len(new), by(new)))
+    w.write('       :named\n       [\n')
+    for k in sorted(new, key=lambda k: (new[k], k)):
+        if new[k] != 'generated' and not hidden(k): w.write('        [%s %s]\n' % (q(new[k]), q(k)))
+    w.write('       ]}\n')
+    w.write(' :gone {:classes %d :by-origin {%s}\n' % (len(gone), by(gone)))
+    w.write('        :named [%s]}}\n' % ' '.join('[%s %s]' % (q(gone[k]), q(k)) for k in sorted(gone, key=lambda k: (gone[k], k)) if gone[k] != 'generated' and not hidden(k)))
+print('census: G5 %d classes, G4 %d; new %d (%s); gone %d' % (len(g5), len(g4), len(new), by(new), len(gone)), file=sys.stderr)
+PY
+}
+
+# --- the record --------------------------------------------------------------------------------------------------------
+step_record() {
+  local f=$repo/ref/decompile-jdk26.edn
+  {
+    echo ";; G5's reference (plan/G5.md §3): Ghidra 12.2's headless analysis of G4's ELFs (pin/elf-g4.edn) on the JDK with the"
+    echo ";; Decompiler module and the host-built decompiler (pin/decompile-g5.edn) in place, by the demo's launcher G5Headless over"
+    echo ";; bin/ref-g5's private tree, one JVM an ELF as G4's (bin/ref-g4's JVM options). Each ELF's G4 export and meta, and its"
+    echo ";; decompiled C (bin/ref-g5.d/export/G5Export.java: every non-external function's C, DecompInterface's) by SHA-256; :c-sha256"
+    echo ";; is the digest of the C lines alone (the file's program line names the input's digest). :g4-export-equal: the export"
+    echo ";; equals G4's (ref/analyze-jdk26.edn); where it does not, the Decompiler module's analyzers"
+    echo ";; (Decompiler Parameter ID, Call Convention ID, Decompiler Switch Analysis) changed what G4 exports. The controls:"
+    echo ";; :reopen-equal (the saved program read back gives the same C), run2 (determinism), :release-equal (the release layout,"
+    echo ";; release mode, as on Arbace), :headless-equal (the real analyzeHeadless with -postScript G5Export.java), the input mutant"
+    echo ";; (G4's: the entry's first byte's low bit flipped; informative, :input-mutant-c-differs) and the RET mutant (the entry's first
+;; byte made RET, 0xc3: its C must differ, :ret-mutant-c-differs), the crossed pairs (each C against the next ELF's), a"
+    echo ";; tampered C line, and a decompiler with one byte flipped (refused by bin/decompile-g5 check and by the runs' guard)."
+    echo ";; The exports stay in the store's work/g5/ref. Written by bin/ref-g5 record, by hand."
+    echo "{:step :decompile-g5"
+    ident $(runtime_jars)
+    echo " :decompile {:sha256 \"$(edn_str "$pin" sha256)\" :pin \"pin/decompile-g5.edn\"}"
+    printf ' :jvm-options [%s]\n' "$(printf '"%s" ' "${jvm_common[@]}" | sed 's/ $//')"
+    python3 -I - "$work" "$repo/pin/elf-g4.edn" "$elfdir" "$repo/ref/analyze-jdk26.edn" <<'PY'
+import hashlib, os, re, sys
+W, pin, E, g4ref = sys.argv[1:5]
+names = re.findall(r'^\s*\{:name "([^"]+)"', open(pin).read(), re.M)
+g4 = dict(re.findall(r'\{:name "([^"]+)" :elf-sha256 "[0-9a-f]+" :export-sha256 "([0-9a-f]+)"', open(g4ref).read()))
+def sha(p):
+    return hashlib.sha256(open(p, 'rb').read()).hexdigest() if os.path.exists(p) else None
+def csha(p):  # the C lines alone, with each function's entry and name
+    if not os.path.exists(p): return None
+    keep = [l for l in open(p, 'rb').read().split(b'\n') if l.startswith(b'    "') or l.startswith(b'  {:entry')]
+    return hashlib.sha256(b'\n'.join(keep)).hexdigest()
+def rd(p):
+    return open(p).read().strip() if os.path.exists(p) else None
+def stats(p):
+    t = open(p).read()
+    fs = re.findall(r'^  \{:entry .* :completed (\w+) :valid (\w+) :timed-out (\w+)', t, re.M)
+    return len(fs), sum(1 for c, _, _ in fs if c == 'true'), sum(1 for _, _, x in fs if x == 'true'), len(re.findall(r'^    "', t, re.M))
+r1, r2 = os.path.join(W, 'analyze/run1'), os.path.join(W, 'analyze/run2')
+rl, mu, h = os.path.join(W, 'analyze/release'), os.path.join(W, 'analyze/mutant-inputs'), os.path.join(W, 'headless')
+rt = os.path.join(W, 'analyze/ret-inputs')
+rows = []
+print(' :elfs')
+print(' [')
+for n in names:
+    o = lambda d, k: os.path.join(d, 'out', n + '.' + k + '.edn')
+    d1 = o(r1, 'decompile'); e1 = o(r1, 'export')
+    nf, nc, nt, nl = stats(d1)
+    rss = re.search(r'Maximum resident set size \(kbytes\): (\d+)', open(os.path.join(r1, n + '.time')).read()).group(1)
+    rows.append((n, csha(d1)))
+    print('  {:name "%s" :elf-sha256 "%s" :decompile-sha256 "%s" :c-sha256 "%s" :decompile-bytes %d' % (n, sha(os.path.join(E, n)), sha(d1), csha(d1), os.path.getsize(d1)))
+    print('   :functions %d :completed %d :timed-out %d :c-lines %d' % (nf, nc, nt, nl))
+    print('   :export-sha256 "%s" :meta-sha256 "%s" :g4-export-equal %s' % (sha(e1), sha(o(r1, 'meta')), str(g4.get(n) == sha(e1)).lower()))
+    print('   :status %s :wall-ms %s :peak-rss-kib %s' % (rd(os.path.join(r1, n + '.status')), rd(os.path.join(r1, n + '.wall-ms')), rss))
+    print('   :reopen-equal %s :run2-equal %s :release-equal %s :release-meta-sha256 %s\n   :input-mutant-c-differs %s :ret-mutant-c-differs %s :headless-equal %s :headless-status %s :headless-wall-ms %s}' % (
+        str(sha(os.path.join(r1, 'out/reopen', n + '.decompile.edn')) == sha(d1) and sha(os.path.join(r1, 'out/reopen', n + '.export.edn')) == sha(e1)).lower(),
+        str(sha(o(r2, 'decompile')) == sha(d1) and sha(o(r2, 'export')) == sha(e1) and sha(o(r2, 'meta')) == sha(o(r1, 'meta'))).lower(),
+        str(sha(o(rl, 'decompile')) == sha(d1) and sha(o(rl, 'export')) == sha(e1) and sha(os.path.join(rl, 'out/reopen', n + '.decompile.edn')) == sha(d1)).lower(),
+        ('"%s"' % sha(o(rl, 'meta'))) if sha(o(rl, 'meta')) else 'nil',
+        str(csha(o(mu, 'decompile')) is not None and csha(o(mu, 'decompile')) != csha(d1)).lower(),
+        str(csha(o(rt, 'decompile')) is not None and csha(o(rt, 'decompile')) != csha(d1)).lower(),
+        str(sha(o(h, 'decompile')) == sha(d1) and sha(o(h, 'export')) == sha(e1)).lower(),
+        rd(os.path.join(h, n + '.status')) or 'nil', rd(os.path.join(h, n + '.wall-ms')) or 'nil'))
+print(' ]')
+crossed = []
+for i, (n, s) in enumerate(rows):
+    m, t = rows[(i + 1) % len(rows)]
+    crossed.append('{:subject "%s" :reference "%s" :differs %s}' % (n, m, str(s != t).lower()))
+print(' :controls {:crossed [%s]' % '\n                       '.join(crossed))
+n0 = rows[0][0]; p = os.path.join(r1, 'out', n0 + '.decompile.edn')
+lines = open(p, 'rb').read().split(b'\n')
+i = next(k for k, l in enumerate(lines) if l.startswith(b'    "') and l != b'    ""')
+lines[i] = lines[i][:-1] + b' "'
+t = hashlib.sha256(b'\n'.join(l for l in lines if l.startswith(b'    "') or l.startswith(b'  {:entry'))).hexdigest()
+print('            :tampered {:subject "%s" :change "a space added to its first non-empty C line" :differs %s}' % (n0, str(t != rows[0][1]).lower()))
+R = os.path.join(W, 'refused')
+print('            :wrong-decompiler {:change "the pinned executable\'s middle byte\'s low bit flipped" :sha256 "%s" :check-refused %s :guard-refused %s}}}' % (
+    sha(os.path.join(R, 'decompile')), str(rd(os.path.join(R, 'check.status')) not in (None, '0')).lower(), str(rd(os.path.join(R, 'guard.status')) not in (None, '0')).lower()))
+PY
+  } > "$f"
+  log "record: $f"
+}
+
+# REF_G5_LIB=1: sourced by another script (bin/ref-g5.d/knobs/run) for its definitions alone, no step run
+[ "${REF_G5_LIB:-}" = 1 ] && return 0
+steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(inputs compile tree analyze controls record)
+for s in "${steps[@]}"; do
+  case $s in inputs|compile|analyze|controls|retmutant|record|classlog|census) "step_$s" ;; tree) step_tree5 ;; release) step_release ;; *) echo "ref-g5: unknown step $s" >&2; exit 2 ;; esac
+done

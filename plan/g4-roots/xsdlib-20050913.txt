@@ -1,0 +1,24 @@
+# the classes of xsdlib-20050913.jar the JDK reference loaded in release mode, the program's (bin/ref-g4 releaselog, the six ELFs'
+# class+load logs), top-level
+# names: the roots of its cut (A3) in plan/g4.edn. Made by bin/run-g4 roots; not to be edited.
+com.sun.msv.datatype.DatabindableDatatype
+com.sun.msv.datatype.xsd.AnyURIType
+com.sun.msv.datatype.xsd.BuiltinAtomicType
+com.sun.msv.datatype.xsd.Comparator
+com.sun.msv.datatype.xsd.ConcreteType
+com.sun.msv.datatype.xsd.DateTimeBaseType
+com.sun.msv.datatype.xsd.Discrete
+com.sun.msv.datatype.xsd.DurationType
+com.sun.msv.datatype.xsd.GDayType
+com.sun.msv.datatype.xsd.GMonthDayType
+com.sun.msv.datatype.xsd.GMonthType
+com.sun.msv.datatype.xsd.GYearMonthType
+com.sun.msv.datatype.xsd.GYearType
+com.sun.msv.datatype.xsd.NormalizedStringType
+com.sun.msv.datatype.xsd.NumberType
+com.sun.msv.datatype.xsd.StringType
+com.sun.msv.datatype.xsd.TokenType
+com.sun.msv.datatype.xsd.WhiteSpaceProcessor
+com.sun.msv.datatype.xsd.XSDatatype
+com.sun.msv.datatype.xsd.XSDatatypeImpl
+com.sun.msv.datatype.xsd.ngimpl.DataTypeLibraryImpl
