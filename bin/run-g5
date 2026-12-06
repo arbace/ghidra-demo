@@ -88,11 +88,13 @@ for name, rep in g5[K('replace')].items():
 for name, loc in g5[K('locations')].items():
     md = next(m for m in mods if m[K('name')] == name)
     md[K('location')] = S(loc[1].replace('$tree', tree))
-# each module after its deps
+# each module this plan inserts or replaces after its deps (G4's own modules are bin/run-g4 plan's: since g4a's 7a524b4
+# log4j-core depends on commons-lang3, a module of :add-modules after it, which java-project accepts)
+ours = {m[K('name')][1] for ms in g5[K('add-modules-before')].values() for m in ms} | {r[K('name')][1] for r in g5[K('replace')].values()}
 seen = set()
 for m in mods:
     for d in m.get(K('deps'), []):
-        if d[1] not in seen: sys.exit('run-g5 plan: %s comes before its dep %s' % (m[K('name')][1], d[1]))
+        if m[K('name')][1] in ours and d[1] not in seen: sys.exit('run-g5 plan: %s comes before its dep %s' % (m[K('name')][1], d[1]))
     seen.add(m[K('name')][1])
 open(prog_f, 'w').write(';; Made by bin/run-g5 plan from bin/run-g4 plan\'s program.edn and plan/g5.edn: not to be edited.\n' + write(prog) + '\n')
 # the census's classes (plan/g5.edn :census): each named Ghidra class a source of a program module; each java.base class in
@@ -145,7 +147,9 @@ step_analyze5() {
   local res=() a
   for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
   if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
-  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G5Headless \
+  # the plan's :roots :entry and :prune true (Arbace's A30, G4's plan since g4a's 7a524b4), as bin/arbace-go --build-program
+  # passes them (bin/run-g4 analyze's)
+  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G5Headless --own-roots entry --prune \
      --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
     > "$work/analyze.log" 2>&1 || true
   grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true

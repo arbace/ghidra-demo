@@ -8,9 +8,12 @@
 ;; - :add-modules-before NAME [...]: modules inserted before module NAME (each after its deps);
 ;; - :locations NAME PATH: as plan/g4.edn's ($tree the run's private release tree, made absolute);
 ;; - :census: the classes the JDK's release-mode runs loaded beyond G4's (census/g5.edn's :new :named, bin/ref-g5 census),
-;;   checked by bin/run-g5 plan, not added: the Ghidra modules are the program's own and rooted whole (java-project's default
-;;   :roots :all), so each named Ghidra class must be a source of one of the program's modules; each java.base class must be
-;;   in Arbace's JDK forms (jdk/forms, an anonymous class by its outer class) or in :jdk-not-in-go-build with the reason.
+;;   checked by bin/run-g5 plan, not added: each named Ghidra class must be a source of one of the program's modules; each
+;;   java.base class must be in Arbace's JDK forms (jdk/forms, an anonymous class by its outer class) or in
+;;   :jdk-not-in-go-build with the reason. The roots are G4's plan's (:roots :entry :prune true, Arbace's A30, since g4a's
+;;   7a524b4): the entry G5Headless (G5Export, DecompInterface and what their code names), A28's :roots-by (the Decompiler
+;;   module's DecompilerInitializer by Generic's Initializer suffix, its three analyzers by Base's Analyzer suffix) and the
+;;   classes their forms name; plan/G5-preflight.md §1 finds every census class of the module reached that way.
 ;;
 ;; DecompilerDependent is left out, as from the reference (the user's decision (a) of 2026-12-05, plan/G5.md §6).
 ;; The Decompiler module's build.gradle: api Base and SoftwareModeling, no jar; its resources are images (Decompiler's help
