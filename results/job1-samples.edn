@@ -1,0 +1,37 @@
+;; G1's job 1 (plan/G1.md §8, §10, §13): Arbace's own samples of test/programs that G1 touches, built by
+;; `bin/arbace-go --build-program --check SAMPLE...` and each run judged against its committed runs/ (its own expected output and
+;; exit code); outside's runs reach and reach-jar are the negative controls, which must fail loudly ("outside the closed world").
+;;
+;; A transcription, not a run's output: the run's own summary stood in Arbace's worktree ghidra-job1-1203, since removed, and the
+;; samples were not rerun for this record (whole-program builds). Sources, which agree:
+;;   - Arbace's doc/JOURNAL.md, the entry "2026-12-05 — The Ghidra demo's G1 tests: 377 of 377 on the Go build (job 4's round 6);
+;;     job 1's samples 10 of 10" (its "Job 1" item), on Arbace's n2-1205;
+;;   - this repo's plan/G1.md §13, "Job 4's rounds 4-6 and job 1's samples (2026-12-04/05)", its "Job 1" item (g1i d563f33).
+;; The runs' names are each sample's test/programs/SAMPLE/runs/ at the Arbace commit (git ls-tree), and their count per sample is
+;; plan/G1.md §13's; "pass" for a run is the samples check's verdict as the two sources report it. Written 2026-12-06.
+{:step :job1-samples
+ :source ["arbace doc/JOURNAL.md 2026-12-05, \"Job 1\"" "plan/G1.md §13 \"Job 1\" (g1i d563f33)"]
+ :transcribed "2026-12-06"
+ :arbace "9d7615fea525b2a441331cf6ee3d5469572d9ef0"
+ :arbace-branch "next"
+ :program-base "the essential gate's go-build at key 62e3c725"
+ :javac-tool "javac-9ca3867c"
+ :command "bin/arbace-go --build-program --check properties junit4 java-project services resources reflect-meta refusals hello-java mixed outside"
+ :samples
+ [{:sample "properties" :runs {"main" :pass} :outcome :pass}
+  {:sample "junit4" :runs {"all" :pass} :outcome :pass}
+  {:sample "java-project" :runs {"args" :pass "noargs" :pass} :outcome :pass}
+  {:sample "services" :runs {"main" :pass} :outcome :pass}
+  {:sample "resources" :runs {"main" :pass} :outcome :pass}
+  {:sample "reflect-meta" :runs {"main" :pass} :outcome :pass}
+  {:sample "refusals" :runs {"main" :pass} :outcome :pass}
+  {:sample "hello-java" :runs {"args" :pass "noargs" :pass} :outcome :pass}
+  {:sample "mixed" :runs {"args" :pass "noargs" :pass} :outcome :pass}
+  {:sample "outside" :runs {"main" :pass "reach" :pass "reach-jar" :pass} :outcome :pass
+   :controls [{:run "reach" :fails-with "outside the closed world" :class "java.beans.PropertyChangeSupport"}
+              {:run "reach-jar" :fails-with "outside the closed world" :class "org.example.toyext.ToyText"}]
+   :note "reach and reach-jar pass by failing as their runs/ require (exit code and stderr): the negative controls"}]
+ :totals {:samples 10 :pass 10 :runs 15 :runs-pass 15 :controls 2 :controls-fail-as-required 2}
+ :also {"bin/java-project fetch --check" :ok "bin/java-project test" "68 of 68" "bin/jrt deflate" "171 of 171, its control failing"}
+ :builds "each 25-30 min of j2g and 9-12 min of build-go, 22-27 GiB at peak"
+ :arbace-fixes-needed 0}
