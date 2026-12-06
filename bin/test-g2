@@ -18,12 +18,17 @@
 #              RefJUnit OUT CLASS, each started only while MemAvailable >= TEST_G2_MIN_GIB (8): results/junit-g2-go.edn
 #   judge      every method's line against the references' (ref/junit-db-jdk26.edn and ref/junit-generic-jdk26.edn): the
 #              result and the stdout's size and SHA-256, and each class's modules the Application found (RefJUnitG2's
-#              last line); a reference row :flaky-jdk (bin/ref-g2 controls: it varied over
-#              the JDK's runs) judged by neither side; then the negative controls, which must fail: the reference with one
-#              row tampered (its result changed), and the crossed pairs (each method's row against the next method's)
+#              last line); a reference row :flaky-jdk (bin/ref-g2 controls: its stdout varied over the JDK's runs) by
+#              the classes, test/g2/divergences.edn (TEST_G2_CLASSES): the class :flaky-jdk's row for it, by result (and
+#              failure class) alone, its stdout unjudged; a :flaky-jdk row in no class, or a class row the reference does not
+#              mark, fails. Then the negative controls, which must fail: the reference with one row tampered (its result
+#              changed), the crossed pairs (each method's row against the next method's), and a classed :flaky-jdk row's
+#              result changed on the judged side
 #   judge-selftest
 #              the judge over a reference judged by itself (TEST_G2_SELFTEST_REF, default G1's
-#              ref/junit-softwaremodeling-jdk26.edn): equal, its controls failing, a :flaky-jdk row skipped. Light
+#              ref/junit-softwaremodeling-jdk26.edn; its :flaky-jdk rows given their class's result): equal, its controls
+#              failing; a row marked :flaky-jdk here and classed passes with its stdout changed and fails with its result
+#              changed, unclassed fails, and a class row on an unmarked reference row fails. Light
 # Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, TEST_G2_WORK (default the
 # store's work/test-g2).
 set -euo pipefail
@@ -38,6 +43,7 @@ min_gib=${TEST_G2_MIN_GIB:-8}
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
 exe=$work/junitg2
+classes=${TEST_G2_CLASSES:-$repo/test/g2/divergences.edn}
 log() { echo "test-g2: $*" >&2; }
 usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
 [ $# -gt 0 ] || usage
@@ -197,51 +203,75 @@ step_run() {
   log "run: $(grep -c ':method "' "$out") methods in results/junit-g2-go.edn"
 }
 
-# judge GOT REF...: the judgment and its controls (python3 -I)
+# judge GOT CLASSES REF...: the judgment and its controls (python3 -I). CLASSES is test/g2/divergences.edn's shape: a reference row
+# :flaky-jdk is judged by the class :flaky-jdk's row for it, by result (and :failure's class) alone; a :flaky-jdk row no class
+# names, or a class row its reference does not mark :flaky-jdk, fails the judgment
 judge() {
   python3 -I - "$@" <<'PY'
-import re, sys
-pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) :result (:[a-z-]+)(?: :failure "[^"]*")?(?: :message "(?:\\.|[^"\\])*")?(?: :stdout-bytes (\d+) :stdout-sha256 "([0-9a-f]+)")?')
+import os, re, sys
+pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) :result (:[a-z-]+)(?: :failure "([^"]*)")?(?: :message "(?:\\.|[^"\\])*")?(?: :stdout-bytes (\d+) :stdout-sha256 "([0-9a-f]+)")?')
 def rows(f):
-    out = {}; flaky = set()
+    out = {}; flaky = set(); fail = {}
     for l in open(f, encoding='utf-8'):
         m = pat.search(l)
         if not m: continue
         k = (m.group(1), m.group(2))
         if m.group(3) == ':flaky-jdk': flaky.add(k)
-        out[k] = (m.group(3), m.group(4), m.group(5))
-    return out, flaky
-got, _ = rows(sys.argv[1])
-ref, flaky = {}, set()
-for f in sys.argv[2:]:
-    r, fl = rows(f); ref.update(r); flaky |= fl
-def judge(ref, got, quiet=False):
+        out[k] = (m.group(3), m.group(5), m.group(6)); fail[k] = m.group(4)
+    return out, flaky, fail
+got, _, gotfail = rows(sys.argv[1])
+ref, flaky, reffail, refof = {}, set(), {}, {}
+for f in sys.argv[3:]:
+    r, fl, rf = rows(f); ref.update(r); flaky |= fl; reffail.update(rf)
+    for k in r: refof[k] = os.path.basename(f)
+# the classes: the class :flaky-jdk's rows, each the JDK's result (and failure) over its passes
+cpat = re.compile(r'\{:test "([^"]*)" :ref "([^"]*)" :result (:[a-z-]+)(?: :failure "([^"]*)")?')
+cls, cbad = {}, []
+for l in open(sys.argv[2], encoding='utf-8'):
+    m = cpat.search(l)
+    if not m: continue
+    c, _, meth = m.group(1).rpartition('.')
+    k = (c, meth)
+    if m.group(2) not in set(refof.values()): continue  # a row of a reference not judged here
+    if k not in flaky or refof.get(k) != m.group(2): cbad.append('%s.%s: a :flaky-jdk class row, but %s does not mark it :flaky-jdk' % (c, meth, m.group(2)))
+    elif reffail.get(k) != m.group(4): cbad.append('%s.%s: the class row\'s failure %s, the reference\'s %s' % (c, meth, m.group(4), reffail.get(k)))
+    cls[k] = (m.group(3), m.group(4))
+unclassed = sorted((k for k in flaky if k not in cls), key=str)
+for k in unclassed: cbad.append('%s.%s: marked :flaky-jdk in %s, in no class' % (k[0], k[1], refof[k]))
+def judge(ref, got, gotfail, quiet=False):
     keys = [k for k in sorted(ref, key=str) if k not in flaky]
     eq = [k for k in keys if got.get(k) == ref[k]]
     bad = [k for k in keys if got.get(k) != ref[k]]
+    fkeys = [k for k in sorted(flaky, key=str) if k in cls]
+    feq = [k for k in fkeys if k in got and (got[k][0], gotfail.get(k)) == cls[k]]
+    fbad = [k for k in fkeys if k not in feq]
     extra = [k for k in got if k not in ref]
     if not quiet:
         for k in bad[:30]: print('test-g2 judge: %s.%s: want %s, got %s' % (k[0], k[1], ref[k], got.get(k)))
+        for k in fbad[:30]: print('test-g2 judge: %s.%s (class :flaky-jdk, by result): want %s, got %s' % (k[0], k[1], cls[k], (got.get(k, (None,))[0], gotfail.get(k))))
         for k in extra[:10]: print('test-g2 judge: not in the reference: %s.%s %s' % (k[0], k[1], got[k]))
-    return len(eq), len(bad), len(extra)
+    return len(eq), len(bad), len(feq), len(fbad), len(extra)
+for s in cbad[:30]: print('test-g2 judge: classes: %s' % s)
 # the modules the Application found (RefJUnitG2's last line a class): the same on both sides, class by class
 mpat = re.compile(r'^\s*\{:class "([^"]*)" :modules (nil|\[[^\]]*\])\}')
 def modules(f):
     return {m.group(1): m.group(2) for m in (mpat.match(l) for l in open(f, encoding='utf-8')) if m}
 gm = modules(sys.argv[1]); rm = {}
-for f in sys.argv[2:]: rm.update(modules(f))
+for f in sys.argv[3:]: rm.update(modules(f))
 mbad = [c for c in sorted(rm) if gm.get(c) != rm[c]]
 for c in mbad[:10]: print('test-g2 judge: %s: the Application found %s, the reference %s' % (c, gm.get(c), rm[c]))
 print('test-g2 judge: the Application\'s modules: %d of %d classes as on the JDK' % (len(rm) - len(mbad), len(rm)))
-e, b, x = judge(ref, got)
-n = len([k for k in ref if k not in flaky])
-print('test-g2 judge: %d of %d methods as on the JDK (result and stdout), %d differ, %d extra, %d :flaky-jdk judged by neither side' % (e, n, b, x, len(flaky)))
+e, b, fe, fb, x = judge(ref, got, gotfail)
+gp = sum(1 for k in ref if got.get(k, (None,))[0] == ':pass')
+print('test-g2 judge: %d of %d methods as on the JDK: %d by result and stdout, %d by result alone in the class :flaky-jdk (%s); '
+      '%d differ unclassed, %d :flaky-jdk rows in no class, %d bad class rows, %d extra; %d of %d pass by JUnit on the judged side' % (
+      e + fe, len(ref), e, fe, os.path.basename(sys.argv[2]), b + fb, len(unclassed), len(cbad) - len(unclassed), x, gp, len(ref)))
 keys = [k for k in sorted(ref, key=str) if k not in flaky and k[1] is not None]
 ok_controls = True
 # control 1: one row tampered (the first method's result made :fail, or :pass when it was a failure)
 k0 = keys[0]
 t = dict(ref); t[k0] = ((':pass' if ref[k0][0] != ':pass' else ':fail'),) + ref[k0][1:]
-ce, cb, cx = judge(t, got, True)
+ce, cb, cfe, cfb, cx = judge(t, got, gotfail, True)
 print('test-g2 judge: control (%s.%s tampered in the reference): %s' % (k0[0], k0[1], 'fails, as it must' if cb else 'PASSED: the judge is broken'))
 ok_controls &= cb > 0
 # control 2: the crossed pairs: each method's row against the next method's (with a differing row), every pair must differ
@@ -254,7 +284,20 @@ if pairs:
 else:
     print('test-g2 judge: control (crossed pairs): vacuous, every row the same (result and stdout); the tampered row stands alone')
 ok_controls &= same == 0
-sys.exit(0 if (b == 0 and x == 0 and not mbad and ok_controls) else 1)
+# control 3: a :flaky-jdk row's result changed on the judged side (:pass made :fail, a failure made :pass, the failure dropped):
+# the class judges by result, so the judgment must fail
+fk = [k for k in sorted(flaky, key=str) if k in cls and k in got]
+if fk:
+    k1 = next((k for k in fk if cls[k][0] != ':pass'), fk[0])
+    g3 = dict(got); f3 = dict(gotfail)
+    g3[k1] = ((':pass' if got[k1][0] != ':pass' else ':fail'),) + got[k1][1:]; f3[k1] = None if g3[k1][0] == ':pass' else 'java.lang.AssertionError'
+    _, _, _, c3, _ = judge(ref, g3, f3, True)
+    print('test-g2 judge: control (%s.%s, class :flaky-jdk, its result made %s on the judged side): %s' % (
+        k1[0], k1[1], g3[k1][0], 'fails, as it must' if c3 else 'PASSED: the judge is broken'))
+    ok_controls &= c3 > 0
+else:
+    print('test-g2 judge: control (a :flaky-jdk row\'s result changed): vacuous, no classed :flaky-jdk row on the judged side')
+sys.exit(0 if (b == 0 and fb == 0 and not cbad and x == 0 and not mbad and ok_controls) else 1)
 PY
 }
 
@@ -265,31 +308,64 @@ step_judge() {
     [ -f "$repo/ref/$r" ] || { log "no ref/$r (bin/ref-g2 junit, by hand)"; return 1; }
     refs+=("$repo/ref/$r")
   done
-  judge "$got" "${refs[@]}"
+  [ -f "$classes" ] || { log "no $classes (G2's classes)"; return 1; }
+  judge "$got" "$classes" "${refs[@]}"
 }
 
 step_judge_selftest() {
   local ref=${TEST_G2_SELFTEST_REF:-$repo/ref/junit-softwaremodeling-jdk26.edn} t=$work/selftest st=0
   mkdir -p "$t"
   log "judge-selftest: $ref against itself"
-  judge "$ref" "$ref" > "$t/same.log" || st=1
-  cat "$t/same.log"
-  # a :flaky-jdk row in the reference: the judge skips it, even with the other side's row changed
-  python3 -I - "$ref" "$t/flaky-ref.edn" "$t/flaky-got.edn" <<'PY'
-import re, sys
-ls = open(sys.argv[1], encoding='utf-8').read().splitlines()
-i = next(i for i, l in enumerate(ls) if ':method "' in l and ':result :pass' in l)
-r, g = list(ls), list(ls)
-r[i] = r[i].replace(':result :pass', ':result :flaky-jdk'); g[i] = g[i].replace(':result :pass', ':result :fail')
-open(sys.argv[2], 'w').write('\n'.join(r) + '\n'); open(sys.argv[3], 'w').write('\n'.join(g) + '\n')
+  # the selftest's inputs: the reference as the judged side (self-got.edn: its :flaky-jdk rows given the result the classes
+  # record for them), and a row marked :flaky-jdk here (the first :pass method without a failure) in flaky-ref.edn, with
+  # classes files that name it (flaky-classes.edn, :result :pass), that do not (flaky-noclass.edn), and that name it against
+  # the unmarked reference (flaky-nomark.edn); the judged side with its stdout changed (flaky-got-stdout.edn) and with its
+  # result changed (flaky-got-result.edn)
+  python3 -I - "$ref" "$classes" "$t" <<'PY'
+import os, re, sys
+ref, classes, t = sys.argv[1:]
+base = os.path.basename(ref)
+own = [l.rstrip() for l in open(classes, encoding='utf-8') if ':ref "%s"' % base in l]
+cls = {m.group(1): m.group(2) for m in (re.search(r'\{:test "([^"]*)" :ref "[^"]*" :result (:[a-z-]+)', l) for l in own) if m}
+def unmark(l):
+    m = re.search(r'\{:class "([^"]*)" :method "([^"]*)" :result :flaky-jdk', l)
+    k = m and m.group(1) + '.' + m.group(2)
+    return l.replace(':result :flaky-jdk', ':result ' + cls[k]) if k in cls else l
+ls = open(ref, encoding='utf-8').read().splitlines()
+self_got = [unmark(l) for l in ls]
+i = next(i for i, l in enumerate(ls) if ':method "' in l and ':result :pass' in l and ':failure' not in l)
+m = re.search(r'\{:class "([^"]*)" :method "([^"]*)"', ls[i]); test = m.group(1) + '.' + m.group(2)
+r, g = list(ls), list(self_got)
+r[i] = r[i].replace(':result :pass', ':result :flaky-jdk')
+g[i] = re.sub(r':stdout-sha256 "[0-9a-f]+"', ':stdout-sha256 "' + '0' * 64 + '"', g[i])
+gr = list(g); gr[i] = gr[i].replace(':result :pass', ':result :fail')
+w = lambda f, x: open(os.path.join(t, f), 'w').write('\n'.join(x) + '\n')
+row = '{:test "%s" :ref "flaky-ref.edn" :result :pass :stdout :log-start}' % test
+moved = [l.replace(':ref "%s"' % base, ':ref "flaky-ref.edn"') for l in own]
+head, tail = '{:classes [{:class :flaky-jdk :rows [', ']}]}'
+w('self-got.edn', self_got); w('flaky-ref.edn', r); w('flaky-got-stdout.edn', g); w('flaky-got-result.edn', gr)
+w('flaky-classes.edn', [head, row] + moved + [tail])
+w('flaky-noclass.edn', [head] + moved + [tail])
+w('flaky-nomark.edn', [head, row.replace('flaky-ref.edn', base)] + own + [tail])
 PY
-  judge "$t/flaky-got.edn" "$t/flaky-ref.edn" > "$t/flaky.log" || st=1
-  # the reference's own :flaky-jdk rows (bin/ref-g2 controls' marks) plus the one marked here
-  grep -q " $(( $(grep -c ':result :flaky-jdk' "$ref" || true) + 1 )) :flaky-jdk judged by neither side" "$t/flaky.log" || st=1
-  sed -n 1p "$t/flaky.log"
+  judge "$t/self-got.edn" "$classes" "$ref" > "$t/same.log" || st=1
+  cat "$t/same.log"
+  if judge "$t/flaky-got-stdout.edn" "$t/flaky-classes.edn" "$t/flaky-ref.edn" > "$t/flaky.log"; then
+    log "judge-selftest: a classed :flaky-jdk row with its stdout changed passes, as it must"
+  else log "judge-selftest: a classed :flaky-jdk row with its stdout changed FAILED"; st=1; fi
+  grep ' methods as on the JDK' "$t/flaky.log" || st=1
+  if judge "$t/flaky-got-result.edn" "$t/flaky-classes.edn" "$t/flaky-ref.edn" > "$t/flaky-result.log"; then
+    log "judge-selftest: a classed :flaky-jdk row with its result changed PASSED"; st=1
+  else log "judge-selftest: a classed :flaky-jdk row with its result changed fails, as it must"; fi
+  if judge "$t/flaky-got-stdout.edn" "$t/flaky-noclass.edn" "$t/flaky-ref.edn" > "$t/flaky-noclass.log"; then
+    log "judge-selftest: a :flaky-jdk mark in no class PASSED"; st=1
+  else log "judge-selftest: a :flaky-jdk mark in no class fails, as it must"; fi
+  if judge "$t/self-got.edn" "$t/flaky-nomark.edn" "$ref" > "$t/flaky-nomark.log"; then
+    log "judge-selftest: a class row the reference does not mark PASSED"; st=1
+  else log "judge-selftest: a class row the reference does not mark fails, as it must"; fi
   # the judge itself must fail on a changed row (no flaky mark)
-  sed '0,/:result :pass/s//:result :fail/' "$ref" > "$t/changed.edn"
-  if judge "$t/changed.edn" "$ref" > "$t/changed.log"; then log "judge-selftest: a changed row PASSED"; st=1
+  sed '0,/:result :pass/s//:result :fail/' "$t/self-got.edn" > "$t/changed.edn"
+  if judge "$t/changed.edn" "$classes" "$ref" > "$t/changed.log"; then log "judge-selftest: a changed row PASSED"; st=1
   else log "judge-selftest: a changed row fails, as it must"; fi
   [ $st = 0 ] && log "judge-selftest: passed" || log "judge-selftest: FAILED ($t)"
   return $st

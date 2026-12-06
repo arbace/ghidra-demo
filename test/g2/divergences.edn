@@ -1,0 +1,149 @@
+;; G2's classes (plan/G2.md §11.4 step 4): the methods whose judgment against the JDK's references
+;; (ref/junit-{db,generic,softwaremodeling-g2}-jdk26.edn) is not "result and stdout equal", each class with its reason and the rows it
+;; covers. Read by bin/test-g2 judge (and judge-selftest), which holds every row of a class to the class's rule and fails on a
+;; reference row marked :flaky-jdk that no class names, on a class row that the references do not mark :flaky-jdk, and on a class
+;; row whose :result (and :failure) the other side does not give.
+;;
+;; :flaky-jdk, the one class: the rows bin/ref-g2 controls marked because their row varied over the JDK's own passes (R3,
+;; plan/G2.md §10: three passes; R4, §11.1: a fourth), the 120 of ref/controls-g2-jdk26.edn's :flaky-jdk, exactly. No result
+;; varied over the four passes: only the captured System.out did. Such a row is judged by its result alone (with its :failure's
+;; class when it has one), its stdout unjudged. :result is the JDK's result over the four passes, which the reference row lost
+;; when its :result became :flaky-jdk; it is the R2 pass's (Arbace's .tmp/ghidra/g2-refs-run/work/junit.lines and junit-sm.lines,
+;; 2026-11-30, equal to the references on every one of their 1,265 other rows), and it agrees with the reference rows: a row with a
+;; :failure is the one :fail, the rest :pass. :stdout says why the stdout varies:
+;;   :log-start  the class's first method: its stdout holds the test log's start lines, a timestamp and the work tree's path
+;;               (ghidra.framework.LoggingInitialization's two INFO lines, AbstractGenericTest's DEBUG date line)
+;;   :duration   ghidra.async.AsyncReferenceTest's testDebouncer, testDebouncedSingleChange and testManyChanges: each prints
+;;               Msg.info(this, "duration: " + duration), a measured time (AsyncReferenceTest.java lines 94, 120, 158)
+;; ObjectValueMapTest.testSerialization fails on the JDK, as under Gradle (plan/G2.md §10: -Djdk.serialFilterFactory names
+;; ghidra.framework.remote.GhidraSerialFilterFactory, a class of FileSystem, not on DB's or Generic's test path).
+;; Rows made from the three references' :flaky-jdk rows, checked against ref/controls-g2-jdk26.edn and the R2 pass (2026-12-06).
+{:file :g2-divergences
+ :classes
+ [{:class :flaky-jdk
+   :judged-by :result
+   :reason "the JDK's own row varied over R3's and R4's four passes (bin/ref-g2 controls), its stdout only: a timestamp and the work tree's path, or a measured duration; judged by result (and failure class) alone"
+   :sources ["ref/controls-g2-jdk26.edn :flaky-jdk" "plan/G2.md §10 R3" "plan/G2.md §11.1 R4"]
+   :rows
+   [
+   {:test "db.DBBufferTest.testDelete" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBFixedKeyIndexedTableTest.testStoredUpdateRandomRecordIterator" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBFixedKeySparseIndexedTableTest.testEmptyFixedKeyIterator" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBFixedKeyTableTest.testInsertMultChainedBuffersFixedKeyRecord" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBIndexedTableTest.testStoredUpdateRandomRecordIterator" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBLongKeyChainedBufferUseTest.testNodeUpdateBigToSmall" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBLongKeyTableTest.testUpdateUndoLongKeyRecords" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBTest.testStoredNonIndexedTables" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.DBVarKeyTableTest.testInsertVeryLargeChainedBuffersVarKeyRecord" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.TableConcurrencyTest.testVarKeyIteratorA" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.TableTest.testVariableSizeDeleteRecords" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.buffers.BufferMgrTest.testRedo" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.buffers.DataBufferTest.testCompressedInOut" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.buffers.LocalBufferFileTest.testTempFile" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.buffers.VersionFileTest.testVersionFile" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "db.buffers.VersionedLocalBufferFileTest.testPrivateModify" :ref "junit-db-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.algorithms.LCSTest.testIdentical" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.cache.CachingPoolTest.testCacheCreatesItem" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.cache.FixedSizeMRUCachingFactoryTest.testCacheOfSize1" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.concurrent.ConcurrentGraphQTest.test" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.concurrent.ConcurrentQTest.testWaitForNextResultExceptionDoesNotStop" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.constraint.DecisionTreeTest.testMatchFromFirstXML" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.stl.AlgorithmsTest.testLowerBoundAndUpperBound" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.stl.MapSTLTest.testInsert" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.stl.RedBlackTreeTest.testDeleteEntry" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.stl.VectorSTLTest.testMerge" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "generic.timer.ExpiringSwingTimerTest.testGet" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.async.AsyncReferenceTest.testDebouncedSingleChange" :ref "junit-generic-jdk26.edn" :result :pass :stdout :duration}
+   {:test "ghidra.async.AsyncReferenceTest.testDebouncer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :duration}
+   {:test "ghidra.async.AsyncReferenceTest.testManyChanges" :ref "junit-generic-jdk26.edn" :result :pass :stdout :duration}
+   {:test "ghidra.framework.ApplicationIdentifierTest.testApplicationPropertiesIdentifier" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.framework.ApplicationVersionTest.testApplicationVersionCompare" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.net.ApplicationKeyManagerFactoryTest.testCancelledPasswordOnSetCertificate" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.net.PKIUtilsTest.testCreateAndLoadPkcs12KeyStore" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.CountLatchTest.testWaitsThenReturnsWhenCountDecremented" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.AlphaNumericComparatorTest.testCaseInsensitive" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ArrayTest.testByteArray" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.BitTreeTest.testBitTree" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ByteArrayArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.CopyOnWriteWeakSetTest.testIterationWithModification_Remove" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.DataTableTest.testByteArrays" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntArrayArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntIndexManagerTest.testIntIndexManager" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntKeyIndexerTest.testIntKeyIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntListIndexerTest.testIntListIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntObjectHashtableTest.testIntObjectHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.IntSetTest.testBasic" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.LRUMapTest.testEntrySetClear" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.LongArrayArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.LongIntHashtableTest.testLongIntHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.LongKeyIndexerTest.testLongKeyIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.LongObjectHashtableTest.testLongObjectHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ObjectIntHashtableTest.testObjectIntHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ObjectKeyIndexerTest.testObjectKeyIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ObjectRangeMapTest.testIterator2" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.RangeTest.testRange" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.RedBlackKeySetTest.testRedBlackKeySet" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.RedBlackTreeTest.testGetNextNode" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortArrayArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortKeyIndexerTest.testShortKeyIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortListIndexerTest.testShortListIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortLongHashtableTest.testShortLongHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortObjectHashtableTest.testShortObjectHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.ShortStringHashtableTest.testShortStringHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.SortedRangeListTest.testGetRange" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.StackTest.testPop" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.StringArrayArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.StringArrayTest.testMany" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.StringIntHashtableTest.testStringIntHashtable" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.StringKeyIndexerTest.testStringKeyIndexer" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.WeakSetTest.testToArray" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.WeakStoreTest.testStore" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.datastruct.WeakValueHashMapTest.testRemoveFromValuesIterator" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.prop.IntValueMapTest.testRangeIterator" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.prop.ObjectValueMapTest.testSerialization" :ref "junit-generic-jdk26.edn" :result :fail :failure "java.lang.IllegalStateException" :stdout :log-start}
+   {:test "ghidra.xml.ThreadedXmlParserTest.testGoodXml" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "utilities.util.FileUtilitiesTest.testExistsAndIsCaseDependent_Valid" :ref "junit-generic-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.pcode.floatformat.BigFloatTest.testDoubleMultiply" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.pcode.floatformat.FloatFormatTest.testFloatDecodeWithToString" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.pcodeCPort.slgh_compile.SleighCompileOptionsTest.testCmdLineArgs_all" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.BitFieldDBDataTypeTest.testGetIdAndGetDataTypeFromId" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.DataTypeDBReplaceTest.testReplaceHandlingArrays" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.DataTypeUtilitiesTest.testEqualConflictNames" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.StructureDBTest.testDataTypeReplaced1" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.TypedefDBTest.testDuplicateNameResolve" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.UnionDBTest.testCopyDontRetain" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.merge.EnumMergerTest.testSimpleMerge" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.merge.StructureMergerTest.testSimpleMerge" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.data.merge.UnionMergerTest.testUpgradeFromintToPointer" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.register.AddressRangeObjectMapTest.testTwoSpacesWithSecondRangeAt0" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressFactoryTest.testGenericAddress" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressMapImplTest.testStackAddress" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressRangeImplTest.testAddressRangeChunker_NullAddresses" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressSetMappingTest.testEnd" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressSetTest.testAddInMissingRangeBetweenTwoRanges" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.AddressSpaceTest.testCompareTo" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.GenericAddressSpaceTest.testWrapUnsigned" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.GenericAddressTest.testAddSubtractWrap" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.SegmentedAddressSpaceTest.testAdd" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.address.SegmentedAddressTest.testGetSegment" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.CharsetSettingsDefinitionTest.testCharset" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.EnumTest.testCopyDontRetain" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.FileDataTypeManagerTest.testCreateAndOpenArchive" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.FunctionDefinitionDataTypeTest.testSetComment" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.IntegerDataTypeTest.testEncodeRepresentationChar" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.data.LEB128DataTypeTest.testNotEnoughBytes" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.lang.InstructionSetTest.testBlock30HasConflict" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.lang.RegisterManagerTest.testBig" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.pcode.EncodeDecodeTest.marshalUnexpectedPacked" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.pcode.VarnodeTest.testRamIntersects" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.scalar.ScalarTest.testTestBit" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.symbol.IllegalCharCppTransformerTest.testBadChars" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.util.AcyclicCallGraphBuilderTest.testSimpleCycle" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.util.PropertyMapTest.testIterator" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.sleigh.grammar.BooleanExpressionDefTest.testPrecedence" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.sleigh.grammar.BooleanExpressionTest.testEquals1" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.sleigh.grammar.SleighPreprocessorTest.testExternal" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.sleigh.grammar.SourceFileIndexerTest.basicTest" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.MultiIteratorTest.testSingleIterator_HasNextManyTimes_Forward" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.util.charset.CharsetInfoManagerTest.testCharsetsArePresent" :ref "junit-softwaremodeling-g2-jdk26.edn" :result :pass :stdout :log-start}
+   ]}]}
