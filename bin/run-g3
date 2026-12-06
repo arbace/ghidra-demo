@@ -73,6 +73,7 @@ step_build() {
      /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
     || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
   cp "$arbace/target/arbace-go/programs/sleighexport/amd64/sleighexport" "$exe"
+  git -C "$arbace" rev-parse HEAD > "$work/sleighexport.arbace"
   local r=$arbace/target/arbace-go/programs/sleighexport/j2g/report.edn
   if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
   log "build: $exe in $((SECONDS - t0)) s"
@@ -111,7 +112,8 @@ step_run() {
     echo ";; G3's run on the Go build (plan/G3.md §5): bin/run-g3 run, the launcher built by Arbace, one process a language over"
     echo ";; G3's corpus (pin/g3-corpus.edn). One map a file, as ref/disasm-jdk26.edn's. Judged by bin/run-g3 judge."
     echo "{:step :disasm-go"
-    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    # the Arbace that built the executable (build's record), else the run's checkout
+    echo " :arbace \"$(cat "$work/sleighexport.arbace" 2>/dev/null || git -C "$arbace" rev-parse HEAD)\""
     echo " :executable-sha256 \"$(sha "$exe")\""
     for a in amd64 arm64; do
       printf ' :%s {:language "%s" :wall-s %s :max-rss-kib %s}\n' "$a" "$(lang_of $a)" "$(cat "$work/out/$a.wall-s")" \
