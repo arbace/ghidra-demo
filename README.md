@@ -64,8 +64,9 @@ is listed "skipped" before. G4's and G5's judges say "not yet" until their recor
 ### Level 2: reproduce from scratch
 
 On a fresh Alpine Linux edge host on amd64 with about 64 GB of memory and 150 GB of free disk. The builds and runs take
-about 12-15 hours serially: G1's three Arbace builds are the longest, about 1-2.5 hours each; G4's and G5's builds are
-measured tonight. `bin/demo` prints each heavy step's expected time and peak memory before it starts, refuses to start one
+about 18-24 hours serially by `bin/demo`'s per-step estimates. Each whole-program build (one j2g run, then Go's build) took
+1.5-2.5 hours at a 24-28 GiB peak in G1-G3's recorded runs; Arbace's own javac tool is about as large; G4's and G5's builds
+are estimates until their first runs. `bin/demo` prints each heavy step's expected time and peak memory before it starts, refuses to start one
 under its memory and disk floors, and resumes where it stopped (each step's log and mark in the store's `demo/`).
 
 1. **The host.** The packages of Arbace's `doc/ALPINE.md`, as its one `apk add` line, then `bin/alpine-env check` in
