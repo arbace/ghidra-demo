@@ -1,0 +1,75 @@
+#!/bin/bash
+# bin/ref-g5.d/knobs/run OUT NAME [JVM OPTIONS...]: one JDK control of plan/G5-judging.md §2. The launcher G5Headless over the
+# six ELFs on bin/ref-g5's release route (sourced with REF_G5_LIB=1: its release layout's class path, jvm_common, the guard, a
+# fresh project, home and temp directory an ELF, the memory rule) with extra JVM options, into OUT/NAME/out; then
+# bin/g5-diff against the reference's release run (the store's work/g5/ref/analyze/release/out): export, meta and decompiled
+# C, and their reopened copies. The oracle tier, by hand (the user's approval of 2026-11-10: JDK runs of Ghidra for the
+# references; GH10 (a)); one JVM at a time.
+#   NAME sortlist  builds a java.io.UnixFileSystem whose list() sorts (jrt's File.list order) from jdk26u's source and adds
+#                  --patch-module java.base= (bin/ref-g4.d/knobs/run's).
+#   NAME slowpipe  runs over a copy of the release tree (hard links; its decompile replaced, never written through) whose
+#                  Decompiler/os/linux_x86_64/decompile is a wrapper: bin/ref-g5.d/knobs/slowpipe.py relaying both pipes in
+#                  1-512-byte pieces with 0-2 ms sleeps around the pinned decompiler (guarded) (SLOWPIPE_MAX_MS, SLOWPIPE_SEED).
+# Env: ELFS="a b" (those alone), ENVPRE="env K=V ..." (the JVM's environment), KEEP_RUNS=1 (keep each ELF's project and home;
+# by default only the logs, application.log and out/ stay), JDK.
+# The knobs of 2026-12-06 (plan/G5-judging.md §2): hash2, hash3, nomath, env, xint, sortlist, gcstress (G4's seven), serial
+# -Dcpu.core.override=1, wide -Dcpu.core.override=8, slowpipe. All 6 of 6 equal.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/../../.." && pwd)
+[ $# -ge 2 ] || { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+out=$1 name=$2; shift 2
+extra=("$@"); set --
+REF_G5_LIB=1 . "$here/bin/ref-g5"
+JDK_SRC=${JDK:-/root/jdk26u}
+REF=$work/analyze/release/out
+root=$work/release/ghidra
+[ -d "$root/Ghidra" ] || { echo "knobs: no release tree $root (bin/ref-g5 controls)" >&2; exit 1; }
+mkdir -p "$out"; out=$(cd "$out" && pwd)
+D=$out/$name; rm -rf "$D"; mkdir -p "$D/out"
+case $name in
+  sortlist)
+    s=$D/sortlist; mkdir -p "$s/src/java/io" "$s/classes"
+    sed 's|^        return list0(getFileForSysCalls(f));$|        String[] r = list0(getFileForSysCalls(f)); if (r != null) java.util.Arrays.sort(r); return r;|' \
+      "$JDK_SRC/src/java.base/unix/classes/java/io/UnixFileSystem.java" > "$s/src/java/io/UnixFileSystem.java"
+    grep -q 'Arrays.sort(r)' "$s/src/java/io/UnixFileSystem.java" || { echo "knobs: UnixFileSystem.list not patched" >&2; exit 1; }
+    "$javac" -J-XX:-UsePerfData --patch-module java.base="$s/src" -d "$s/classes" "$s/src/java/io/UnixFileSystem.java"
+    extra+=(--patch-module java.base="$s/classes") ;;
+  slowpipe)
+    guard "$root/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"
+    mkdir -p "$D/tree"; cp -al "$root" "$D/tree/ghidra"
+    x=$D/tree/ghidra/Ghidra/Features/Decompiler/os/linux_x86_64
+    rm -f "$x/decompile"                                  # the link alone: the release tree's file is untouched
+    cp "$root/Ghidra/Features/Decompiler/os/linux_x86_64/decompile" "$x/decompile.real"
+    guard "$x/decompile.real"
+    printf '#!/bin/sh\nexec python3 -I %q %q "$@"\n' "$here/bin/ref-g5.d/knobs/slowpipe.py" "$x/decompile.real" > "$x/decompile"
+    chmod 755 "$x/decompile"
+    root=$D/tree/ghidra ;;
+esac
+knob_cp() { # the release class path over ROOT (bin/ref-g5's release_cp)
+  local m j parts=("$work/classes/g5")
+  for m in "${modules[@]}"; do
+    parts+=("$root/Ghidra/${area[$m]}/$m/lib/$m.jar")
+    for j in $(cd "$root/Ghidra/${area[$m]}/$m/lib" && ls | LC_ALL=C sort); do [ "$j" = "$m.jar" ] || parts+=("$root/Ghidra/${area[$m]}/$m/lib/$j"); done
+  done
+  local IFS=:; echo "${parts[*]}"
+}
+cp=$(knob_cp)
+echo "knobs: $name: ${extra[*]:-(no JVM option)}${ENVPRE:+ under $ENVPRE}" | tee "$D/knob.txt" >&2
+for n in ${ELFS:-$(elf_names | paste -sd' ')}; do
+  if [ "$name" = slowpipe ]; then guard "$root/Ghidra/Features/Decompiler/os/linux_x86_64/decompile.real"
+  else guard "$root/Ghidra/Features/Decompiler/os/linux_x86_64/decompile"; fi
+  wait_mem
+  r=$D/$n; rm -rf "$r"; mkdir -p "$r/home" "$r/tmp" "$r/cache" "$r/settings" "$r/project"
+  dirs=("-Duser.home=$r/home" "-Djava.io.tmpdir=$r/tmp" "-Dapplication.settingsdir=$r/settings" "-Dapplication.cachedir=$r/cache" "-Dapplication.tempdir=$r/tmp")
+  t0=$(now_ms); st=0
+  (cd "$r" && ${ENVPRE:-} /usr/bin/time -v -o "$D/$n.time" "$java" "${jvm_common[@]}" "${extra[@]}" "${dirs[@]}" -cp "$cp" G5Headless \
+     /proc/self/cwd/project "$n" "$D/out" --reopen "$elfdir/$n") > "$D/$n.log" 2>&1 || st=$?
+  echo "$st" > "$D/$n.status"; echo $(( $(now_ms) - t0 )) > "$D/$n.wall-ms"
+  echo "knobs: $name $n status $st, $(cat "$D/$n.wall-ms") ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB" >&2
+  if [ "${KEEP_RUNS:-}" != 1 ]; then
+    find "$r/settings" -name application.log -exec cp {} "$D/$n.application.log" \; 2>/dev/null || true
+    rm -rf "$r"
+  fi
+done
+[ "$name" = slowpipe ] && [ "${KEEP_RUNS:-}" != 1 ] && rm -rf "$D/tree"
+"$here/bin/g5-diff" "$REF" "$D/out"

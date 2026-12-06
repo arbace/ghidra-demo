@@ -26,7 +26,7 @@
 # The JDK, the memory rule and the one-JVM-at-a-time rule are bin/ref-g4's. Work: REF_G5_WORK (default the store's
 # work/g5/ref), scratch only, never committed. REF_G4_WORK names G4's work (its class files). REF_G4_ELFS=a,b: those ELFs.
 set -euo pipefail
-repo5=$(cd "$(dirname "$0")/.." && pwd)
+repo5=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 REF_G4_LIB=1 . "$repo5/bin/ref-g4"
 repo=$repo5
 w4=$work                                    # G4's work: its compiled modules
@@ -387,6 +387,8 @@ PY
   log "record: $f"
 }
 
+# REF_G5_LIB=1: sourced by another script (bin/ref-g5.d/knobs/run) for its definitions alone, no step run
+[ "${REF_G5_LIB:-}" = 1 ] && return 0
 steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(inputs compile tree analyze controls record)
 for s in "${steps[@]}"; do
   case $s in inputs|compile|analyze|controls|retmutant|record|classlog|census) "step_$s" ;; tree) step_tree5 ;; release) step_release ;; *) echo "ref-g5: unknown step $s" >&2; exit 2 ;; esac
