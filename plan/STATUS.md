@@ -1,4 +1,4 @@
-# The demo's status, G1-G5 (2026-12-06, 14:30 UTC)
+# The demo's status, G1-G5 (2026-12-06, 18:10 UTC)
 
 The goal is "100% for Rust independence and Ghidra completeness" (the user, 2026-12-03). For Ghidra, it means G1-G5 each
 judged, and every non-pass in a recorded class. This page puts in one place what each milestone's judge checks, which
@@ -11,11 +11,11 @@ The branches of `/root/arbace-ghidra.git` and their working clones in Arbace's `
 
 | milestone | branch | clone | head |
 |---|---|---|---|
-| G1 | `g1i` | `repo` | d563f33 |
+| G1 | `g1i` | `repo` | 7e8bff4 |
 | G2 | `g2a` | `repo-g2` | 1cd2836 |
-| G3 | `g3a` | `repo-g3` | 163de26 |
+| G3 | `g3a` | `repo-g3` | 368a7a4 |
 | G4 | `g4a` | `repo-g4` | 9ad8bb7 |
-| G5 | `g5a` | `repo-g5` | be921c4 |
+| G5 | `g5a` | `repo-g5` | 6feb314 |
 
 `main` (fb82dbb) is G1's read half and an ancestor of every milestone branch. This page's branch, `status-1206`, is `main`
 plus this file.
@@ -31,15 +31,15 @@ cited here is in Arbace's `n2-1205` (24786527b).
 | G1 job 2 | ANTLR 3.5.2's tool built by Arbace, over SoftwareModeling's 10 grammars | `bin/antlr-g1 judge` | **28 of 30** files equal (date masked), **2 in GJ1**; 0 extra; control 9 crossed pairs as in the reference | 894edc481 | g1i 0fa796a | SleighParser.java, SleighParser_SemanticParser.java: **GJ1** (the order of identity-hashed sets) | nothing |
 | G1 tests (job 4) | SoftwareModeling's 34 test classes on the Go build | `bin/test-g1 judge` | **377 of 377** methods (result and stdout), 0 extra; control fails | 098627886 (`ghidra-job4-1203`) | g1i d563f33 | none | nothing |
 | G1 read (job 5) | the 13 modules of SoftwareModeling's slice read by repr/java and compiled by javac on Arbace | `bin/read-g1 --check front\|nread\|classes`, `bin/compare-classes` | front 4,893 of 4,893; nread 4,893 of 4,893 (21 fallbacks to javac's answer); classes 6,009 of 6,009 equal to the JDK's; the test program's 6,174 of 6,174 | train 12 ff359a582 (nread); java-night 989b6607a (tests' classes) | g1i 09be052, fa545bd | none | nothing (see the scope note under G1) |
-| G1 job 1 | Arbace's own `test/programs` samples that G1 touches | Arbace's `bin/arbace-go --build-program --check ...` | **10 of 10** samples; outside's 2 controls fail | 9d7615fea | g1-job1-record-1206 7e8bff4 (`results/job1-samples.edn`, a transcription; to merge into g1i) | none | nothing once `g1-job1-record-1206` is merged |
-| G2 tests (job 7) | DB's and Generic's 97 test classes, with the Application, on the Go build | `bin/test-g2 judge` | **870 of 870** methods as on the JDK (round 4, 2026-12-06): 793 by result and stdout, 77 by result alone in the recorded class `:flaky-jdk`; **0 unclassed**; 97/97 classes; three controls fail as they must (results/junit-g2-go.judge.txt, g2a b9d521a, Arbace be72842fb) | a864ac6e5 (n2-1205) | g2a 7222e36; g2-classes-1206 7a7ab70 (to merge into g2a) | `ghidra.xml.ThreadedXmlParserTest.testBadXml`: **unclassed**. Its cause (jrt's ResourceBundle had no `java.properties` format) is fixed in Arbace (fea9dc574, in n2 0e0931edf); round 4 is in j2g now (since about 13:51). The 77 `:flaky-jdk` rows: classed, their results judged (76 pass, ObjectValueMapTest.testSerialization fails as on the JDK) | round 4's judge; a class only if a non-pass of it is not a fault |
-| G2 other proofs | job 8 (SoftwareModeling's G2 subset), job 9 (G1's regression on G2's world), the mutant, the test sets' classes against R1 | `bin/test-g2 judge` over `ref/junit-softwaremodeling-g2-jdk26.edn`; `bin/run-g1 judge`, `bin/test-g1 judge`; `bin/compare-classes` | not run (`results/read-g2.edn` says `:classes-against-jdk :pending-r1`) | | | | all four (plan/G2.md §1, §11.4 step 5) |
+| G1 job 1 | Arbace's own `test/programs` samples that G1 touches | Arbace's `bin/arbace-go --build-program --check ...` | **10 of 10** samples; outside's 2 controls fail | 9d7615fea | g1i 7e8bff4 (`results/job1-samples.edn`, a transcription) | none | nothing |
+| G2 tests (job 7) | DB's and Generic's 97 test classes, with the Application, on the Go build | `bin/test-g2 judge` | **870 of 870** methods as on the JDK (round 4, 2026-12-06): 793 by result and stdout, 77 by result alone in the recorded class `:flaky-jdk`; **0 unclassed**; 97/97 classes; three controls fail as they must (results/junit-g2-go.judge.txt, g2a b9d521a, Arbace be72842fb) | be72842fb (n2-1205) | g2a b9d521a | none unclassed: the 77 `:flaky-jdk` rows are classed and judged by result (76 pass; ObjectValueMapTest.testSerialization fails as on the JDK). testBadXml passes since jrt's ResourceBundle reads the `java.properties` format (Arbace fea9dc574) | nothing |
+| G2 other proofs | job 8 (SoftwareModeling's G2 subset), job 9 (G1's regression on G2's world), the mutant, the test sets' classes against R1 | `bin/test-g2 judge` over `ref/junit-softwaremodeling-g2-jdk26.edn`; `bin/run-g1 judge`, `bin/test-g1 judge`; `bin/compare-classes` | the class compare: **986 of 986** equal to R1 (`results/read-g2.edn`); jobs 8, 9 and the mutant prepared, not run (plan/G2.md §12.5; night scripts in Arbace's `.tmp/runs/g2-*-night.sh`) | | g2a 1cd2836 | | *(scope: hardening after the goal, the user 2026-12-06)* jobs 8, 9 and the mutant |
 | G3 run | the demo's ArbaceSleighExport built by Arbace, over 88 objects (x86-64 and AArch64) | `bin/run-g3 judge` | **88 of 88** exports byte for byte; both controls fail (88 of 88 crossed, the tampered row) | ee76ba0f0 | g3a 163de26 | none (`results/disasm-classes.edn` not needed) | nothing |
 | G3 three-way | Ghidra's x86-64 decode against AX4c, Arbace's decoder from LLVM's tables | `bin/ref-g3 decode3` (the JDK side; the Go side follows from 88 of 88) | 3,947 of 3,984 positions agree; 37 disagree, **all 37 classed**; control 57 of 57 crossed pairs disagree | (AX4c) | g3a 231b873 | `:apx-not-in-ghidra` 35, `:fwait-merged` 2, each with its `:why` in `ref/decode3-g3.edn` | nothing |
-| G3 tests | SoftwareModeling's 23 test classes that load a language (187 `@Test` lines) | `bin/test-g3` (not written) | not run | | | | the program, the JDK's reference and the judge (plan/G3.md §8 step 6) |
-| G4 | the headless analyzer (G4Headless and G4Export) over 6 pinned ELFs, each export byte for byte the JDK's | `bin/run-g4 judge` | **no judged record.** The fifth try (Arbace a864ac6e5) ran 6 of 6 with status 1 (a relative `application.tempdir`; `results/analyze-go.edn`, uncommitted in repo-g4). The judged build was restarted at 13:53 with java.datatransfer and is queued under the lock | 9d841f72b (n2, the restarted build) | g4a 9ad8bb7 (the build's plan at 0e8a021) | none yet. The judge has no classes: "the target is 6 of 6 equal", a difference triaged (A37) before any class is proposed | the build, its run and the judge; then a classes file only if a non-pass is not a fault |
+| G3 tests | SoftwareModeling's 23 test classes that load a language (187 `@Test` lines) | `bin/test-g3 judge` | the JDK's reference: 187 methods, 183 pass, 2 ignored, 2 assumption failures (root), 23 `:flaky-jdk`; `bin/test-g3 judge-ref` 187 of 187 with its controls; the Go build not run | | g3a 368a7a4 | | *(scope: hardening after the goal)* the Go build, run and judge (Arbace's `.tmp/runs/g3-tests-night.sh`) |
+| G4 | the headless analyzer (G4Headless and G4Export) over 6 pinned ELFs, each export byte for byte the JDK's | `bin/run-g4 judge` | **no judged record.** The fifth try (Arbace a864ac6e5) ran 6 of 6 with status 1 (a relative `application.tempdir`; `results/analyze-go.edn`, uncommitted in repo-g4). The judged build (restarted at 13:53 with java.datatransfer) read its sources until about 17:30 and is in j2g (expected judged about 20:45 UTC) | 9d841f72b (n2, the restarted build) | g4a 9ad8bb7 (the build's plan at 0e8a021) | none yet. The judge has no classes: "the target is 6 of 6 equal", a difference triaged (A37) before any class is proposed | the build, its run and the judge; then a classes file only if a non-pass is not a fault |
 | G5 reference | the native `decompile` built by the host's g++ and pinned; its own tests | `bin/decompile-g5 tests` | unittests **204 of 204**; datatests **89 of 89** files (733 of 733 patterns) | | g5a 8f0a05f | none | nothing |
-| G5 Go | G4's program plus the Decompiler module, exec'ing the pinned decompiler; export and C byte for byte the JDK's (`ref/decompile-jdk26.edn`) | `bin/run-g5 judge` | **not built.** `bin/run-g5 selfcheck` over the JDK's own outputs: 6 of 6, its controls failing. The first build is armed for 19:00 UTC tonight (`.tmp/runs/g5-build1b-1206.sh`) | | g5a be921c4 | none yet. No classes, as G4's | the build, its run, `retmutant` and the judge |
+| G5 Go | G4's program plus the Decompiler module, exec'ing the pinned decompiler; export and C byte for byte the JDK's (`ref/decompile-jdk26.edn`) | `bin/run-g5 judge` | **not built.** `bin/run-g5 selfcheck` over the JDK's own outputs: 6 of 6, its controls failing. The first build is queued under the heavy lock behind G4's translation (`.tmp/runs/g5-build1d-1206.sh`) | | g5a 6feb314 | none yet. No classes, as G4's | the build, its run, `retmutant` and the judge |
 
 ### Discrepancies against the brief
 
@@ -150,11 +150,10 @@ bin/run-g5 run retmutant judge   # after the build: results/decompile-go.edn aga
 ## What completes the goal for Ghidra
 
 "Judged" below means each milestone's proofs as its plan lists them. If the goal means only each milestone's headline
-program (SleighCompile, job 7, the 88 exports, the 6 ELFs, the 6 decompiles), the items marked *(scope)* drop out. That
-reading is the user's to confirm.
+program (SleighCompile, job 7, the 88 exports, the 6 ELFs, the 6 decompiles), the items marked *(scope)* drop out. The user
+confirmed that reading on 2026-12-06: **the main judges only**; the *(scope)* items are hardening after the goal.
 
-1. **G2, testBadXml.** Round 4 (in j2g now) is judged. Then either 793 of 793, or the remaining non-pass is triaged and
-   classed.
+1. **G2: done.** Round 4 (2026-12-06): 870 of 870 as on the JDK, 0 unclassed (g2a b9d521a, plan/G2.md §12.4).
 2. **G2, the classes file.** Done on `g2-classes-1206` (7a7ab70, 2026-12-06): `test/g2/divergences.edn`, the class `:flaky-jdk`
    with its reason and the 120 rows (the JDK's result and why the stdout varies), read by `bin/test-g2 judge`; the rows judged
    by result and failure class, an unclassed mark or a class row on an unmarked row failing, a crafted result change failing.
