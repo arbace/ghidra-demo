@@ -6,9 +6,13 @@
 #   roots     plan/g4-roots/JAR.txt again from bin/ref-g4 releaselog's class logs (release mode, the program's: the classes of each jar the JDK's runs loaded,
 #             top-level names): the A3 cuts' roots. Light, seconds
 #   plan      WORK/program/program.edn from plan/softwaremodeling.edn (G1's ten modules and their libraries) and plan/g4.edn
-#             (Emulation, Base, x86, the demo's two classes, the libraries' cuts with plan/g4-roots inlined, java.xml as
-#             :jdk-extra, the properties, the thirteen Ghidra modules' :location, their jars in WORK/tree/ghidra): only what
-#             plan/g4.edn's comment says it adds or replaces. Light
+#             (Emulation, Base, x86, the demo's two classes, the libraries' cuts with plan/g4-roots inlined, java.xml and
+#             java.desktop's headless subset (A32) as :jdk-extra, :roots :entry and :prune true (A30), :resource-shadow, the
+#             properties, the thirteen Ghidra modules' :location, their jars in WORK/tree/ghidra): only what plan/g4.edn's
+#             comment says it adds or replaces. Light
+#   cutcheck  the jdom2 variant's control (plan/G4.md §5.1): A3's cut of jdom2 (java-project sources --only jdom2) from the
+#             plan as it is and without patches/jdom2-2.0.6.1-xpath.patch: with it every class of plan/g4-roots/jdom2-2.0.6.1.txt
+#             kept, without it Namespace left out. Light, a minute
 #   tree      the run's private application tree WORK/tree/ghidra: a copy of bin/ref-g4 release's tree (release layout,
 #             MODULE/lib/MODULE.jar, x86's .sla), the tree the program's java.class.path names. Checks 25 GiB free first
 #   analyze   bin/j2g --analyze-only over the program's forms (the java-project read, j2g's world loaded and analyzed,
@@ -139,9 +143,15 @@ def inline(m):
     if isinstance(c, dict) and K('roots-from') in c:
         rs = []
         for r in c.pop(K('roots-from')): rs += roots(r[1])
-        c[K('roots')] = c.get(K('roots'), []) + rs
+        # with :optional ["**"] (the whole jar less what does not compile) the loaded classes are held only when they resolve:
+        # :optional, after "**" (the main session, 2026-12-05: log4j's plugin classes that name absent optional dependencies)
+        if c.get(K('optional')) == [S('**')]: c[K('optional')] = c[K('optional')] + rs
+        else: c[K('roots')] = c.get(K('roots'), []) + rs
     return m
 out = {K('name'): S('analyzeg4'), K('main-class'): add[K('main-class')], K('properties'): add[K('properties')]}
+# :roots and :prune (program.edn's, Arbace's A30: j2g --own-roots entry and --prune) as they are
+for k in (K('roots'), K('prune')):
+    if k in add: out[k] = add[k]
 j = base[K('java')]
 mods = j[K('modules')]
 for name, rep in add[K('replace')].items():
@@ -158,6 +168,8 @@ lib = lambda m: K('artifact') in m
 j[K('modules')] = [m for m in mods if lib(m)] + [m for m in added if lib(m)] + [m for m in mods if not lib(m)] + [m for m in added if not lib(m)]
 for k in (K('jdk-extra'), K('outside'), K('roots-by')):
     if k in add[K('java')]: j[k] = add[K('java')][k]
+# :resource-shadow (Arbace's java-project; G3's plan-merge): into :java
+if K('resource-shadow') in add: j[K('resource-shadow')] = add[K('resource-shadow')]
 # :locations: each named module's :location (Arbace's j2g --entry-location), $tree the run's private release tree, absolute
 for name, loc in add.get(K('locations'), {}).items():
     md = next((m for m in j[K('modules')] if m[K('name')] == name), None)
@@ -167,6 +179,32 @@ out[K('java')] = j
 open(sys.argv[4], 'w').write(';; Made by bin/run-g4 plan from plan/softwaremodeling.edn, plan/g4.edn and plan/g4-roots: not to be edited.\n' + write(out) + '\n')
 PY
   log "plan: $work/program/program.edn ($(grep -c ':location ' "$work/program/program.edn") modules located)"
+}
+
+step_cutcheck() {
+  [ -f "$work/program/program.edn" ] || step_plan
+  local d=$work/cutcheck v
+  rm -rf "$d"; mkdir -p "$d/with" "$d/without"
+  cp "$work/program/program.edn" "$d/with/program.edn"
+  grep -v 'patches/jdom2-2.0.6.1-xpath.patch' "$work/program/program.edn" > "$d/without/program.edn"
+  cmp -s "$d/with/program.edn" "$d/without/program.edn" && { log "cutcheck: the plan names no jdom2 patch"; return 1; }
+  for v in with without; do
+    "$arbace/bin/java-project" sources "$d/$v" "$d/$v/jp" --only jdom2 $(java_args) > "$d/$v.log" 2>&1 \
+      || { tail -5 "$d/$v.log" >&2; log "cutcheck: $v: java-project sources failed ($d/$v.log)"; return 1; }
+  done
+  python3 -I - "$repo/plan/g4-roots/jdom2-2.0.6.1.txt" "$d/with/jp/closure/jdom2/left.tsv" "$d/without/jp/closure/jdom2/left.tsv" <<'PY'
+import sys
+roots = [l.strip().replace('.', '/') + '.java' for l in open(sys.argv[1]) if l.strip() and not l.startswith('#')]
+left = lambda f: {l.split('\t')[1] for l in open(f) if l.strip()}
+w, wo = left(sys.argv[2]), left(sys.argv[3])
+bad_w = [r for r in roots if r in w]; out_wo = [r for r in roots if r in wo]
+print('run-g4: cutcheck: with the patch %d of %d loaded classes left out, %d files left out; without it %d of them, %d files'
+      % (len(bad_w), len(roots), len(w), len(out_wo), len(wo)), file=sys.stderr)
+ok = not bad_w and 'org/jdom2/Namespace.java' in wo
+print('run-g4: cutcheck: %s' % ('ok (without the patch Namespace is left out; with it every loaded class is kept)' if ok else
+      'FAILED: with %s; Namespace without: %s' % (bad_w[:5], 'org/jdom2/Namespace.java' in wo)), file=sys.stderr)
+sys.exit(0 if ok else 1)
+PY
 }
 
 step_tree() {
@@ -187,7 +225,8 @@ step_analyze() {
   local res=() a
   for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
   if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
-  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G4Headless \
+  # the plan's :roots :entry and :prune true (Arbace's A30), as bin/arbace-go --build-program passes them
+  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry G4Headless --own-roots entry --prune \
      --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
     > "$work/analyze.log" 2>&1 || true
   grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true
@@ -316,6 +355,7 @@ for s in "$@"; do
   case $s in
     roots) step_roots ;;
     plan) step_plan ;;
+    cutcheck) step_cutcheck ;;
     tree) step_tree ;;
     analyze) step_analyze ;;
     build) step_build ;;

@@ -1,0 +1,39 @@
+The demo's variant of jdom2 2.0.6.1's sources (org.jdom:jdom2:2.0.6.1, its sources jar; jdom2's own Apache-style licence, as
+the binary jar's), a candidate for the main session's decision (plan/G4.md §5.1): XPathFactory's default factory, jaxen's
+JaxenXPathFactory, made by name through its own newInstance(String) (ReflectionConstructor) in place of `new` and an import.
+jaxen is not in the program (not pinned): with the import, A3's cut leaves out XPathFactory, then JDOMConstants, which imports
+it, then Namespace, Element, the builders and outputters, nearly the whole jar. G4's runs never load org.jdom2.xpath nor jaxen
+(the JDK's release-mode class logs, bin/ref-g4 releaselog), so no behaviour of the runs changes; XPathFactory.instance()
+without jaxen throws when called, as it would on the JVM. Applied by Arbace's bin/java-project (program.edn :patches, -p1 over
+the unpacked sources).
+
+--- a/org/jdom2/xpath/XPathFactory.java
++++ b/org/jdom2/xpath/XPathFactory.java
+@@ -64,7 +64,6 @@
+ import org.jdom2.filter.Filters;
+ import org.jdom2.internal.ReflectionConstructor;
+ import org.jdom2.internal.SystemProperty;
+-import org.jdom2.xpath.jaxen.JaxenXPathFactory;
+ 
+ /**
+  * XPathFactory allows JDOM users to configure which XPath implementation to use
+@@ -111,7 +110,7 @@
+ 	 * The default mechanism will inspect the system property (only once)
+ 	 * {@link JDOMConstants#JDOM2_PROPERTY_XPATH_FACTORY} to determine what
+ 	 * class should be used for the XPathFactory. If that property is not set
+-	 * then JDOM will use the {@link JaxenXPathFactory}.
++	 * then JDOM will use the {@code org.jdom2.xpath.jaxen.JaxenXPathFactory}.
+ 	 * 
+ 	 * @return the default XPathFactory instance
+ 	 */
+@@ -120,8 +119,8 @@
+ 		if (ret != null) {
+ 			return ret;
+ 		}
+-		XPathFactory fac = DEFAULTFACTORY == null ? new JaxenXPathFactory()
+-				: newInstance(DEFAULTFACTORY);
++		XPathFactory fac = newInstance(DEFAULTFACTORY == null
++				? "org.jdom2.xpath.jaxen.JaxenXPathFactory" : DEFAULTFACTORY);
+ 		if (defaultreference.compareAndSet(null, fac)) {
+ 			return fac;
+ 		}

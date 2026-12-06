@@ -8,11 +8,16 @@
 ;;   :remove-artifacts taken out of its :artifacts;
 ;; - :add-modules appended after the base's modules;
 ;; - :java :jdk-extra, :outside and :roots-by (A28) replace the base's;
+;; - :roots and :prune (top-level, program.edn's: j2g --own-roots entry and --prune, Arbace's A30) are carried as they are, and
+;;   :resource-shadow into :java (Arbace's java-project, as G3's plan/g3.edn);
 ;; - :locations NAME PATH: module NAME's :location (Arbace's java-project and j2g --entry-location, ghidra-job4-1203; plan/G4.md
 ;;   §1 item 2), $tree the run's private release tree WORK/tree/ghidra, made absolute by bin/run-g4 plan;
 ;; - a :closure's :roots-from ["JAR" ...] becomes :roots, the lines of plan/g4-roots/JAR.txt (bin/run-g4 roots: the classes of
 ;;   each jar the JDK's reference runs loaded in release mode, the mode the program runs in (bin/ref-g4 releaselog; plan/G4.md
-;;   §7: roots from the mode the program runs in); the A3 cut then adds what they name).
+;;   §7: roots from the mode the program runs in); the A3 cut then adds what they name). A closure whose :optional is ["**"]
+;;   (the whole jar less what does not compile) takes them into :optional instead, kept whenever they resolve (the main
+;;   session, 2026-12-05): log4j's plugin registry loads every plugin class it lists, and 17 of them name optional
+;;   dependencies the program does not hold (plan/G4.md §5.1).
 ;; Paths: $ghidra the pinned tree, $antlr SoftwareModeling's ANTLR output and $javacc Base's JavaCC output (bin/ref-g4
 ;; compile's: the reference's generated sources, as G1's), $repo this repository, $arbace Arbace's checkout (bin/run-g4's
 ;; java_args). The Maven coordinates are pin/maven.edn's; nothing here is unpinned.
@@ -37,6 +42,23 @@
 ;; the release mode from the jar: URL A5 answers for its class (plan/G4.md §2, point 2). The user directories are the run's,
 ;; as the reference's -D options; launch.properties' VMARGS that the code reads are kept.
 ;;
+;; The roots (Arbace's A30, J2G-SPEC §4.1, "Pruning before the analysis"; g4-a30-1205): :roots :entry roots the program's own
+;; classes from the entry (G4Headless), the services, constant Class.forName names and :roots-by (A28: ClassSearcher's extension
+;; points by rule), and :prune true leaves those no root reaches out of j2g's analysis altogether (Base's GUI, plugins and
+;; scripts: never analyzed, never translated).
+;;
+;; java.desktop (Arbace's A32, g4-a30-1205): its headless subset as a second :jdk-extra, the measured set
+;; test/java/project/jdk-extra/java-desktop-classes.txt (G4's run's 110 classes, G2's seven and the beans sample's: 91 files of
+;; jdk26u's src/java.desktop) with its five variants (Toolkit.loadLibraries and initIDs, Font's and BufferedImage's initIDs, Window's
+;; applyResourceBundle(String), TransferHandler's property accessors); java.awt.headless=true (:properties) keeps the natives the
+;; others guard uncalled. The rest of java.desktop stays outside the world (:outside's :platform, A8).
+;;
+;; log4j-core depends on commons-lang3 (the user, 2026-12-05; repo-g2 f269819 for G2): its DatePatternConverter imports it, and
+;; without the dependency A3's cut leaves it out, and RollingFileAppender with it.
+;;
+;; :resource-shadow (as G3's plan/g3.edn): xsdlib's, isorelax's and msv's binary jars each carry a root version.properties;
+;; the first module's answers getResource, the later listed in WORK/resources.shadowed. Without it the read stops.
+;;
 ;; The locations (G1's job 4, round 4's lesson; plan/tests-g1.edn's :locations on g1i, there class directories in development
 ;; mode): each of the thirteen Ghidra modules' class-path entry is its jar in the private release tree, the path the
 ;; reference's release class path names (bin/ref-g4's release_cp; its release-mode class logs load each module's classes from
@@ -46,13 +68,19 @@
 ;; (SleighLanguageValidator's Application.getModuleDataFile(path), and every getMyModuleRootDirectory of Base's). The jars exist
 ;; there (bin/run-g4 tree copies bin/ref-g4 release's tree): java.class.path names the same files, and ClassSearcher opens them.
 ;; The libraries and g4demo need none (no Ghidra code asks their module; the reference's g4demo is a class directory of no module).
+;; The run's directories (2026-12-06, the fifth try's run): Ghidra's ApplicationUtilities refuses a relative application.tempdir
+;; ("is not an absolute path: tmp"), and the JDK's run (bin/ref-g4's run_one) passes $R/home, $R/tmp, $R/settings and $R/cache.
+;; The properties are set when the program is built (j2g --property), and each ELF runs in its own $R, so they name the run's
+;; working directory through /proc/self/cwd, as the project path does: absolute, and the run's own.
 {:main-class G4Headless
+ :roots :entry
+ :prune true
  :properties {"java.class.path" "../../tree/ghidra/Ghidra/Framework/Utility/lib/Utility.jar:../../tree/ghidra/Ghidra/Framework/Generic/lib/Generic.jar:../../tree/ghidra/Ghidra/Framework/DB/lib/DB.jar:../../tree/ghidra/Ghidra/Framework/Gui/lib/Gui.jar:../../tree/ghidra/Ghidra/Framework/Help/lib/Help.jar:../../tree/ghidra/Ghidra/Framework/Docking/lib/Docking.jar:../../tree/ghidra/Ghidra/Framework/FileSystem/lib/FileSystem.jar:../../tree/ghidra/Ghidra/Framework/Project/lib/Project.jar:../../tree/ghidra/Ghidra/Framework/Graph/lib/Graph.jar:../../tree/ghidra/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar:../../tree/ghidra/Ghidra/Framework/Emulation/lib/Emulation.jar:../../tree/ghidra/Ghidra/Features/Base/lib/Base.jar:../../tree/ghidra/Ghidra/Processors/x86/lib/x86.jar"
-              "user.home" "home"
-              "java.io.tmpdir" "tmp"
-              "application.settingsdir" "settings"
-              "application.cachedir" "cache"
-              "application.tempdir" "tmp"
+              "user.home" "/proc/self/cwd/home"
+              "java.io.tmpdir" "/proc/self/cwd/tmp"
+              "application.settingsdir" "/proc/self/cwd/settings"
+              "application.cachedir" "/proc/self/cwd/cache"
+              "application.tempdir" "/proc/self/cwd/tmp"
               "java.awt.headless" "true"
               "file.encoding" "UTF8"
               "user.country" "US"
@@ -72,15 +100,27 @@
                                        "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
                                        "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
                      :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
-                                "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]
+                                "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}
+                    ;; A32: java.desktop's headless subset (Arbace's test/java/project/jdk-extra/java-desktop.edn)
+                    {:module "java.desktop"
+                     :classes "$arbace/test/java/project/jdk-extra/java-desktop-classes.txt"
+                     :variants ["$arbace/test/java/project/jdk-extra/java-desktop"]}]
         :outside [:platform :class-path]
-        ;; A28 (not built yet): ClassSearcher's extension points rooted by rule, as it finds them: every concrete subtype of
-        ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest
+        ;; A28: ClassSearcher's extension points rooted by rule, as it finds them: every concrete subtype of
+        ;; ExtensionPoint whose simple name ends with a suffix of a module's data/ExtensionPoint.manifest (read from the
+        ;; tree's files since Arbace's 73499fc3e: before it the $ghidra glob matched no resource path and the rule rooted
+        ;; nothing, 2026-12-06)
         :roots-by [{:subtype-of "ghidra.util.classfinder.ExtensionPoint"
                     :name-suffixes ["$ghidra/Ghidra/*/*/data/ExtensionPoint.manifest"]
-                    :concrete true}]}
+                    :concrete true}
+                   ;; Arbace's :names-in (2026-12-06, j2g-namesin-1206): the classes Ghidra loads by name from its tree's
+                   ;; data files outside the program's resources, rooted: FileSystem's client.rmi.serial.filter names the
+                   ;; remote interfaces GhidraObjectInputFilter checks with Class.forName (the fifth try's exploration
+                   ;; stopped on "Invalid remote interface ghidra.framework.remote.RemoteRepositoryHandle": pruned)
+                   {:names-in ["$ghidra/Ghidra/*/*/data/*.serial.filter"]}]}
+ :resource-shadow ["version.properties"]
  :replace {"log4j-api" {:closure {:optional ["**"] :roots-from ["log4j-api-2.26.1"]}}
-           "log4j-core" {:closure {:optional ["**"] :roots-from ["log4j-core-2.26.1"]}}
+           "log4j-core" {:closure {:optional ["**"] :roots-from ["log4j-core-2.26.1"]} :add-deps ["commons-lang3"]}
            "antlr-runtime" {:closure {:optional ["**"] :roots-from ["antlr-runtime-3.5.2"]}}
            "guava" {:closure {:roots ["com.google.common.collect.HashBiMap" "com.google.common.collect.BiMap"]
                               :roots-from ["guava-32.1.3-jre"]}}
@@ -91,13 +131,23 @@
                                :add-deps ["msv" "xsdlib" "isorelax" "relaxngDatatype"]}}
  :add-modules
  [;; the libraries the run loads, sources-first (A2) and cut (A3) from the classes the reference loaded
-  {:name "gson" :artifact "com.google.code.gson:gson:2.13.2" :closure {:optional ["**"] :roots-from ["gson-2.13.2"]}}
-  {:name "jdom2" :artifact "org.jdom:jdom2:2.0.6.1" :closure {:optional ["**"] :roots-from ["jdom2-2.0.6.1"]}}
+  ;; gson's error_prone_annotations (pin/maven.edn's, its transitive) on its class path: without them A3's cut leaves out the
+  ;; seven files that carry them, GsonBuilder, JsonElement, JsonObject, JsonArray and JsonWriter among them, roots all
+  {:name "gson" :artifact "com.google.code.gson:gson:2.13.2" :artifacts ["com.google.errorprone:error_prone_annotations:2.41.0"]
+   :closure {:optional ["**"] :roots-from ["gson-2.13.2"]}}
+  ;; jdom2 with the demo's variant patches/jdom2-2.0.6.1-xpath.patch (the user, 2026-12-05; plan/G4.md §5.1): XPathFactory makes
+  ;; jaxen's JaxenXPathFactory by name, as jaxen is not in the program; without it A3's cut leaves out XPathFactory, JDOMConstants
+  ;; and with them Namespace, Element and nearly the whole jar (the runs never load org.jdom2.xpath nor jaxen)
+  {:name "jdom2" :artifact "org.jdom:jdom2:2.0.6.1" :patches ["$repo/patches/jdom2-2.0.6.1-xpath.patch"]
+   :closure {:optional ["**"] :roots-from ["jdom2-2.0.6.1"]}}
   {:name "commons-collections4" :artifact "org.apache.commons:commons-collections4:4.6.0"
    :closure {:optional ["**"] :roots-from ["commons-collections4-4.6.0"]}}
   {:name "commons-lang3" :artifact "org.apache.commons:commons-lang3:3.20.0" :closure {:optional ["**"] :roots-from ["commons-lang3-3.20.0"]}}
   {:name "commons-io" :artifact "commons-io:commons-io:2.19.0" :closure {:optional ["**"] :roots-from ["commons-io-2.19.0"]}}
+  ;; commons-compress names commons-io and commons-lang3 (XZCompressorInputStream, a root, commons-io's input streams): both
+  ;; modules here
   {:name "commons-compress" :artifact "org.apache.commons:commons-compress:1.27.1" :artifacts ["org.tukaani:xz:1.9"]
+   :deps ["commons-io" "commons-lang3"]
    :closure {:optional ["**"] :roots-from ["commons-compress-1.27.1"]}}
   {:name "bcprov" :artifact "org.bouncycastle:bcprov-jdk18on:1.86" :closure {:optional ["**"] :roots-from ["bcprov-jdk18on-1.86"]}}
   {:name "bcpkix" :artifact "org.bouncycastle:bcpkix-jdk18on:1.86" :deps ["bcprov"]
@@ -113,7 +163,15 @@
    :closure {:optional ["**"] :roots-from ["msv-20050913"]}}
   ;; Gui's flatlaf and Graph's jgrapht-core with jheaps stay the base's binary :artifacts (release mode loads none of their
   ;; classes); Emulation's asm jars and Base's bnd and jgrapht jars are binary below
+  ;; felix's compile-only annotations (pin/maven.edn's, as log4j's in the base plan): without OSGi's versioning annotations
+  ;; A3's cut leaves out 5 of its 6 roots (Bundle, BundleReference, Filter, FrameworkUtil) and 176 files; and felix's own class
+  ;; jar: its sources jar lacks the packages the jar embeds (org.apache.felix.resolver 2.0.4, Private-Package, and
+  ;; org.osgi.service.resolver), so without it the cut leaves out 51 files, ManifestParser and BundleRequirementImpl among
+  ;; them, which Base's OSGi classes (BundleHost, GhidraSourceBundle, ...) need; with it all 204 are kept and the two packages
+  ;; stay binary (A8b's outside classes; a world class is never outside), as bnd's: release mode loads none of their classes
   {:name "felix" :artifact "org.apache.felix:org.apache.felix.framework:7.0.5"
+   :artifacts ["org.osgi:org.osgi.annotation.versioning:1.1.2" "org.codehaus.mojo:animal-sniffer-annotations:1.9"
+               "org.apache.felix:org.apache.felix.framework:7.0.5"]
    :closure {:optional ["**"] :roots-from ["org.apache.felix.framework-7.0.5"]}}
   ;; bnd's two jars (bndlib, bnd.util) are not modules: release mode loads none of their classes (GX3 (b), plan/G4.md §7:
   ;; W/analyze/release-classlog, 0 of them over the six ELFs), so Base's references to them stay binary (A8b, below); the
