@@ -16,6 +16,9 @@
 #              j2g, 20-25 GiB): the night's
 #   run        each class in its own process, as bin/ref-g2 junit: classpath first, the working directory WORK/junit-tmp,
 #              RefJUnit OUT CLASS, each started only while MemAvailable >= TEST_G2_MIN_GIB (8): results/junit-g2-go.edn
+#              (TEST_G2_RESULTS); TEST_G2_EXE another executable than WORK/junitg2 (a mutant's: it runs in the work directory
+#              its program's properties name), TEST_G2_LINES and TEST_G2_LOGDIR the lines and the class logs elsewhere than
+#              WORK/junit.lines and WORK/junit-log (so the original run's stay)
 #   judge      every method's line against the references' (ref/junit-db-jdk26.edn and ref/junit-generic-jdk26.edn): the
 #              result and the stdout's size and SHA-256, and each class's modules the Application found (RefJUnitG2's
 #              last line); a reference row :flaky-jdk (bin/ref-g2 controls: its stdout varied over the JDK's runs) by
@@ -29,6 +32,37 @@
 #              ref/junit-softwaremodeling-jdk26.edn; its :flaky-jdk rows given their class's result): equal, its controls
 #              failing; a row marked :flaky-jdk here and classed passes with its stdout changed and fails with its result
 #              changed, unclassed fails, and a class row on an unmarked reference row fails. Light
+#   mutant-check [PROG]
+#              the mutant record (TEST_G2_MUTANT, default plan/mutants/g2-fnv1a32-digest.edn) against a kept program's forms
+#              (PROG, default WORK/j2g/prog): test/g2/mutant_check.ae on the tools' host (ARBACE_HOST_EXE) with Arbace's
+#              arbace.build.go (read-mutant, apply-mutant), the package collected as bin/build-go collects it; no Go build.
+#              Prints the package, the declaration and its digests; fails when the record's package or digest is not the
+#              kept program's. Light
+#   mutant-judge MUTANT ORIGINAL
+#              a mutant run's results (bin/test-g2 run with TEST_G2_RESULTS=MUTANT over the mutant's executable) against the
+#              original program's run (ORIGINAL) and the references: the judge must fail (step judge over MUTANT), at least
+#              one row of the mutated class (TEST_G2_MUTANT_CLASS, default generic.hash.FNV1a32MessageDigestTest) must differ
+#              from ORIGINAL's, and no row of another class (the control is narrow); exit 0 when all three hold. Light
+#   mutant-selftest
+#              mutant-judge over made results (from results/junit-g2-go.edn): the mutated class's rows failed passes, and so
+#              does a :flaky-jdk row's stdout changed beside them (compared by result and failure, as two Go runs differ there);
+#              no row changed (a blind mutant), another class's row changed too, and the mutated class's rows dropped from the
+#              original fail, each as it must; the judge fails the made run. Light
+#   g1-snapshot [DIR]
+#              the G1 commit plan/tests-g2-sm.edn pins (:g1-commit): its bin/, plan/, census/, ref/ and pin/ by git archive
+#              into DIR (default WORK/g1-repo), G1's scripts and plans as G1 proved them; job 9 (G1's regression on G2's
+#              world, plan/G2.md §6.3) runs its bin/run-g1 and bin/test-g1. Light
+#   sm-plan    job 8 (plan/G2.md §6.3, §11.3 item 2): G1's test program at the G1 commit plan/tests-g2-sm.edn pins (its
+#              bin/test-g1 plan over its plan/softwaremodeling.edn and plan/tests-g1.edn, from git archive into
+#              WORK/g1-repo), then plan/tests-g2-sm.edn's changes: :name, :main-class RefJUnitG2, refjunit's sources and
+#              deps as G2's, the :jdk-extra lists of its :jdk-extra-from appended (java.desktop; java.xml is G1's own):
+#              WORK/program/program.edn. Light
+#   sm-classpath, sm-run
+#              as G1's (WORK/junit-cp the symlink into the run's private tree), each class of G1's 34 (census/g1.edn's
+#              :plain and :gtest, as bin/test-g1) and of plan/tests-g2-softwaremodeling.classes (43) in its own process:
+#              WORK/junit-sm34.edn (G1's results' shape) and WORK/junit-sm43.edn (G2's)
+#   sm-judge   G1's 377 by the pinned G1 commit's bin/test-g1 judge (its ref/junit-softwaremodeling-jdk26.edn), then the 43
+#              classes' 515 methods by this judge against ref/junit-softwaremodeling-g2-jdk26.edn with the classes
 # Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, TEST_G2_WORK (default the
 # store's work/test-g2).
 set -euo pipefail
@@ -42,7 +76,7 @@ work=${TEST_G2_WORK:-$ARBACE_GHIDRA_STORE/work/test-g2}
 min_gib=${TEST_G2_MIN_GIB:-8}
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
-exe=$work/junitg2
+exe=${TEST_G2_EXE:-$work/junitg2}
 classes=${TEST_G2_CLASSES:-$repo/test/g2/divergences.edn}
 log() { echo "test-g2: $*" >&2; }
 usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
@@ -175,16 +209,17 @@ step_classpath() {
 step_run() {
   step_classpath
   [ -x "$exe" ] || { log "no executable $exe (test-g2 build)"; return 1; }
-  local tmp=$work/junit-tmp out=$work/junit.lines c t0
-  rm -rf "$tmp/home" "$tmp/out" "$tmp/report"; mkdir -p "$tmp/home" "$work/junit-log"
-  : > "$out"; : > "$work/junit-log/wall"
+  local tmp=$work/junit-tmp out=${TEST_G2_LINES:-$work/junit.lines} lg=${TEST_G2_LOGDIR:-$work/junit-log} c t0
+  rm -rf "$tmp/home" "$tmp/out" "$tmp/report"; mkdir -p "$tmp/home" "$lg"
+  : > "$out"; : > "$lg/wall"
   while IFS= read -r c; do
     wait_mem
     t0=$SECONDS
-    (cd "$tmp" && /usr/bin/time -v -o "$work/junit-log/$c.time" "$exe" "$out" "$c") > "$work/junit-log/$c.log" 2>&1 \
-      || log "run: $c exited non-zero ($work/junit-log/$c.log)"
-    echo "$c $((SECONDS - t0))" >> "$work/junit-log/wall"
+    (cd "$tmp" && /usr/bin/time -v -o "$lg/$c.time" "$exe" "$out" "$c") > "$lg/$c.log" 2>&1 \
+      || log "run: $c exited non-zero ($lg/$c.log)"
+    echo "$c $((SECONDS - t0))" >> "$lg/wall"
   done < <(junit_classes)
+  [ -z "${TEST_G2_EXE:-}" ] || log "run: the executable $exe"
   mkdir -p "$repo/results"
   {
     echo ";; G2's tests on the Go build (plan/G2.md §5): bin/test-g2 run, plan/tests-g2.classes one process each, RefJUnit's lines"
@@ -371,6 +406,210 @@ PY
   return $st
 }
 
+mutant=${TEST_G2_MUTANT:-$repo/plan/mutants/g2-fnv1a32-digest.edn}
+mutant_class=${TEST_G2_MUTANT_CLASS:-generic.hash.FNV1a32MessageDigestTest}
+
+step_mutant_check() {
+  local prog=${1:-$work/j2g/prog} cf
+  [ -d "$prog/go/arbace" ] || { log "mutant-check: no kept program $prog"; return 1; }
+  # the class's forms file, J2G-SPEC §4.4's name: the mutated class of the record's :receiver less its _J
+  cf=$(sed -n 's/^ *:receiver "\(.*\)_J".*/\1/p' "$mutant").ae
+  [ "$cf" != .ae ] || { log "mutant-check: $mutant has no :receiver"; return 1; }
+  (cd "$arbace" && ARBACE_PATH=$repo/test bash -c 'root=$1; . "$root/bin/lib/repr-go-host.bash"; shift; repr_go_run g2.mutant-check "$@"' \
+     _ "$arbace" "$mutant" "$prog" "$cf")
+}
+
+# mutant_judge MUTANT ORIGINAL CLASS: the mutant's sensitivity (python3 -I): rows by (class, method) as the judge reads them
+mutant_judge() {
+  python3 -I - "$@" <<'PY'
+import re, sys
+pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) :result (:[a-z-]+)(?: :failure "([^"]*)")?(?: :message "(?:\\.|[^"\\])*")?(?: :stdout-bytes (\d+) :stdout-sha256 "([0-9a-f]+)")?')
+def rows(f):
+    out = {}
+    for l in open(f, encoding='utf-8'):
+        m = pat.search(l)
+        if m: out[(m.group(1), m.group(2))] = (m.group(3), m.group(4), m.group(5), m.group(6))
+    return out
+mut, orig, cls = rows(sys.argv[1]), rows(sys.argv[2]), sys.argv[3]
+# the references' :flaky-jdk rows (their stdout varies from run to run: a timestamp, a path, a duration) compared by result and
+# failure alone, as the judge's class :flaky-jdk judges them: two Go runs differ there too
+flaky = {k for f in sys.argv[4:] for k, v in rows(f).items() if v[0] == ':flaky-jdk'}
+same = lambda k: (mut.get(k) or (None,) * 4)[:2] == (orig.get(k) or (None,) * 4)[:2] if k in flaky else mut.get(k) == orig.get(k)
+own = sorted(k for k in orig if k[0] == cls and k[1] is not None)
+changed = sorted((k for k in set(mut) | set(orig) if not same(k)), key=str)
+inside = [k for k in changed if k[0] == cls]
+outside = [k for k in changed if k[0] != cls]
+for k in changed[:20]:
+    print('test-g2 mutant-judge: %s.%s: the original %s, the mutant %s' % (k[0], k[1], orig.get(k), mut.get(k)))
+print('test-g2 mutant-judge: %d of %d rows of %s changed, %d rows of other classes changed (%d rows in all, %d :flaky-jdk by result)' % (
+    len(inside), len(own), cls, len(outside), len(orig), len(flaky & set(orig))))
+if not own: print('test-g2 mutant-judge: the original has no row of %s: nothing to judge' % cls); sys.exit(1)
+if not inside: print('test-g2 mutant-judge: FAIL: no row of %s changed: the control is blind' % cls); sys.exit(1)
+if outside: print('test-g2 mutant-judge: FAIL: rows of other classes changed: the mutant is not the narrow control its record says'); sys.exit(1)
+sys.exit(0)
+PY
+}
+
+step_mutant_judge() {
+  local m=${1:?usage: bin/test-g2 mutant-judge MUTANT ORIGINAL} o=${2:?usage: bin/test-g2 mutant-judge MUTANT ORIGINAL} st=0 refs
+  refs=("$repo/ref/junit-db-jdk26.edn" "$repo/ref/junit-generic-jdk26.edn")
+  [ -f "$m" ] && [ -f "$o" ] || { log "mutant-judge: no $m or $o"; return 1; }
+  if TEST_G2_RESULTS=$m step_judge > "$work/mutant-judge.log" 2>&1; then
+    log "mutant-judge: the judge PASSED over the mutant's run: the control is blind ($work/mutant-judge.log)"; st=1
+  else log "mutant-judge: the judge fails over the mutant's run, as it must: $(grep -o '[0-9]* of [0-9]* methods as on the JDK' "$work/mutant-judge.log" | head -1)"; fi
+  mutant_judge "$m" "$o" "$mutant_class" "${refs[@]}" || st=1
+  [ $st = 0 ] && log "mutant-judge: the mutant fails $mutant_class alone, as it must" || log "mutant-judge: FAILED"
+  return $st
+}
+
+step_mutant_selftest() {
+  local o=$repo/results/junit-g2-go.edn t=$work/mutant-selftest st=0 refs
+  refs=("$repo/ref/junit-db-jdk26.edn" "$repo/ref/junit-generic-jdk26.edn")
+  mkdir -p "$t"
+  # the made mutant runs: the class's methods :fail (a panic: java.lang.Error), nothing changed, another class changed too,
+  # and the class's rows absent from the original
+  sed "/:class \"$mutant_class\" :method \"/s/:result :pass/:result :fail :failure \"java.lang.Error\"/" "$o" > "$t/mutant.edn"
+  awk -v c="$mutant_class" 'index($0, "{:class \"" c "\"") == 0 && !d && /:method "/ && /:result :pass/ { sub(/:result :pass/, ":result :fail"); d = 1 } { print }' "$t/mutant.edn" > "$t/wide.edn"
+  grep -v ":class \"$mutant_class\"" "$o" > "$t/orig-without.edn"
+  # a row the references mark :flaky-jdk with its stdout changed (as two Go runs differ there): by result alone, so it passes
+  local fl
+  fl=$(grep -h -m1 -o '{:class "[^"]*" :method "[^"]*" :result :flaky-jdk' "${refs[@]}" | head -1 | sed 's/ :result :flaky-jdk//')
+  awk -v k="$fl" 'index($0, k " :result") { sub(/:stdout-sha256 "[0-9a-f]+"/, ":stdout-sha256 \"" sprintf("%064d", 0) "\"") } { print }' \
+    "$t/mutant.edn" > "$t/flaky.edn"
+  cmp -s "$t/mutant.edn" "$t/flaky.edn" && { log "mutant-selftest: no :flaky-jdk row ($fl) changed in the made run"; st=1; }
+  if mutant_judge "$t/mutant.edn" "$o" "$mutant_class" "${refs[@]}" > "$t/1.log"; then log "mutant-selftest: the mutated class's rows failed pass, as they must"
+  else log "mutant-selftest: the mutated class's rows failed FAILED"; cat "$t/1.log" >&2; st=1; fi
+  if mutant_judge "$o" "$o" "$mutant_class" "${refs[@]}" > "$t/2.log"; then log "mutant-selftest: a blind mutant PASSED"; st=1
+  else log "mutant-selftest: a blind mutant fails, as it must"; fi
+  if mutant_judge "$t/wide.edn" "$o" "$mutant_class" "${refs[@]}" > "$t/3.log"; then log "mutant-selftest: another class's row changed PASSED"; st=1
+  else log "mutant-selftest: another class's row changed fails, as it must ($(grep -c 'the original' "$t/3.log") rows listed)"; fi
+  if mutant_judge "$t/flaky.edn" "$o" "$mutant_class" "${refs[@]}" > "$t/5.log"; then log "mutant-selftest: a :flaky-jdk row's stdout changed too passes, as it must"
+  else log "mutant-selftest: a :flaky-jdk row's stdout changed too FAILED"; st=1; fi
+  if mutant_judge "$t/mutant.edn" "$t/orig-without.edn" "$mutant_class" "${refs[@]}" > "$t/4.log"; then log "mutant-selftest: an original without the class PASSED"; st=1
+  else log "mutant-selftest: an original without the class fails, as it must"; fi
+  # the judge itself over the made mutant run: it must fail (the three rows differ from the references)
+  if TEST_G2_RESULTS=$t/mutant.edn step_judge > "$t/judge.log" 2>&1; then log "mutant-selftest: the judge PASSED the made mutant run"; st=1
+  else log "mutant-selftest: the judge fails the made mutant run, as it must: $(grep -c "^test-g2 judge: $mutant_class\." "$t/judge.log") rows of $mutant_class named"; fi
+  [ $st = 0 ] && log "mutant-selftest: passed" || log "mutant-selftest: FAILED ($t)"
+  return $st
+}
+
+# job 8 (plan/tests-g2-sm.edn): G1's test program at the pinned G1 commit, with G2's changes
+sm_plan=$repo/plan/tests-g2-sm.edn
+g1_commit() { edn_str "$sm_plan" g1-commit; }
+# g1_snapshot DIR: the pinned G1 commit's bin/, plan/, census/, ref/ and pin/ (git archive), G1's own scripts and plans as
+# job 4's round 6 and job 3 ran them; job 9 (G1's regression) runs its bin/run-g1 and bin/test-g1
+step_g1_snapshot() {
+  local d=${1:-$work/g1-repo} c
+  c=$(g1_commit)
+  git -C "$repo" cat-file -e "$c^{commit}" 2>/dev/null || { log "g1-snapshot: no commit $c here (git fetch origin g1-job1-record-1206)"; return 1; }
+  rm -rf "$d"; mkdir -p "$d"
+  git -C "$repo" archive "$c" bin plan census ref pin | tar -x -C "$d"
+  echo "$c" > "$d/COMMIT"
+  log "g1-snapshot: $d at ${c:0:12}"
+}
+step_sm_plan() {
+  step_g1_snapshot "$work/g1-repo"
+  (TEST_G1_WORK=$work ARBACE=$arbace "$work/g1-repo/bin/test-g1" plan) || return 1
+  python3 -I - "$sm_plan" "$work/program/program.edn" "$repo/plan" <<'PY'
+# bin/test-g1 plan's reader and writer of the plans' shapes; G2's changes of plan/tests-g2-sm.edn applied to G1's program
+import os, re, sys
+tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
+def read(text):
+    ts = [t for t in tok.findall(text) if t.strip() and t != ',' and not t.startswith(';')]
+    pos = 0
+    def form():
+        nonlocal pos
+        t = ts[pos]; pos += 1
+        if t == '{':
+            m = {}
+            while ts[pos] != '}':
+                k = form(); m[k] = form()
+            pos += 1; return m
+        if t == '[':
+            v = []
+            while ts[pos] != ']': v.append(form())
+            pos += 1; return v
+        if t.startswith('"'): return ('str', bytes(t[1:-1], 'utf-8').decode('unicode_escape'))
+        return ('sym', t)
+    return form()
+def write(x, ind=0):
+    if isinstance(x, dict):
+        return '{' + ('\n' + ' ' * (ind + 1)).join(write(k) + ' ' + write(v, ind + 1) for k, v in x.items()) + '}'
+    if isinstance(x, list):
+        return '[' + ('\n' + ' ' * (ind + 1)).join(write(v, ind + 1) for v in x) + ']'
+    if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return x[1]
+K = lambda k: ('sym', ':' + k)
+add, prog = read(open(sys.argv[1]).read()), read(open(sys.argv[2]).read())
+prog[K('name')] = add[K('name')]
+prog[K('main-class')] = add[K('main-class')]
+prog[K('properties')].update(add.get(K('add-properties'), {}))
+j = prog[K('java')]
+rj = [m for m in j[K('modules')] if m[K('name')] == ('str', 'refjunit')]
+if len(rj) != 1: sys.exit('test-g2 sm-plan: G1\'s program has %d refjunit modules' % len(rj))
+for k, v in add[K('refjunit')].items(): rj[0][k] = v
+ex = j.get(K('jdk-extra'), [])
+mods = [e[K('module')][1] for e in ex]
+fr = add.get(K('jdk-extra-from'), [])
+for f in (fr if isinstance(fr, list) else [fr]):
+    for e in read(open(os.path.join(sys.argv[3], f[1])).read())[K('java')][K('jdk-extra')]:
+        if e[K('module')][1] in mods: sys.exit('test-g2 sm-plan: G1\'s program has :jdk-extra %s already' % e[K('module')][1])
+        ex.append(e); mods.append(e[K('module')][1])
+j[K('jdk-extra')] = ex
+open(sys.argv[2], 'w').write(';; Made by bin/test-g2 sm-plan: G1\'s program (bin/test-g1 plan at plan/tests-g2-sm.edn\'s :g1-commit) with plan/tests-g2-sm.edn\'s changes; not to be edited.\n' + write(prog) + '\n')
+print('test-g2 sm-plan: %s, %d modules, main %s, :jdk-extra %s' % (add[K('name')][1], len(j[K('modules')]), add[K('main-class')][1], ' '.join(mods)))
+PY
+  log "sm-plan: $work/program/program.edn (G1 at $(cut -c1-12 "$work/g1-repo/COMMIT"))"
+}
+sm_classes() { grep -v '^ *$' "$repo/plan/$(edn_str "$sm_plan" classes)"; }
+# sm-classpath: G1's (the pinned commit's bin/test-g1 classpath: WORK/junit-cp a symlink into the run's private tree)
+step_sm_classpath() { (TEST_G1_WORK=$work ARBACE=$arbace "$work/g1-repo/bin/test-g1" classpath); }
+step_sm_run() {
+  local name x tree=$work/junit-tree tmp=$work/junit-tmp out=$work/junit-sm43.lines lg=$work/junit-log-sm43 c t0
+  name=$(sed -n 's/^{:name "\([^"]*\)".*/\1/p' "$work/program/program.edn")
+  x=$work/$name
+  [ -x "$x" ] || { log "sm-run: no executable $x (the night's build of WORK/program)"; return 1; }
+  [ -x "$work/junitg1" ] && [ "$work/junitg1" -ef "$x" ] || ln -f "$x" "$work/junitg1"
+  # G1's 34 by G1's own run (the pinned commit's bin/test-g1 run: classpath, a fresh private tree, the census's classes)
+  (TEST_G1_WORK=$work TEST_G1_RESULTS=$work/junit-sm34.edn ARBACE=$arbace "$work/g1-repo/bin/test-g1" run) || return 1
+  # the subset's 43 likewise, in a fresh private tree again, as bin/ref-g2's sm_run (one tree for the 43)
+  rm -rf "$tree" "$tmp"; mkdir -p "$tree" "$tmp/home" "$lg"; cp -a "$src" "$tree/"
+  step_sm_classpath >/dev/null
+  : > "$out"; : > "$lg/wall"
+  while IFS= read -r c; do
+    wait_mem
+    t0=$SECONDS
+    (cd "$tmp" && /usr/bin/time -v -o "$lg/$c.time" "$x" "$out" "$c") > "$lg/$c.log" 2>&1 || log "sm-run: $c exited non-zero ($lg/$c.log)"
+    echo "$c $((SECONDS - t0))" >> "$lg/wall"
+  done < <(sm_classes)
+  [ -z "$(find "$src" -type f -newer "$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" file)" | head -1)" ] \
+    || { log "sm-run: the pinned tree $src was written to"; return 1; }
+  {
+    echo ";; G2's job 8 (plan/G2.md §6.3): SoftwareModeling's G2 subset on G1's test program with G2's :jdk-extra (bin/test-g2 sm-run,"
+    echo ";; plan/tests-g2-sm.edn), plan/tests-g2-softwaremodeling.classes one process each, RefJUnitG2's lines. Judged by bin/test-g2 sm-judge."
+    echo "{:step :junit-sm-go"
+    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    echo " :g1-commit \"$(cat "$work/g1-repo/COMMIT")\""
+    echo " :executable-sha256 \"$(sha256sum < "$x" | cut -c1-64)\""
+    echo " :classes $(sm_classes | wc -l)"
+    printf ' :methods %d :results {%s}\n' "$(grep -c ':method "' "$out")" \
+      "$(grep -o ':result :[a-z-]*' "$out" | sort | uniq -c | awk '{printf "%s%s %d", (NR>1?" ":""), $3, $1}')"
+    echo " :lines"
+    echo " ["
+    sort "$out" | sed 's/^/  /'
+    echo " ]}"
+  } > "$work/junit-sm43.edn"
+  log "sm-run: $(grep -c ':method "' "$work/junit-sm34.edn") methods of G1's 34 in $work/junit-sm34.edn, $(grep -c ':method "' "$out") of the subset's 43 in $work/junit-sm43.edn"
+}
+step_sm_judge() {
+  local st=0 r=$repo/ref/junit-softwaremodeling-g2-jdk26.edn
+  [ -f "$work/junit-sm34.edn" ] && [ -f "$work/junit-sm43.edn" ] || { log "sm-judge: no results (sm-run)"; return 1; }
+  (TEST_G1_WORK=$work TEST_G1_RESULTS=$work/junit-sm34.edn ARBACE=$arbace "$work/g1-repo/bin/test-g1" judge) || st=1
+  judge "$work/junit-sm43.edn" "$classes" "$r" || st=1
+  return $st
+}
+
 for s in "$@"; do
   case $s in
     plan) step_plan ;;
@@ -379,6 +618,14 @@ for s in "$@"; do
     run) step_run ;;
     judge) step_judge ;;
     judge-selftest) step_judge_selftest ;;
+    mutant-check) shift; step_mutant_check "$@"; exit ;;
+    mutant-judge) shift; step_mutant_judge "$@"; exit ;;
+    mutant-selftest) step_mutant_selftest ;;
+    g1-snapshot) shift; step_g1_snapshot "$@"; exit ;;
+    sm-plan) step_sm_plan ;;
+    sm-classpath) step_sm_classpath ;;
+    sm-run) step_sm_run ;;
+    sm-judge) step_sm_judge ;;
     *) usage ;;
   esac
 done

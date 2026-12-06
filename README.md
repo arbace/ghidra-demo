@@ -109,5 +109,9 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   one more `:flaky-jdk` row, 120 in all; Arbace's A14-A20 in next). The JDK's runs load commons-collections4, commons-lang3,
   commons-io and jdom2 classes, which the program holds as binary jars outside the world: `bin/libs-g2` writes their modules of
   sources (`plan/libs/modules.edn`, not wired until read). The heavy jobs wait for G1's job 4.
+- **G2's secondary proofs prepared, 2026-12-06** (`plan/G2.md` §12.4, branch g2-hardening-1206; light only): javac on Arbace's
+  class files of the test sets and their bases 986 of 986 equal to R1's (`bin/compare-classes --ref ref/classes-g2-jdk26.edn`); the
+  mutant record confirmed against job 7's kept program (`bin/test-g2 mutant-check`, `mutant-judge`); job 8's plan
+  (`plan/tests-g2-sm.edn`, `bin/test-g2 sm-*`) and job 9's G1 snapshot; their night scripts in Arbace's `.tmp/runs/`, not run.
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.
