@@ -19,7 +19,23 @@
 #             ref/decode3-g3.edn
 #   record    ref/disasm-jdk26.edn: the identity, the corpus's pin, the launcher's digest, each language's load and run, each
 #             file's export SHA-256 with its counts, and the controls' results
-# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build), never the system default. Each JVM
+#   junit     (not a default step) G3's tests' reference (plan/G3.md §8 step 6, plan/tests-g3.edn): JUnit 4.13.2 over the 23
+#             classes of plan/tests-g3.classes, one JVM a class (Gradle's forkEvery = 1), the listener
+#             bin/ref-g3.d/junit/RefJUnitG3, G1's reference classes (all twelve sets checked against ref/classes-jdk26.edn
+#             first) in release mode's layout: a private tree (bin/lib/tests-g3.bash: the pinned tree, plan/tests-g3.edn's 17
+#             .sla files from G1's reference, each against ref/sla-jdk26.edn) whose ten Ghidra modules hold their classes and
+#             resources as jars MODULE/lib/MODULE.jar (plan/g3.edn's :locations), the test and test.slow sets in its Gradle
+#             directories build/classes/java/{test,integrationTest}; the class path the helpers, plan/tests-g3.edn's
+#             java.class.path, the api jars and Gradle's test jars (hamcrest 2.2, junit 4.13.2, hamcrest-core 1.3); G2's JVM
+#             options (bin/ref-g2's jvm_opts, machine.name ref-g3, -Xshare:off). Two passes, the second over a second tree at
+#             another, deeper path (REF_G3_JUNIT_WORK, default the store's work/g3/junit: run1 and elsewhere/a/deeper/run2): a
+#             method whose row differs between them is :flaky-jdk in the reference (bin/lib/junit_g3.py record). Writes
+#             ref/junit-g3-jdk26.edn, ref/controls-g3-jdk26.edn and the first pass's loaded classes by origin,
+#             ref/junit-closure-g3-jdk26.edn; REF_G3_JUNIT_NORERUN=1 writes them again from the passes made. The judge's
+#             controls over the second pass: bin/test-g3 judge-ref. Each JVM -Xmx3g; SleighLanguageProviderTest's
+#             testSlaThunderingHerds starts 20 more JVMs at once: run the step under bin/heavy-lock, HEAVY_MEM_GIB=8
+# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build; Arbace's bin/lib/java26.bash's,
+# ARBACE's, when it is there: ARBACE_FROZEN_JAVA_HOME over it), never the system default. Each JVM
 # at most -Xmx3g, with -XX:-UsePerfData (nothing written to /tmp), one at a time, each started only while MemAvailable >=
 # REF_G3_MIN_GIB (16) GiB; user.home and java.io.tmpdir in the work tree. Work tree: REF_G3_WORK (default the store's
 # work/g3/ref); the exports stay there, never committed (their SHA-256 are).
@@ -27,7 +43,9 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
 . "$repo/bin/lib/ghidra-cp.bash"
-JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+if [ -f "${ARBACE:-/root/arbace}/bin/lib/java26.bash" ]; then
+  . "${ARBACE:-/root/arbace}/bin/lib/java26.bash"; JDK_HOME=$(arbace_java_home) || exit 1
+else JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk; fi
 java=$JDK_HOME/bin/java
 javac=$JDK_HOME/bin/javac
 [ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g3: no JDK at $JDK_HOME" >&2; exit 1; }
@@ -231,11 +249,110 @@ step_record() {
   log "record: $f; judge over run2: $jok; $jc"
 }
 
+# --- G3's tests (plan/G3.md §8 step 6): the 23 classes on the JDK ---------------------------------------------------
+. "$repo/bin/lib/tests-g3.bash"
+jwork=${REF_G3_JUNIT_WORK:-$ARBACE_GHIDRA_STORE/work/g3/junit}
+test_deps="org.hamcrest:hamcrest:2.2 junit:junit:4.13.2 org.hamcrest:hamcrest-core:1.3"
+junit_helpers() { # RefJUnit and RefJUnitG3 into JW/helpers
+  rm -rf "$jwork/helpers"; mkdir -p "$jwork/helpers"
+  "$javac" -J-XX:-UsePerfData -J-Xmx512m -nowarn -d "$jwork/helpers" \
+    -cp "$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1):$W1/classes/Utility:$W1/classes/Generic" \
+    "$repo/bin/ref-g1.d/junit/RefJUnit.java" "$repo/bin/ref-g3.d/junit/RefJUnitG3.java"
+}
+junit_tree() { # junit_tree PASS: PASS/junit-tree/TOP in release mode's layout
+  local P=$1 T m j res
+  tests_g3_tree "$P/junit-tree" "$W1"
+  T=$P/junit-tree/$top
+  for m in "${modules[@]}"; do
+    j=$T/Ghidra/Framework/$m/lib/$m.jar; mkdir -p "${j%/*}"
+    res=(); [ ! -d "$W1/resources/$m" ] || [ -z "$(ls -A "$W1/resources/$m")" ] || res=(-C "$W1/resources/$m" .)
+    "$JDK_HOME/bin/jar" -J-XX:-UsePerfData --create --file "$j" --date 2026-01-01T00:00:00Z -C "$W1/classes/$m" . "${res[@]}"
+  done
+  cp -a "$W1/classes/SoftwareModeling.test/." "$T/Ghidra/Framework/SoftwareModeling/build/classes/java/test/"
+  cp -a "$W1/classes/SoftwareModeling.test-slow/." "$T/Ghidra/Framework/SoftwareModeling/build/classes/java/integrationTest/"
+  touch "$P/junit-tree/.laid-out"
+}
+junit_cp() { # junit_cp TREE: the JDK's class path
+  local parts=("$jwork/helpers") e x c
+  while IFS= read -r e; do parts+=("$e"); done < <(tests_g3_cp "$1")
+  for x in $(closure SoftwareModeling); do for c in ${api[$x]}; do parts+=("$(jar "$c")"); done; done
+  for c in $runtime_only $test_deps; do parts+=("$(jar "$c")"); done
+  local IFS=:; echo "${parts[*]}"
+}
+junit_opts() { # junit_opts TMP TREE [CLASSLOG]: bin/ref-g2's jvm_opts, machine.name ref-g3 (and -Xshare:off: the class logs name
+  # every class's JDK module)
+  local tmp=$1 tree=$2
+  printf '%s\n' -Xmx3g -XX:-UsePerfData -Xshare:off -XX:+UseParallelGC -XX:ParallelGCThreads=8 -XX:TieredStopAtLevel=1 \
+    "-Dlog4j.configurationFile=$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml" \
+    -Dghidra.test.property.batch.mode=true -Dghidra.test.property.parallel.mode=false \
+    "-Dghidra.test.property.output.dir=$tmp/out" "-Dghidra.test.property.report.dir=$tmp/report" \
+    -DSystemUtilities.isTesting=true -Dmachine.name=ref-g3 "-Djava.io.tmpdir=$tmp" "-Duser.home=$tmp/home" \
+    "-Duser.data.dir=$tmp/home/.ghidra/.ghidra-ref-g3-Test" -Dcpu.core.override=8 -Djava.awt.headless=true \
+    -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en \
+    -Djdk.serialFilterFactory=ghidra.framework.remote.GhidraSerialFilterFactory \
+    --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.desktop/sun.awt=ALL-UNNAMED \
+    --add-opens=java.desktop/sun.swing=ALL-UNNAMED --add-opens=java.desktop/java.awt=ALL-UNNAMED \
+    --add-opens=java.desktop/javax.swing=ALL-UNNAMED --add-opens=java.desktop/javax.swing.text=ALL-UNNAMED \
+    --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow
+  [ -z "${3:-}" ] || echo "-Xlog:class+load=info:file=$3"
+}
+junit_pass() { # junit_pass PASS [xlog]: every class in its own JVM into PASS/junit.lines
+  local P=$1 xlog=${2:-} T tmp cp c t0 o
+  junit_tree "$P"; T=$P/junit-tree/$top; tmp=$P/junit-tmp
+  rm -rf "$tmp" "$P/junit-log"; mkdir -p "$tmp/home" "$P/junit-log"; : > "$P/junit.lines"
+  cp=$(junit_cp "$T")
+  while IFS= read -r c; do
+    wait_mem; t0=$(now_ms)
+    mapfile -t o < <(junit_opts "$tmp" "$T" ${xlog:+"$P/junit-log/$c.classlog"})
+    (cd "$tmp" && /usr/bin/time -v -o "$P/junit-log/$c.time" "$java" "${o[@]}" -cp "$cp" RefJUnitG3 "$P/junit.lines" "$c") \
+      > "$P/junit-log/$c.log" 2>&1 || log "junit: $c: the JVM exited non-zero"
+    echo "$c $(( $(now_ms) - t0 ))" >> "$P/junit-log/wall-ms"
+  done < <(tests_g3_classes)
+  tests_g3_pinned_clean
+  tests_g3_written "$T" > "$P/junit-tree.written"
+  log "junit: $P: $(grep -c ':method "' "$P/junit.lines") methods: $(grep -o ':result :[a-z-]*' "$P/junit.lines" | sort | uniq -c | tr '\n' ' ')"
+}
+ident_g3() { # the identity block of the tests' reference
+  local c first=1
+  printf ' :jdk {:home "%s" :java-runtime-version "%s" :source "%s" :libc "%s" :release-sha256 "%s" :modules-sha256 "%s"}\n' \
+    "$JDK_HOME" "$(sed -n 's/^JAVA_RUNTIME_VERSION="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sed -n 's/^SOURCE="\(.*\)"/\1/p' "$JDK_HOME/release")" "$(sed -n 's/^LIBC="\(.*\)"/\1/p' "$JDK_HOME/release")" \
+    "$(sha "$JDK_HOME/release")" "$(sha "$JDK_HOME/lib/modules")"
+  printf ' :ghidra {:tag "%s" :commit "%s" :tarball-sha256 "%s" :classes "ref/classes-jdk26.edn (%s class files equal)"}\n' \
+    "$(edn_str "$repo/pin/ghidra.edn" tag)" "$(edn_str "$repo/pin/ghidra.edn" commit)" "$(edn_str "$repo/pin/ghidra.edn" sha256)" \
+    "$(cut -d' ' -f1 "$jwork/classes-verified")"
+  printf ' :listener {:source "bin/ref-g3.d/junit/RefJUnitG3.java" :sha256 "%s" :refjunit-sha256 "%s"}\n' \
+    "$(sha "$repo/bin/ref-g3.d/junit/RefJUnitG3.java")" "$(sha "$repo/bin/ref-g1.d/junit/RefJUnit.java")"
+  printf ' :artifacts ['
+  for c in $(for x in $(closure SoftwareModeling); do echo ${api[$x]}; done) $runtime_only $test_deps; do
+    [ $first = 1 ] || printf '\n             '; first=0
+    printf '{:coord "%s" :sha256 "%s"}' "$c" "$(sha "$(jar "$c")")"
+  done
+  printf ']\n'
+}
+step_junit() {
+  local r P1=$jwork/run1 P2=$jwork/elsewhere/a/deeper/run2
+  r=$(py verify-classes "$ref/classes-jdk26.edn" "$W1" SoftwareModeling.test SoftwareModeling.test-slow) \
+    || { log "G1's reference classes in $W1 differ from ref/classes-jdk26.edn: $r"; return 1; }
+  log "junit: G1's reference classes: $r equal to ref/classes-jdk26.edn"
+  # the class path's jars in the closure's order, as plan/tests-g3.edn's java.class.path names them
+  [ "$(tests_g3_cp T | sed -n 's|^T/Ghidra/Framework/\([^/]*\)/lib/\1\.jar$|\1|p' | paste -sd' ')" = "$(closure SoftwareModeling)" ] \
+    || { log "plan/tests-g3.edn's java.class.path: its jars are not the closure's ($(closure SoftwareModeling))"; return 1; }
+  mkdir -p "$jwork"; echo "$r" > "$jwork/classes-verified"
+  if [ -z "${REF_G3_JUNIT_NORERUN:-}" ]; then
+    junit_helpers
+    junit_pass "$P1" xlog
+    junit_pass "$P2"
+  fi
+  ident_g3 > "$jwork/ident.edn"
+  python3 -I "$repo/bin/lib/junit_g3.py" record "$repo" "$P1" "$P2" "$jwork/ident.edn"
+}
+
 steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(tree compile export controls decode3 record)
 for s in "${steps[@]}"; do
   case $s in
     tree) step_tree "$work/tree" ;; compile) step_compile ;; export) step_export ;; controls) step_controls ;;
-    decode3) step_decode3 ;; record) step_record ;; closure) step_closure ;;
+    decode3) step_decode3 ;; record) step_record ;; closure) step_closure ;; junit) step_junit ;;
     *) echo "ref-g3: unknown step $s" >&2; exit 2 ;;
   esac
 done

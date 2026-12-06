@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # bin/lib/g3.py: G3's light helpers (plan/G3.md), run by bin/ref-g3 and bin/run-g3 with python3 -I. Nothing here runs Ghidra.
-#   verify-classes REF W            the class files of ref/classes-jdk26.edn's ten main modules found in W/classes/MODULE
-#                                   with their recorded SHA-256 (the reference's compile, reused): prints "N of N"
+#   verify-classes REF W [SET...]   the class files of ref/classes-jdk26.edn's ten main modules (and SETs) found in
+#                                   W/classes/MODULE with their recorded SHA-256 (the reference's compile, reused): "N of N"
+#   plan-merge BASE ADD OUT TREE RUN    bin/run-g3 plan: plan/softwaremodeling.edn with plan/g3.edn's additions
+#   tests-merge BASE ADD TESTS OUT TREE TMP  bin/test-g3 plan: G3's program with plan/tests-g3.edn's (see tests_merge)
 #   mutate MANIFEST CORPUS OUT ARCH each object of the architecture with its first code byte's low bit flipped (a seeded
 #                                   mutant of the input) into OUT/NAME.o; prints the count
 #   decode3 EXPORTS AX4C MANIFEST OUT  the three-way decode check's JDK side: Ghidra's x86-64 exports against AX4c's
@@ -34,9 +36,10 @@ def manifest(p):
 def fname(r): return r['name'] + ('.o' if r['kind'] == 'obj' else '')
 
 # ------------------------------------------------------------------------------------------------ verify-classes
-def verify_classes(ref, w):
+def verify_classes(ref, w, *extra):
     t = open(ref).read()
-    mods = ['Utility', 'Generic', 'DB', 'Gui', 'Help', 'Docking', 'FileSystem', 'Project', 'Graph', 'SoftwareModeling']
+    # EXTRA: more sets of the record held too (bin/ref-g3 junit: SoftwareModeling.test and SoftwareModeling.test-slow)
+    mods = ['Utility', 'Generic', 'DB', 'Gui', 'Help', 'Docking', 'FileSystem', 'Project', 'Graph', 'SoftwareModeling'] + list(extra)
     ok = n = 0; bad = []
     for m in re.finditer(r'\{:set "([^"]+)".*?:class-files\s*\[(.*?)\]\s*\}', t, re.S):
         s = m.group(1)
@@ -368,7 +371,8 @@ def _write(x, ind=0):
         return '[' + ('\n' + ' ' * (ind + 1)).join(_write(v, ind + 1) for v in x) + ']'
     if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
     return x[1]
-def plan_merge(base, add, out, tree=None, run=None):
+def merged(base, add, tree=None, run=None):
+    """plan/softwaremodeling.edn with plan/g3.edn's additions, as a form (plan_merge writes it; tests_merge adds the tests')"""
     K = lambda k: ('sym', ':' + k)
     b = _read(open(base).read()); a = _read(open(add).read())
     # the path properties absolute as the reference's (bin/ref-g3's -Duser.home and -Djava.io.tmpdir; Ghidra's
@@ -396,8 +400,50 @@ def plan_merge(base, add, out, tree=None, run=None):
         if '$tree' in loc[1] and not tree: sys.exit('plan-merge: :locations needs TREE')
         md[K('location')] = ('str', loc[1].replace('$tree', tree or ''))
     o[K('java')] = j
+    return o, len(a.get(K('locations'), {}))
+
+def plan_merge(base, add, out, tree=None, run=None):
+    K = lambda k: ('sym', ':' + k)
+    o, nloc = merged(base, add, tree, run)
+    j = o[K('java')]
     open(out, 'w').write(';; Made by bin/run-g3 plan from plan/softwaremodeling.edn and plan/g3.edn: not to be edited.\n' + _write(o) + '\n')
-    print(f'plan-merge: {out}: {len(j[K("modules")])} modules, {len(a.get(K("locations"), {}))} located')
+    print(f'plan-merge: {out}: {len(j[K("modules")])} modules, {nloc} located')
+
+def tests_merge(base, add, tests, out, tree, tmp):
+    """G3's tests (plan/tests-g3.edn, bin/test-g3 plan): G3's program (merged) with the tests' :drop-modules taken out, their
+    :replace applied, :add-modules appended, :locations set; :name, :main-class and :properties the tests' ($tree TREE, $tmp
+    TMP, both absolute). Every module's :deps must name a module of the plan."""
+    K = lambda k: ('sym', ':' + k)
+    o, _ = merged(base, add, tree, tmp)
+    t = _read(open(tests).read())
+    j = o[K('java')]
+    drop = {x[1] for x in t.get(K('drop-modules'), [])}
+    j[K('modules')] = [m for m in j[K('modules')] if m[K('name')][1] not in drop]
+    for name, rep in t.get(K('replace'), {}).items():
+        md = next((m for m in j[K('modules')] if m[K('name')] == name), None)
+        if md is None: sys.exit(f'tests-merge: :replace names no module {name[1]}')
+        rm = {x[1] for x in rep.get(K('remove-artifacts'), [])}
+        missing = rm - {x[1] for x in md.get(K('artifacts'), [])}
+        if missing: sys.exit(f'tests-merge: {name[1]} has no artifacts {sorted(missing)}')
+        md[K('artifacts')] = [x for x in md.get(K('artifacts'), []) if x[1] not in rm]
+        md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
+    j[K('modules')] = j[K('modules')] + t.get(K('add-modules'), [])
+    sub = lambda s: s.replace('$tree', tree).replace('$tmp', tmp)
+    for name, loc in t.get(K('locations'), {}).items():
+        md = next((m for m in j[K('modules')] if m[K('name')] == name), None)
+        if md is None: sys.exit(f'tests-merge: :locations names no module {name[1]}')
+        md[K('location')] = ('str', sub(loc[1]))
+    names = [m[K('name')][1] for m in j[K('modules')]]
+    if len(set(names)) != len(names): sys.exit(f'tests-merge: a module twice: {names}')
+    for m in j[K('modules')]:
+        bad = [d[1] for d in m.get(K('deps'), []) if d[1] not in names]
+        if bad: sys.exit(f'tests-merge: {m[K("name")][1]} depends on modules not in the plan: {bad}')
+    o[K('name')] = t[K('name')]; o[K('main-class')] = t[K('main-class')]
+    o[K('properties')] = {k: (('str', sub(v[1])) if isinstance(v, tuple) and v[0] == 'str' else v) for k, v in t[K('properties')].items()}
+    open(out, 'w').write(';; Made by bin/test-g3 plan from plan/softwaremodeling.edn, plan/g3.edn and plan/tests-g3.edn: not to be edited.\n'
+                         + _write(o) + '\n')
+    loc = sum(1 for m in j[K('modules')] if K('location') in m)
+    print(f'tests-merge: {out}: {len(names)} modules, {loc} located: {" ".join(names)}')
 
 if __name__ == '__main__':
     v, a = sys.argv[1], sys.argv[2:]
@@ -412,4 +458,5 @@ if __name__ == '__main__':
     elif v == 'control-crossed': sys.exit(control_crossed(*a))
     elif v == 'control-tampered': sys.exit(control_tampered(*a))
     elif v == 'plan-merge': plan_merge(*a)
+    elif v == 'tests-merge': tests_merge(*a)
     else: sys.exit('g3.py: unknown verb ' + v)

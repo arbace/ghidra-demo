@@ -1,0 +1,20 @@
+;; G3's tests' classes (plan/G3.md §8 step 6): the methods whose judgment against the JDK's reference (ref/junit-g3-jdk26.edn) is
+;; not "result and stdout equal", each class with its reason and the rows it covers. Read by bin/test-g3 judge and judge-ref
+;; (bin/lib/junit_g3.py judge), which hold every row of a class to the class's rule and fail on a reference row marked :flaky-jdk
+;; that no class names, on a class row that the reference does not mark :flaky-jdk, and on a class row whose :result (and
+;; :failure) the judged side does not give.
+;;
+;; :flaky-jdk, as G2's (repo-g2's test/g2/divergences.edn): the rows bin/ref-g3 junit marked because their row differed between
+;; its two JDK passes (ref/controls-g3-jdk26.edn :flaky-jdk, exactly), judged by result (with its :failure's class when it has
+;; one) alone, its stdout unjudged. :result is the JDK's result in both passes (the first pass's row, before its :result became
+;; :flaky-jdk; :any when the result itself varied, ref/controls-g3-jdk26.edn's :result-varied: then judged by presence alone).
+;; :stdout says why the stdout varies.
+{:file :g3-divergences
+ :classes
+ [{:class :flaky-jdk
+   :judged-by :result
+   :reason "the JDK's own row varied between bin/ref-g3 junit's two passes (the second over a tree at another path); judged by result (and failure class) alone"
+   :sources ["ref/controls-g3-jdk26.edn :flaky-jdk"]
+   :rows
+   [
+   ]}]}
