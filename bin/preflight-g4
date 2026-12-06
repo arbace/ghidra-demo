@@ -1,0 +1,26 @@
+#!/bin/bash
+# bin/preflight-g4 [REPORT [WORLD]]: G4's preflight census (plan/G4-preflight.md): the classes the JDK's release-mode runs
+# load (bin/ref-g4 releaselog's class logs) that a build of the program lacks, from that build's j2g report.edn (REPORT,
+# default RUN_G4_WORK's j2g-report.edn, bin/run-g4 build's copy) and the java-project's forms list (WORLD: `find . -type f`
+# in WORK/java-project/forms.all, one path a line; optional), with the --roots-by rules plan/g4.edn names simulated over the
+# release jars, so that a report made before a rule predicts the next build. Writes census/g4-preflight.edn and, beside it in
+# PREFLIGHT_OUT (default the store's work/run-g4/preflight), the TSV tables the plan cites. Light: one python3 -I process,
+# under 1 GiB, about 30 s; nothing built or run.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+work=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
+run=${RUN_G4_WORK:-$ARBACE_GHIDRA_STORE/work/run-g4}
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+report=${1:-$run/j2g-report.edn}
+out=${PREFLIGHT_OUT:-$run/preflight}
+mkdir -p "$out"
+world=()
+[ -n "${2:-}" ] && world=(world="$2")
+exec python3 -I "$repo/bin/preflight-g4.py" report="$report" "${world[@]}" \
+  classlogs="${G4_ROOTS_LOGS:-$work/analyze/release-classlog/classlog}" initlogs="$work/init/initlog" \
+  release="$work/release/ghidra" g4classes="$work/classes/g4" ghidra="$ARBACE_GHIDRA_STORE/src/$top" \
+  manifest="$arbace/go/arbace/jrt/manifest.edn" \
+  out="$repo/census/g4-preflight.edn" tsv="$out/loaded.tsv" reflective="$out/reflective.tsv" nonew="$out/no-new.tsv" \
+  named="$out/named-lacking.tsv" supers="$out/refused-supers.tsv"
