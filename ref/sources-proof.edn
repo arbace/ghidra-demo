@@ -1,0 +1,540 @@
+;; The demo's sources proof (bin/fetch-deps --prove; bin/lib/prove_sources.py; plan/G3.md §8): every library G1-G4's plans
+;; build from a sources jar (plan/sources-proof.edn) compiled by jdk26u's javac and each class of the binary jar held to the
+;; compiled one's by bin/lib/gx1.py's rules (members; each method's references, constants and invokedynamics; lines counted).
+;; Per library: :release and :debug, javac's flags (the jar's class-file version; -g unless no class of the jar has a local
+;; variable table); :counts by kind (:equal; :equal-api, a JDK overload the jar's compiler lacked; :equal-casts, references equal
+;; but for where a checkcast falls; :switch-map, the compiler's class of enum switch maps; :package-info, a package-info the
+;; build did not keep; :differs; :left-out, a source file jdk26u's javac rejects, with its first error; :not-in-sources-jar, a
+;; class whose source file the sources jar lacks; :absent-from-sources and :absent-from-jar, a class one side alone has);
+;; :loaded / :loaded-equal (:equal and :equal-api), the classes the JDK runs of G1-G4 load from the jar
+;; (ref/sources-loaded-jdk26.txt); :differs, :equal-casts, the absent and :left-out list the classes, loaded ones marked;
+;; :control, one literal changed must make its classes differ. The proof fails (exit 1) on a loaded class that differs or that
+;; one side lacks, outside a :record-only library, and on a control that does not fail.
+{:jdk "openjdk version \"26.0.2.1-internal\" 2026-08-18"
+ :libraries
+ [{:coord "org.antlr:antlr-runtime:3.5.2" :plans ["g1 softwaremodeling" "g1 antlr-tool" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {49 117} :versioned-not-compared 0 :module-info false
+   :jar-classes 117 :source-files 87 :source-files-left-out 1
+   :counts {:equal 113 :equal-casts 3 :left-out 1}
+   :loaded 50 :loaded-equal 49 :loaded-by-kind {:equal 49 :equal-casts 1}
+   :equal-casts [{:class "org.antlr.runtime.RecognizerSharedState" :loaded true}
+    {:class "org.antlr.runtime.SerializedGrammar"}
+    {:class "org.antlr.runtime.TokenRewriteStream"}]
+   :left-out [{:class "org.antlr.runtime.tree.DOTTreeGenerator" :why "package org.antlr.stringtemplate does not exist"}]
+   :control {:class "org.antlr.runtime.BaseRecognizer" :literal "\"nextToken\"" :changed-to "\"nextToken#gx\"" :fails true}}
+  {:coord "org.antlr:antlr:3.5.2" :plans ["g1 antlr-tool" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 317} :versioned-not-compared 0 :module-info false
+   :jar-classes 317 :source-files 105 :source-files-left-out 0
+   :counts {:equal 311 :equal-casts 5 :switch-map 1}
+   :loaded 0 :loaded-equal 0 :loaded-by-kind {}
+   :equal-casts [{:class "org.antlr.codegen.CodeGenerator"}
+    {:class "org.antlr.codegen.RubyTarget"}
+    {:class "org.antlr.tool.AssignTokenTypesBehavior"}
+    {:class "org.antlr.tool.GrammarInsufficientPredicatesMessage"}
+    {:class "org.antlr.tool.Rule"}]
+   :control {:class "org.antlr.Tool" :literal "\"3.x\"" :changed-to "\"3.x#gx\"" :fails true}}
+  {:coord "org.antlr:ST4:4.0.8" :plans ["g1 antlr-tool" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 131} :versioned-not-compared 0 :module-info false
+   :jar-classes 131 :source-files 63 :source-files-left-out 0
+   :counts {:equal 127 :equal-casts 3 :switch-map 1}
+   :loaded 0 :loaded-equal 0 :loaded-by-kind {}
+   :equal-casts [{:class "org.stringtemplate.v4.STGroup"}
+    {:class "org.stringtemplate.v4.misc.Misc"}
+    {:class "org.stringtemplate.v4.misc.TypeRegistry"}]
+   :control {:class "org.stringtemplate.v4.AutoIndentWriter" :literal "\"line.separator\"" :changed-to "\"line.separator#gx\"" :fails true}}
+  {:coord "com.google.guava:guava:32.1.3-jre" :plans ["g1 softwaremodeling" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {52 2020} :versioned-not-compared 0 :module-info false
+   :jar-classes 2020 :source-files 624 :source-files-left-out 5
+   :counts {:differs 1 :equal 1968 :left-out 34 :package-info 1 :switch-map 17}
+   :loaded 53 :loaded-equal 53 :loaded-by-kind {:equal 53}
+   :differs [{:class "com.google.common.collect.AbstractMapBasedMultimap$AsMap$AsMapEntries"}]
+   :left-out [{:class "com.google.common.cache.Striped64" :why "package sun.misc does not exist"}
+    {:class "com.google.common.cache.Striped64$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.cache.Striped64$Cell" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$JavaLittleEndianBytes" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$JavaLittleEndianBytes$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$LittleEndianBytes" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$UnsafeByteArray" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$UnsafeByteArray$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.LittleEndianByteArray$UnsafeByteArray$2" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.Striped64" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.Striped64$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.hash.Striped64$Cell" :why "package sun.misc does not exist"}
+    {:class "com.google.common.primitives.UnsignedBytes" :why "package sun.misc does not exist"}
+    {:class "com.google.common.primitives.UnsignedBytes$LexicographicalComparatorHolder" :why "package sun.misc does not exist"}
+    {:class "com.google.common.primitives.UnsignedBytes$LexicographicalComparatorHolder$PureJavaComparator" :why "package sun.misc does not exist"}
+    {:class "com.google.common.primitives.UnsignedBytes$LexicographicalComparatorHolder$UnsafeComparator" :why "package sun.misc does not exist"}
+    {:class "com.google.common.primitives.UnsignedBytes$LexicographicalComparatorHolder$UnsafeComparator$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$AtomicHelper" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Cancellation" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Failure" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Failure$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Listener" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$SafeAtomicHelper" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$SetFuture" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$SynchronizedHelper" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Trusted" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$TrustedFuture" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper$1" :why "package sun.misc does not exist"}
+    {:class "com.google.common.util.concurrent.AbstractFuture$Waiter" :why "package sun.misc does not exist"}]
+   :control {:class "com.google.common.base.Converter" :literal "\"fromIterable\"" :changed-to "\"fromIterable#gx\"" :fails true}}
+  {:coord "org.apache.logging.log4j:log4j-api:2.26.1" :plans ["g1 softwaremodeling" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 209} :versioned-not-compared 4 :module-info true
+   :jar-classes 209 :source-files 150 :source-files-left-out 0
+   :counts {:equal 207 :switch-map 2}
+   :loaded 100 :loaded-equal 100 :loaded-by-kind {:equal 100}
+   :control {:class "org.apache.logging.log4j.Level" :literal "\"OFF\"" :changed-to "\"OFF#gx\"" :fails true}}
+  {:coord "org.apache.logging.log4j:log4j-core:2.26.1" :plans ["g1 softwaremodeling" "g2" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 6 :class-versions {52 1252} :versioned-not-compared 6 :module-info true
+   :jar-classes 1252 :source-files 741 :source-files-left-out 53
+   :counts {:equal 1138 :left-out 102 :switch-map 12}
+   :loaded 534 :loaded-equal 520 :loaded-by-kind {:equal 520 :left-out 11 :switch-map 3}
+   :left-out [{:class "org.apache.logging.log4j.core.appender.mom.JmsAppender" :loaded true :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsAppender$1" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsAppender$Builder" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsManager" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsManager$1" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsManager$JmsManagerConfiguration" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsManager$JmsManagerFactory" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.JmsManager$Reconnector" :why "package javax.jms does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.jeromq.JeroMqManager" :why "package org.zeromq does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.jeromq.JeroMqManager$1" :why "package org.zeromq does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.jeromq.JeroMqManager$JeroMqConfiguration" :why "package org.zeromq does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.jeromq.JeroMqManager$JeroMqManagerFactory" :why "package org.zeromq does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.DefaultKafkaProducerFactory" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.KafkaManager" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.KafkaManager$1" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.KafkaManager$FactoryData" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.KafkaManager$KafkaManagerFactory" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.appender.mom.kafka.KafkaProducerFactory" :why "package org.apache.kafka.clients.producer does not exist"}
+    {:class "org.apache.logging.log4j.core.async.DisruptorBlockingQueueFactory" :loaded true :why "package com.conversantmedia.util.concurrent does not exist"}
+    {:class "org.apache.logging.log4j.core.async.JCToolsBlockingQueueFactory" :loaded true :why "package org.jctools.queues does not exist"}
+    {:class "org.apache.logging.log4j.core.async.JCToolsBlockingQueueFactory$Idle" :why "package org.jctools.queues does not exist"}
+    {:class "org.apache.logging.log4j.core.async.JCToolsBlockingQueueFactory$MpscBlockingQueue" :why "package org.jctools.queues does not exist"}
+    {:class "org.apache.logging.log4j.core.async.JCToolsBlockingQueueFactory$WaitStrategy" :why "package org.jctools.queues does not exist"}
+    {:class "org.apache.logging.log4j.core.config.json.JsonConfiguration" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.config.json.JsonConfiguration$ErrorType" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.config.json.JsonConfiguration$Status" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.config.yaml.YamlConfiguration" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter" :loaded true :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter$Builder" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter$ConfigResult" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter$FileMonitor" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter$FilterConfigUpdateListener" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.filter.MutableThreadContextMapFilter$NoOpFilter" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataAsEntryListDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataAsEntryListDeserializer$1" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataAsEntryListSerializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataAsEntryListSerializer$1" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ContextDataSerializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ExtendedStackTraceElementMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers$1" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers$AbstractInitializer" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers$SetupContextAsEntryListInitializer" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers$SetupContextInitializer" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Initializers$SimpleModuleInitializer" :why "package com.fasterxml.jackson.databind.Module does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.InstantMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.LevelMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ListOfMapEntryDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ListOfMapEntryDeserializer$1" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ListOfMapEntrySerializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jJsonModule" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jJsonObjectMapper" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jStackTraceElementDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jXmlModule" :why "package com.fasterxml.jackson.dataformat.xml does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jXmlObjectMapper" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jXmlObjectMapper$SanitizingWriter" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jXmlObjectMapper$SanitizingXmlFactory" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jYamlModule" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.Log4jYamlObjectMapper" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.LogEventMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.MapEntry" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.MarkerMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.MessageSerializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.MutableThreadContextStackDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.MutableThreadContextStackDeserializer$1" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ObjectMessageSerializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.SimpleMessageDeserializer" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.StackTraceElementMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ThrowableProxyMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ThrowableProxyWithStacktraceAsStringMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.jackson.ThrowableProxyWithoutStacktraceMixIn" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractCsvLayout" :loaded true :why "package org.apache.commons.csv does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractJacksonLayout" :loaded true :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractJacksonLayout$Builder" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractJacksonLayout$LogEventWithAdditionalFields" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractJacksonLayout$ReadOnlyLogEventWrapper" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.AbstractJacksonLayout$ResolvableKeyValuePair" :why "package com.fasterxml.jackson.annotation does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.CsvLogEventLayout" :loaded true :why "package org.apache.commons.csv does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.CsvParameterLayout" :loaded true :why "package org.apache.commons.csv does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JacksonFactory" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JacksonFactory$JSON" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JacksonFactory$Log4jXmlPrettyPrinter" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JacksonFactory$XML" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JacksonFactory$YAML" :why "package com.fasterxml.jackson.core does not exist"}
+    {:class "org.apache.logging.log4j.core.layout.JsonLayout" :loaded true :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.JsonLayout$1" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.JsonLayout$Builder" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.XmlLayout" :loaded true :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.XmlLayout$1" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.XmlLayout$Builder" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.YamlLayout" :loaded true :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.YamlLayout$1" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.layout.YamlLayout$Builder" :why "cannot access ObjectWriter"}
+    {:class "org.apache.logging.log4j.core.net.MimeMessageBuilder" :why "package javax.mail does not exist"}
+    {:class "org.apache.logging.log4j.core.net.SmtpManager" :why "package javax.mail does not exist"}
+    {:class "org.apache.logging.log4j.core.net.SmtpManager$SMTPManagerFactory" :why "package javax.mail does not exist"}
+    {:class "org.apache.logging.log4j.core.net.SmtpManager$SMTPManagerFactory$1" :why "package javax.mail does not exist"}
+    {:class "org.apache.logging.log4j.core.parser.AbstractJacksonLogEventParser" :why "package com.fasterxml.jackson.databind does not exist"}
+    {:class "org.apache.logging.log4j.core.parser.JsonLogEventParser" :why "cannot access ObjectMapper"}
+    {:class "org.apache.logging.log4j.core.parser.XmlLogEventParser" :why "cannot access XmlMapper"}
+    {:class "org.apache.logging.log4j.core.parser.YamlLogEventParser" :why "cannot access YAMLMapper"}]
+   :control {:class "org.apache.logging.log4j.core.Appender" :literal "\"appender\"" :changed-to "\"appender#gx\"" :fails true}}
+  {:coord "junit:junit:4.13.2" :plans ["g1 tests-g1" "g2 tests-g2" "g4 tests-g1"] :patched true
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {49 350} :versioned-not-compared 0 :module-info false
+   :jar-classes 350 :source-files 219 :source-files-left-out 1
+   :counts {:equal 347 :equal-casts 1 :left-out 1 :package-info 12 :switch-map 1}
+   :loaded 152 :loaded-equal 151 :loaded-by-kind {:equal 151 :equal-casts 1}
+   :equal-casts [{:class "org.junit.runners.model.TestClass" :loaded true}]
+   :left-out [{:class "org.junit.matchers.JUnitMatchers" :why "incompatible types: no instance(s) of type variable(s) U exist so that Matcher<Iterable<? extends U>> conforms to Matcher<Iterable<T>>"}]
+   :control {:class "junit.framework.Assert" :literal "\" \"" :changed-to "\" #gx\"" :fails true}}
+  {:coord "org.hamcrest:hamcrest-core:1.3" :plans ["g1 tests-g1" "g2 tests-g2" "g4 tests-g1"] :patched true
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {49 45} :versioned-not-compared 0 :module-info false
+   :jar-classes 45 :source-files 38 :source-files-left-out 2
+   :counts {:equal 43 :left-out 2}
+   :loaded 0 :loaded-equal 0 :loaded-by-kind {}
+   :left-out [{:class "org.hamcrest.core.AllOf" :why "no suitable method found for allOf(List<Matcher<? super T#1>>)"}
+    {:class "org.hamcrest.core.AnyOf" :why "no suitable method found for anyOf(List<Matcher<? super T#1>>)"}]
+   :control {:class "org.hamcrest.BaseDescription" :literal "\"null\"" :changed-to "\"null#gx\"" :fails true}}
+  {:coord "org.hamcrest:hamcrest:2.2" :plans ["g2 tests-g2"] :patched true
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {51 108} :versioned-not-compared 0 :module-info false
+   :jar-classes 108 :source-files 80 :source-files-left-out 8
+   :counts {:equal 96 :left-out 12}
+   :loaded 15 :loaded-equal 15 :loaded-by-kind {:equal 15}
+   :left-out [{:class "org.hamcrest.collection.ArrayMatching" :why "incompatible types: inference variable E#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsArrayContainingInAnyOrder" :why "incompatible types: inference variable E#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsArrayContainingInOrder" :why "incompatible types: inference variable E#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsIterableContainingInAnyOrder" :why "incompatible types: inference variable T#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsIterableContainingInAnyOrder$Matching" :why "incompatible types: inference variable T#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsIterableContainingInRelativeOrder" :why "incompatible types: inference variable E#1 has incompatible bounds"}
+    {:class "org.hamcrest.collection.IsIterableContainingInRelativeOrder$MatchSeriesInRelativeOrder" :why "incompatible types: inference variable E#1 has incompatible bounds"}
+    {:class "org.hamcrest.core.AllOf" :why "no suitable method found for allOf(List<Matcher<? super T#1>>)"}
+    {:class "org.hamcrest.core.AnyOf" :why "no suitable method found for anyOf(List<Matcher<? super T#1>>)"}
+    {:class "org.hamcrest.core.CombinableMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}
+    {:class "org.hamcrest.core.CombinableMatcher$CombinableBothMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}
+    {:class "org.hamcrest.core.CombinableMatcher$CombinableEitherMatcher" :why "incompatible types: Matcher<CAP#1> cannot be converted to Matcher<? super CAP#2>"}]
+   :control {:class "org.hamcrest.BaseMatcher" :literal "\"was \"" :changed-to "\"was #gx\"" :fails true}}
+  {:coord "msv:msv:20050913-r1680" :plans ["g3"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
+   :jar-classes 516 :source-files 365 :source-files-left-out 1
+   :counts {:equal 511 :left-out 5}
+   :loaded 209 :loaded-equal 209 :loaded-by-kind {:equal 209}
+   :left-out [{:class "com.sun.msv.driver.textui.Driver" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$DocumentVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$RELAXNSVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
+   :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
+  {:coord "msv:msv:20050913" :plans ["g4"] :record-only true :note "Maven Central's sources jar, which g4a's plan/g4.edn still names (GX2: not the jar's source)"
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 516} :versioned-not-compared 0 :module-info false
+   :jar-classes 516 :source-files 365 :source-files-left-out 1
+   :counts {:differs 9 :equal 502 :left-out 5}
+   :loaded 209 :loaded-equal 202 :loaded-by-kind {:differs 7 :equal 202}
+   :differs [{:class "com.sun.msv.reader.SimpleState" :loaded true}
+    {:class "com.sun.msv.reader.datatype.xsd.TypeState"}
+    {:class "com.sun.msv.reader.relax.RELAXReader"}
+    {:class "com.sun.msv.reader.trex.DefineState" :loaded true}
+    {:class "com.sun.msv.reader.trex.IncludeMergeState" :loaded true}
+    {:class "com.sun.msv.reader.trex.RootState" :loaded true}
+    {:class "com.sun.msv.reader.trex.TREXBaseReader$StateFactory" :loaded true}
+    {:class "com.sun.msv.util.StartTagInfo" :loaded true}
+    {:class "com.sun.msv.verifier.regexp.StringToken" :loaded true}]
+   :left-out [{:class "com.sun.msv.driver.textui.Driver" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$DocumentVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$RELAXNSVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$SimpleVerifier" :why "package org.apache.xml.resolver.tools does not exist"}
+    {:class "com.sun.msv.driver.textui.Driver$XMLSchemaVerifier" :why "package org.apache.xml.resolver.tools does not exist"}]
+   :control {:class "com.sun.msv.driver.textui.Debug" :literal "\"com.sun.msv.debug\"" :changed-to "\"com.sun.msv.debug#gx\"" :fails true}}
+  {:coord "msv:xsdlib:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 118} :versioned-not-compared 0 :module-info false
+   :jar-classes 118 :source-files 104 :source-files-left-out 1
+   :counts {:equal 115 :equal-api 1 :left-out 2}
+   :loaded 28 :loaded-equal 28 :loaded-by-kind {:equal 28}
+   :equal-api [{:class "com.sun.msv.datatype.xsd.datetime.BigTimeDurationValueType" :api "<clinit>()V: jar ['(D)V'] source ['(I)V']"}]
+   :left-out [{:class "com.sun.msv.datatype.xsd.regex.XercesImpl" :why "package org.apache.xerces.impl.xpath.regex does not exist"}
+    {:class "com.sun.msv.datatype.xsd.regex.XercesImpl$1" :why "package org.apache.xerces.impl.xpath.regex does not exist"}]
+   :control {:class "com.sun.msv.datatype.xsd.AnyURIType" :literal "\"anyURI\"" :changed-to "\"anyURI#gx\"" :fails true}}
+  {:coord "msv:isorelax:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 58} :versioned-not-compared 0 :module-info false
+   :jar-classes 58 :source-files 49 :source-files-left-out 8
+   :counts {:equal 50 :left-out 8}
+   :loaded 10 :loaded-equal 10 :loaded-by-kind {:equal 10}
+   :left-out [{:class "jp.gr.xml.relax.swift.SwiftErrorHandler" :why "package jp.co.swiftinc.relax.verifier does not exist"}
+    {:class "jp.gr.xml.relax.swift.SwiftSchema" :why "package jp.co.swiftinc.relax.schema does not exist"}
+    {:class "jp.gr.xml.relax.swift.SwiftVerifier" :why "package jp.co.swiftinc.relax.schema does not exist"}
+    {:class "jp.gr.xml.relax.swift.SwiftVerifierFactory" :why "package jp.co.swiftinc.relax.schema does not exist"}
+    {:class "jp.gr.xml.relax.swift.SwiftVerifierHandler" :why "package jp.co.swiftinc.relax.schema does not exist"}
+    {:class "org.iso_relax.ant.ErrorHandlerImpl" :why "package org.apache.tools.ant does not exist"}
+    {:class "org.iso_relax.ant.JARVTask" :why "package org.apache.tools.ant does not exist"}
+    {:class "org.iso_relax.jaxp.ValidatingDocumentBuilderFactory" :why "ValidatingDocumentBuilderFactory is not abstract and does not override abstract method getFeature(String) in DocumentBuilderFactory"}]
+   :control {:class "org.iso_relax.verifier.Verifier" :literal "\"http://www.iso-relax.org/verifier/filter\"" :changed-to "\"http://www.iso-relax.org/verifier/filter#gx\"" :fails true}}
+  {:coord "msv:relaxngDatatype:20050913" :plans ["g3"] :note "g4a's plan/g4.edn reads its class files (:from :class-files)"
+   :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {45 16} :versioned-not-compared 0 :module-info false
+   :jar-classes 16 :source-files 10 :source-files-left-out 0
+   :counts {:equal 16}
+   :loaded 12 :loaded-equal 12 :loaded-by-kind {:equal 12}
+   :control {:class "org.relaxng.datatype.helpers.DatatypeLibraryLoader" :literal "\"META-INF/services/\"" :changed-to "\"META-INF/services/#gx\"" :fails true}}
+  {:coord "commons-io:commons-io:2.19.0" :plans ["g2 libs" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 380} :versioned-not-compared 1 :module-info false
+   :jar-classes 380 :source-files 265 :source-files-left-out 0
+   :counts {:equal 378 :switch-map 2}
+   :loaded 21 :loaded-equal 21 :loaded-by-kind {:equal 21}
+   :control {:class "org.apache.commons.io.CloseableURLConnection" :literal "\"uri\"" :changed-to "\"uri#gx\"" :fails true}}
+  {:coord "org.apache.commons:commons-collections4:4.6.0" :plans ["g2 libs" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 633} :versioned-not-compared 1 :module-info false
+   :jar-classes 633 :source-files 367 :source-files-left-out 0
+   :counts {:equal 633}
+   :loaded 58 :loaded-equal 58 :loaded-by-kind {:equal 58}
+   :control {:class "org.apache.commons.collections4.CollectionUtils" :literal "\":\"" :changed-to "\":#gx\"" :fails true}}
+  {:coord "org.apache.commons:commons-lang3:3.20.0" :plans ["g2 libs" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 421} :versioned-not-compared 1 :module-info false
+   :jar-classes 421 :source-files 259 :source-files-left-out 0
+   :counts {:equal 420 :switch-map 1}
+   :loaded 38 :loaded-equal 38 :loaded-by-kind {:equal 38}
+   :control {:class "org.apache.commons.lang3.ArrayUtils" :literal "\"Index: \"" :changed-to "\"Index: #gx\"" :fails true}}
+  {:coord "org.apache.commons:commons-compress:1.27.1" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "ISO-8859-1" :javac-rounds 3 :class-versions {52 572} :versioned-not-compared 1 :module-info false
+   :jar-classes 572 :source-files 404 :source-files-left-out 3
+   :counts {:equal 562 :left-out 3 :switch-map 7}
+   :loaded 3 :loaded-equal 3 :loaded-by-kind {:equal 3}
+   :left-out [{:class "org.apache.commons.compress.compressors.brotli.BrotliCompressorInputStream" :why "package org.brotli.dec does not exist"}
+    {:class "org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream" :why "package com.github.luben.zstd does not exist"}
+    {:class "org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream" :why "package com.github.luben.zstd does not exist"}]
+   :control {:class "org.apache.commons.compress.MemoryLimitException" :literal "\" kb. \"" :changed-to "\" kb. #gx\"" :fails true}}
+  {:coord "org.jdom:jdom2:2.0.6.1" :plans ["g2 libs" "g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 3 :class-versions {49 207} :versioned-not-compared 0 :module-info false
+   :jar-classes 207 :source-files 139 :source-files-left-out 5
+   :counts {:equal 188 :equal-casts 1 :left-out 5 :switch-map 13}
+   :loaded 54 :loaded-equal 51 :loaded-by-kind {:equal 51 :switch-map 3}
+   :equal-casts [{:class "org.jdom2.xpath.util.AbstractXPathCompiled"}]
+   :left-out [{:class "org.jdom2.xpath.jaxen.JDOM2Navigator" :why "cannot access DefaultNavigator"}
+    {:class "org.jdom2.xpath.jaxen.JDOMCoreNavigator" :why "package org.jaxen does not exist"}
+    {:class "org.jdom2.xpath.jaxen.JDOMNavigator" :why "package org.jaxen does not exist"}
+    {:class "org.jdom2.xpath.jaxen.JDOMXPath" :why "package org.jaxen does not exist"}
+    {:class "org.jdom2.xpath.jaxen.JaxenCompiled" :why "package org.jaxen does not exist"}]
+   :control {:class "org.jdom2.Attribute" :literal "\"attribute\"" :changed-to "\"attribute#gx\"" :fails true}}
+  {:coord "org.bouncycastle:bcprov-jdk18on:1.86" :plans ["g2 bc" "g4"] :patched true
+   :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 5757} :versioned-not-compared 112 :module-info false
+   :jar-classes 5757 :source-files 3074 :source-files-left-out 0
+   :counts {:equal 5754 :package-info 127 :switch-map 3}
+   :loaded 702 :loaded-equal 702 :loaded-by-kind {:equal 702}
+   :control {:class "org.bouncycastle.asn1.ASN1BMPString" :literal "\"encoding error in getInstance: \"" :changed-to "\"encoding error in getInstance: #gx\"" :fails true}}
+  {:coord "org.bouncycastle:bcutil-jdk18on:1.86" :plans ["g2 bc"] :patched true
+   :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 648} :versioned-not-compared 1 :module-info false
+   :jar-classes 648 :source-files 590 :source-files-left-out 0
+   :counts {:equal 646 :package-info 47 :switch-map 2}
+   :loaded 12 :loaded-equal 12 :loaded-by-kind {:equal 12}
+   :control {:class "org.bouncycastle.asn1.bsi.BSIObjectIdentifiers" :literal "\"0.4.0.127.0.7\"" :changed-to "\"0.4.0.127.0.7#gx\"" :fails true}}
+  {:coord "org.bouncycastle:bcpkix-jdk18on:1.86" :plans ["g2 bc" "g4"] :patched true
+   :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 1049} :versioned-not-compared 1 :module-info false
+   :jar-classes 1049 :source-files 836 :source-files-left-out 0
+   :counts {:equal 1049 :package-info 61}
+   :loaded 39 :loaded-equal 39 :loaded-by-kind {:equal 39}
+   :control {:class "org.bouncycastle.cert.X509CertificateHolder" :literal "\"malformed data: \"" :changed-to "\"malformed data: #gx\"" :fails true}}
+  {:coord "com.google.code.gson:gson:2.13.2" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 203} :versioned-not-compared 1 :module-info false
+   :jar-classes 203 :source-files 84 :source-files-left-out 0
+   :counts {:equal 198 :switch-map 5}
+   :loaded 142 :loaded-equal 142 :loaded-by-kind {:equal 142}
+   :control {:class "com.google.gson.FormattingStyle" :literal "\"newline == null\"" :changed-to "\"newline == null#gx\"" :fails true}}
+  {:coord "org.ow2.asm:asm:9.7.1" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 38} :versioned-not-compared 0 :module-info true
+   :jar-classes 38 :source-files 35 :source-files-left-out 0
+   :counts {:differs 3 :equal 35}
+   :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
+   :differs [{:class "org.objectweb.asm.ClassReader"}
+    {:class "org.objectweb.asm.Constants"}
+    {:class "org.objectweb.asm.Handle"}]
+   :control {:class "org.objectweb.asm.AnnotationVisitor" :literal "\"Unsupported api \"" :changed-to "\"Unsupported api #gx\"" :fails true}}
+  {:coord "org.ow2.asm:asm-tree:9.7.1" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 38} :versioned-not-compared 0 :module-info true
+   :jar-classes 38 :source-files 36 :source-files-left-out 0
+   :counts {:equal 38}
+   :loaded 5 :loaded-equal 5 :loaded-by-kind {:equal 5}
+   :control {:class "org.objectweb.asm.tree.AbstractInsnNode" :literal "0" :changed-to "1" :fails true}}
+  {:coord "org.ow2.asm:asm-analysis:9.7.1" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 14} :versioned-not-compared 0 :module-info true
+   :jar-classes 14 :source-files 13 :source-files-left-out 0
+   :counts {:equal 14}
+   :loaded 2 :loaded-equal 2 :loaded-by-kind {:equal 2}
+   :control {:class "org.objectweb.asm.tree.analysis.Analyzer" :literal "\"Error at instruction 0: \"" :changed-to "\"Error at instruction 0: #gx\"" :fails true}}
+  {:coord "org.ow2.asm:asm-util:9.7.1" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 26} :versioned-not-compared 0 :module-info true
+   :jar-classes 26 :source-files 20 :source-files-left-out 0
+   :counts {:differs 2 :equal 24}
+   :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
+   :differs [{:class "org.objectweb.asm.util.CheckClassAdapter"}
+    {:class "org.objectweb.asm.util.Printer"}]
+   :control {:class "org.objectweb.asm.util.CheckFrameAnalyzer" :literal "\"JSR instructions are unsupported\"" :changed-to "\"JSR instructions are unsupported#gx\"" :fails true}}
+  {:coord "biz.aQute.bnd:biz.aQute.bnd.util:7.0.0" :plans ["g4"]
+   :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {61 200} :versioned-not-compared 0 :module-info false
+   :jar-classes 200 :source-files 132 :source-files-left-out 0
+   :counts {:equal 199 :switch-map 1}
+   :loaded 3 :loaded-equal 3 :loaded-by-kind {:equal 3}
+   :control {:class "aQute.lib.io.ByteBufferInputStream" :literal "\" lim=\"" :changed-to "\" lim=#gx\"" :fails true}}
+  {:coord "biz.aQute.bnd:biz.aQute.bndlib:7.0.0" :plans ["g4"]
+   :release 17 :debug "-g" :encoding "UTF-8" :javac-rounds 3 :class-versions {61 1001} :versioned-not-compared 0 :module-info false
+   :jar-classes 1001 :source-files 655 :source-files-left-out 36
+   :counts {:differs 1 :equal 907 :left-out 76 :package-info 3 :switch-map 17}
+   :loaded 29 :loaded-equal 28 :loaded-by-kind {:equal 28 :left-out 1}
+   :differs [{:class "aQute.bnd.osgi.PluginsContainer$AbstractPlugin"}]
+   :left-out [{:class "aQute.bnd.annotation.service.ServiceCapability" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.annotation.spi.ServiceConsumer" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.annotation.spi.ServiceProvider" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.build.Project" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.Project$RefreshData" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.Project$RepoFilter" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher$1" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher$2" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher$LiveCoding" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher$NotificationListener" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.ProjectLauncher$NotificationType" :why "package aQute.lib.startlevel does not exist"}
+    {:class "aQute.bnd.build.Workspace" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.Workspace$CachedFileRepo" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.Workspace$ResourceRepositoryStrategy" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.Workspace$WorkspaceData" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.WorkspaceClassIndex" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.build.WorkspaceRepositoryDynamic" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.component.DSAnnotations" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.component.DSAnnotations$Options" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.component.DSAnnotations$Options$1" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.component.DSAnnotations$VersionSettings" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.component.annotations.RequireServiceComponentRuntime" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.differ.XmlRepoDiffer" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.differ.XmlRepoDiffer$ComparatorKeyAttributeFinder" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.differ.XmlRepoDiffer$FilterVisitor" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.header.OSGiHeader" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.bnd.http.HttpClient" :why "cannot access Function"}
+    {:class "aQute.bnd.http.HttpClient$1" :why "cannot access Function"}
+    {:class "aQute.bnd.http.HttpClient$HttpConnection" :why "cannot access Function"}
+    {:class "aQute.bnd.http.HttpClient$HttpConnection$1" :why "cannot access Function"}
+    {:class "aQute.bnd.http.HttpClient$HttpConnection$2" :why "cannot access Function"}
+    {:class "aQute.bnd.metatype.annotations.ObjectClassDefinition" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.metatype.annotations.RequireMetaTypeExtender" :why "package org.osgi.namespace.extender does not exist"}
+    {:class "aQute.bnd.metatype.annotations.RequireMetaTypeImplementation" :why "package org.osgi.namespace.implementation does not exist"}
+    {:class "aQute.bnd.obr.OBRFragment" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.Builder" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.bnd.osgi.Contracts" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.Contracts$Contract" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$FindReferencedServices" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$Parameter" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$Parameter$1" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$Parameter$2" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$Parameter$3" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.PermissionGenerator$Parameter$4" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.Verifier" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.bnd.osgi.Verifier$ActivatorErrorType" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.bnd.osgi.Verifier$BundleActivatorError" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.bnd.osgi.repository.AbstractIndexingRepository" :why "findProviders(Collection<? extends Requirement>) in AbstractIndexingRepository cannot override findProviders(RequirementExpression) in BaseRepository"}
+    {:class "aQute.bnd.osgi.repository.AggregateRepository" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.AugmentRepository" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.AugmentRepository$Augment" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BaseRepository" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BaseRepository$1" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BaseRepository$2" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BridgeRepository" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BridgeRepository$InfoCapability" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.BridgeRepository$ResourceInfo" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.ResourcesRepository" :why "findProviders(Collection<? extends Requirement>) in ResourcesRepository cannot override findProviders(RequirementExpression) in BaseRepository"}
+    {:class "aQute.bnd.osgi.repository.XMLResourceGenerator" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.repository.XMLResourceParser" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.resource.CapReqBuilder" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceBuilder" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceBuilder$SafeResourceBuilder" :why "package org.osgi.namespace.service does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceImpl" :why "package org.osgi.service.repository does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceUtils" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceUtils$BundleCap" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceUtils$ContentCapability" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceUtils$IdentityCapability" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.osgi.resource.ResourceUtils$IdentityCapability$Type" :why "package org.osgi.namespace.contract does not exist"}
+    {:class "aQute.bnd.util.repository.DownloadListenerPromise" :why "cannot access Consumer"}
+    {:class "aQute.bnd.version.Version" :loaded true :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.libg.qtokens.QuotedTokenizer" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.libg.qtokens.QuotedTokenizer$TokenIterator" :why "package aQute.lib.regex does not exist"}
+    {:class "aQute.libg.qtokens.QuotedTokenizer$TokenSpliterator" :why "package aQute.lib.regex does not exist"}]
+   :control {:class "aQute.bnd.classindex.ClassIndexerAnalyzer" :literal "\"-x-classindex\"" :changed-to "\"-x-classindex#gx\"" :fails true}}
+  {:coord "org.apache.felix:org.apache.felix.framework:7.0.5" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {50 71 52 321} :versioned-not-compared 0 :module-info true
+   :jar-classes 392 :source-files 204 :source-files-left-out 0
+   :counts {:equal 308 :equal-casts 12 :not-in-sources-jar 70 :switch-map 2}
+   :loaded 7 :loaded-equal 6 :loaded-by-kind {:equal 6 :equal-casts 1}
+   :equal-casts [{:class "org.apache.felix.framework.BundleContextImpl"}
+    {:class "org.apache.felix.framework.BundleRevisionDependencies"}
+    {:class "org.apache.felix.framework.BundleWiringImpl"}
+    {:class "org.apache.felix.framework.DTOFactory"}
+    {:class "org.apache.felix.framework.EventDispatcher"}
+    {:class "org.apache.felix.framework.Felix"}
+    {:class "org.apache.felix.framework.StatefulResolver"}
+    {:class "org.apache.felix.framework.capabilityset.CapabilitySet"}
+    {:class "org.apache.felix.framework.util.manifestparser.ManifestParser"}
+    {:class "org.apache.felix.framework.util.manifestparser.NativeLibraryClause"}
+    {:class "org.osgi.framework.FrameworkUtil" :loaded true}
+    {:class "org.osgi.util.tracker.ServiceTracker"}]
+   :not-in-sources-jar-sample ["org.apache.felix.resolver.Activator" "org.apache.felix.resolver.Candidates" "org.apache.felix.resolver.Candidates$1" "org.apache.felix.resolver.Candidates$DynamicImportFailed" "org.apache.felix.resolver.Candidates$FragmentNotSelectedError" "org.apache.felix.resolver.Candidates$MissingRequirementError" "org.apache.felix.resolver.Candidates$PopulateResult" "org.apache.felix.resolver.Logger" "org.apache.felix.resolver.ResolutionError" "org.apache.felix.resolver.ResolverImpl" "org.apache.felix.resolver.ResolverImpl$1" "org.apache.felix.resolver.ResolverImpl$1Computer" "org.apache.felix.resolver.ResolverImpl$2" "org.apache.felix.resolver.ResolverImpl$3" "org.apache.felix.resolver.ResolverImpl$4" "org.apache.felix.resolver.ResolverImpl$5" "org.apache.felix.resolver.ResolverImpl$6" "org.apache.felix.resolver.ResolverImpl$7" "org.apache.felix.resolver.ResolverImpl$Blame" "org.apache.felix.resolver.ResolverImpl$DumbExecutor"]
+   :control {:class "org.osgi.framework.InvalidSyntaxException" :literal "\": \"" :changed-to "\": #gx\"" :fails true}}
+  {:coord "com.formdev:flatlaf:3.5.4" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {52 329} :versioned-not-compared 5 :module-info true
+   :jar-classes 329 :source-files 175 :source-files-left-out 0
+   :counts {:differs 2 :equal 326 :switch-map 1}
+   :loaded 4 :loaded-equal 4 :loaded-by-kind {:equal 4}
+   :differs [{:class "com.formdev.flatlaf.SubMenuUsabilityHelper$SubMenuEventQueue"}
+    {:class "com.formdev.flatlaf.ui.FlatInternalFrameUI"}]
+   :control {:class "com.formdev.flatlaf.UIDefaultsLoader" :literal "\"FlatLaf.internal.variables\"" :changed-to "\"FlatLaf.internal.variables#gx\"" :fails true}}
+  {:coord "javax.help:javahelp:2.0.05" :plans ["g4"]
+   :release 8 :debug "-g:source,lines" :encoding "UTF-8" :javac-rounds 2 :class-versions {46 327} :versioned-not-compared 0 :module-info false
+   :jar-classes 327 :source-files 123 :source-files-left-out 11
+   :counts {:equal 183 :left-out 11 :not-in-sources-jar 133}
+   :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
+   :not-in-sources-jar-sample ["com.sun.java.help.impl.CustomKit" "com.sun.java.help.impl.CustomKit$CustomDocument" "com.sun.java.help.impl.CustomKit$CustomDocument$CustomReader" "com.sun.java.help.impl.CustomKit$CustomDocument$CustomReader$ObjectAction1" "com.sun.java.help.impl.CustomKit$CustomFactory" "com.sun.java.help.impl.CustomKit$MouseHandler" "com.sun.java.help.impl.CustomKit$ObjectView1" "com.sun.java.help.impl.DocPConst" "com.sun.java.help.impl.DocumentParser" "com.sun.java.help.impl.HeaderParser" "com.sun.java.help.impl.JHelpPrintHandler" "com.sun.java.help.impl.JHelpPrintHandler$EmptyPrintable" "com.sun.java.help.impl.JHelpPrintHandler$JHEditorPane" "com.sun.java.help.impl.JHelpPrintHandler$JHFrame" "com.sun.java.help.impl.JHelpPrintHandler$JHPageable" "com.sun.java.help.impl.JHelpPrintHandler$JHPrintable" "com.sun.java.help.impl.JHelpPrintHandler$PageSetupThread" "com.sun.java.help.impl.JHelpPrintHandler$PageTransform" "com.sun.java.help.impl.JHelpPrintHandler$PrintThread" "com.sun.java.help.impl.JHelpPrintHandler1_2"]
+   :left-out [{:class "javax.help.ServletHelpBroker" :why "package javax.servlet.http does not exist"}
+    {:class "javax.help.plaf.basic.BasicNativeContentViewerUI" :why "package org.jdesktop.jdic.browser does not exist"}
+    {:class "javax.help.tagext.IndexItemTEI" :why "cannot find symbol"}
+    {:class "javax.help.tagext.IndexItemTag" :why "cannot find symbol"}
+    {:class "javax.help.tagext.NavigatorsTEI" :why "cannot find symbol"}
+    {:class "javax.help.tagext.NavigatorsTag" :why "package javax.servlet does not exist"}
+    {:class "javax.help.tagext.SearchTOCItemTEI" :why "cannot find symbol"}
+    {:class "javax.help.tagext.SearchTOCItemTag" :why "cannot find symbol"}
+    {:class "javax.help.tagext.TOCItemTEI" :why "cannot find symbol"}
+    {:class "javax.help.tagext.TOCItemTag" :why "cannot find symbol"}
+    {:class "javax.help.tagext.ValidateTag" :why "package javax.servlet does not exist"}]
+   :control {:class "com.sun.java.help.impl.JHSecondaryViewer" :literal "\"javax.help.Popup\"" :changed-to "\"javax.help.Popup#gx\"" :fails true}}
+  {:coord "org.jgrapht:jgrapht-core:1.5.1" :plans ["g4"]
+   :release 11 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {55 644} :versioned-not-compared 0 :module-info true
+   :jar-classes 644 :source-files 449 :source-files-left-out 0
+   :counts {:equal 641 :package-info 41 :switch-map 3}
+   :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
+   :control {:class "org.jgrapht.GraphTests" :literal "\"Graph cannot be null\"" :changed-to "\"Graph cannot be null#gx\"" :fails true}}
+  {:coord "org.slf4j:slf4j-api:1.7.25" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 34} :versioned-not-compared 0 :module-info false
+   :jar-classes 34 :source-files 32 :source-files-left-out 0
+   :counts {:absent-from-jar 3 :equal 34}
+   :loaded 11 :loaded-equal 11 :loaded-by-kind {:equal 11}
+   :absent-from-jar [{:class "org.slf4j.impl.StaticLoggerBinder"}
+    {:class "org.slf4j.impl.StaticMDCBinder"}
+    {:class "org.slf4j.impl.StaticMarkerBinder"}]
+   :control {:class "org.slf4j.Logger" :literal "\"ROOT\"" :changed-to "\"ROOT#gx\"" :fails true}}
+  {:coord "org.slf4j:slf4j-nop:1.7.25" :plans ["g4"]
+   :release 8 :debug "-g" :encoding "UTF-8" :javac-rounds 1 :class-versions {49 3} :versioned-not-compared 0 :module-info false
+   :jar-classes 3 :source-files 3 :source-files-left-out 0
+   :counts {:equal 3}
+   :loaded 1 :loaded-equal 1 :loaded-by-kind {:equal 1}
+   :control {:class "org.slf4j.impl.StaticLoggerBinder" :literal "\"1.6.99\"" :changed-to "\"1.6.99#gx\"" :fails true}}]}

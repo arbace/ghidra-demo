@@ -1,0 +1,94 @@
+;; G3's tests (plan/G3.md §1 (tests), §8 step 6): SoftwareModeling's 23 test classes that load a language (G2's census :g3,
+;; 187 @Test lines; plan/tests-g3.classes), G3's second program. What it takes of G3's program and adds to it, which
+;; bin/test-g3 plan merges (bin/lib/g3.py tests-merge): plan/softwaremodeling.edn with plan/g3.edn's additions (msv and its
+;; companions, commons-io and jdom2 as modules of sources, java.xml as :jdk-extra, :resource-shadow, the ten Ghidra modules'
+;; :location in release mode's jars), then this file's. Data only; nothing here is built by day.
+;;
+;; - :drop-modules: the launcher (G3's first program) is not this program's.
+;; - :main-class: bin/ref-g3.d/junit/RefJUnitG3, the reference's own listener (G1's RefJUnit, and a last line naming the modules
+;;   the Application found, as G2's RefJUnitG2): RefJUnitG3 OUT CLASS, one EDN line a method into OUT; one run a class
+;;   (Gradle's forkEvery = 1).
+;; - :slas: the .sla files the private tree takes from G1's reference (REF_G1_WORK's sleigh/run1), each checked against
+;;   ref/sla-jdk26.edn as bin/run-g3 tree checks x86-64.sla and AARCH64.sla: one a language the classes name (census/g3.edn's
+;;   :tests :by-class; PaRiscAssemblyTest's pa-risc:BE:32:default, which the census does not resolve, by its getLanguageID;
+;;   SleighLanguageVolatilityTest's avr8:LE:16:atmega256Test is avr8:LE:16:atmega256 renamed in a temporary .ldefs, the same
+;;   avr8eind.sla), resolved through the tree's .ldefs (slafile=). 17 files of G1's 150, none of GJ2's two (ARM8_le, ARM8m_le):
+;;   no language is compiled for the runs (SleighLanguageProviderTest's testSlaThunderingHerds makes x86.sla stale on purpose
+;;   and has its child processes compile it again, in the run's private tree).
+;; - release mode, as G3's program (plan/G3.md §5's rule; §4's release control): the Ghidra modules' class-path entries are
+;;   their jars MODULE/lib/MODULE.jar in the private tree (plan/g3.edn's :locations, kept). On the JDK (bin/ref-g3 junit)
+;;   those jars exist, made from G1's reference classes, so SystemUtilities sees a jar: class resource as Arbace's
+;;   jar:file:$tree/.../MODULE.jar!/p/C.class answers it; on Arbace they need not exist (bin/test-g3 classpath does not make
+;;   them: nothing opens them). GhidraTestApplicationLayout's ClasspathFilter takes a module for each java.class.path entry
+;;   inside one (ModuleUtilities.getModule walks up to Module.manifest, existing or not), and every Processors module
+;;   (getDependentModulePatterns): the same modules on both sides, RefJUnitG3's last line judged. The application root is
+;;   found from the first existing entry (ApplicationUtilities.findPrimaryApplicationRootDir): the test sets' directories, in
+;;   the tree on both sides (the helpers' directory, first on the JDK's path, is outside it).
+;; - :properties: bin/ref-g3 junit's -D options (G2's, machine.name ref-g3; refjunit.trace the Go run's alone: the failure
+;;   stacks on stderr, not judged), absolute: bin/test-g3 plan writes $tmp as WORK/junit-tmp (the run's working directory),
+;;   $tree as the private tree WORK/junit-tree/TOP (bin/test-g3 classpath). java.class.path is the tree's part of the JDK's
+;;   class path, in its order: the integrationTest (src/test.slow) and test sets' Gradle directories, SoftwareModeling's test
+;;   resources, then the ten modules' jars in the closure's order (bin/ref-g1's cp_runtime); the JDK's adds the helpers
+;;   first and the library jars after.
+;; - :replace: Generic's binary junit and hamcrest jars out (its compileOnly class path), JUnit a module of sources (A10), as
+;;   G1's plan/tests-g1.edn. hamcrest 2.2 is left out as G1 leaves it: no class of the 23, of their bases or of Generic's main
+;;   sources names a hamcrest type (no assertThat, no org.hamcrest import); the JDK's path has it first, as Gradle's.
+;; - :add-modules: hamcrest-core 1.3 and JUnit 4.13.2 with Arbace's two variants (test/programs/junit4/patches/), as G1's and
+;;   G2's; SoftwareModeling's test and test.slow sets with the test resources, as G1's (job 4: 377 of 377 built and passing);
+;;   the listener (G1's RefJUnit and RefJUnitG3).
+;; - :locations: the two test sets' class-path entries at the Gradle directories java.class.path names (G2's rule for its test
+;;   sets), so their classes' class-file URLs name them as on the JDK.
+{:name "junitg3"
+ :main-class RefJUnitG3
+ :classes "tests-g3.classes"
+ :drop-modules ["launcher"]
+ :slas ["Ghidra/Processors/68000/data/languages/68040.sla"
+        "Ghidra/Processors/AARCH64/data/languages/AARCH64BE.sla"
+        "Ghidra/Processors/ARM/data/languages/ARM7_be.sla"
+        "Ghidra/Processors/ARM/data/languages/ARM7_le.sla"
+        "Ghidra/Processors/Atmel/data/languages/avr32a.sla"
+        "Ghidra/Processors/Atmel/data/languages/avr8eind.sla"
+        "Ghidra/Processors/MIPS/data/languages/mips32R6be.sla"
+        "Ghidra/Processors/MIPS/data/languages/mips32be.sla"
+        "Ghidra/Processors/PA-RISC/data/languages/pa-risc32be.sla"
+        "Ghidra/Processors/PIC/data/languages/dsPIC30F.sla"
+        "Ghidra/Processors/PowerPC/data/languages/ppc_64_be.sla"
+        "Ghidra/Processors/PowerPC/data/languages/ppc_64_isa_altivec_vle_be.sla"
+        "Ghidra/Processors/Sparc/data/languages/SparcV9_32.sla"
+        "Ghidra/Processors/TI_MSP430/data/languages/TI_MSP430X.sla"
+        "Ghidra/Processors/Toy/data/languages/toy64_be.sla"
+        "Ghidra/Processors/x86/data/languages/x86-64.sla"
+        "Ghidra/Processors/x86/data/languages/x86.sla"]
+ :properties {"java.class.path" "$tree/Ghidra/Framework/SoftwareModeling/build/classes/java/integrationTest:$tree/Ghidra/Framework/SoftwareModeling/build/classes/java/test:$tree/Ghidra/Framework/SoftwareModeling/src/test/resources:$tree/Ghidra/Framework/Utility/lib/Utility.jar:$tree/Ghidra/Framework/Generic/lib/Generic.jar:$tree/Ghidra/Framework/DB/lib/DB.jar:$tree/Ghidra/Framework/Gui/lib/Gui.jar:$tree/Ghidra/Framework/Help/lib/Help.jar:$tree/Ghidra/Framework/Docking/lib/Docking.jar:$tree/Ghidra/Framework/FileSystem/lib/FileSystem.jar:$tree/Ghidra/Framework/Project/lib/Project.jar:$tree/Ghidra/Framework/Graph/lib/Graph.jar:$tree/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar"
+              "log4j.configurationFile" "$tree/Ghidra/Framework/Generic/src/main/resources/generic.log4jtest.xml"
+              "ghidra.test.property.batch.mode" "true"
+              "ghidra.test.property.parallel.mode" "false"
+              "ghidra.test.property.output.dir" "$tmp/out"
+              "ghidra.test.property.report.dir" "$tmp/report"
+              "SystemUtilities.isTesting" "true"
+              "machine.name" "ref-g3"
+              "java.io.tmpdir" "$tmp"
+              "user.home" "$tmp/home"
+              "user.data.dir" "$tmp/home/.ghidra/.ghidra-ref-g3-Test"
+              "cpu.core.override" "8"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"
+              "jdk.serialFilterFactory" "ghidra.framework.remote.GhidraSerialFilterFactory"
+              "refjunit.trace" "true"}
+ :replace {"Generic" {:remove-artifacts ["junit:junit:4.13.2" "org.hamcrest:hamcrest-core:1.3" "org.hamcrest:hamcrest:2.2"]
+                      :add-deps ["junit"]}}
+ :add-modules
+ [{:name "hamcrest-core" :artifact "org.hamcrest:hamcrest-core:1.3"
+   :patches ["$arbace/test/programs/junit4/patches/hamcrest-core-1.3-javac.patch"]}
+  {:name "junit" :artifact "junit:junit:4.13.2" :deps ["hamcrest-core"]
+   :patches ["$arbace/test/programs/junit4/patches/junit-4.13.2-jdk18.patch"]}
+  {:name "SoftwareModeling.test" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test/java"]
+   :resources ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test/resources"]
+   :deps ["SoftwareModeling" "junit"]}
+  {:name "SoftwareModeling.test-slow" :src ["$ghidra/Ghidra/Framework/SoftwareModeling/src/test.slow/java"]
+   :deps ["SoftwareModeling.test"]}
+  {:name "refjunit" :src ["$repo/bin/ref-g1.d/junit" "$repo/bin/ref-g3.d/junit"] :deps ["junit" "log4j-api" "Generic"]}]
+ :locations {"SoftwareModeling.test" "$tree/Ghidra/Framework/SoftwareModeling/build/classes/java/test"
+             "SoftwareModeling.test-slow" "$tree/Ghidra/Framework/SoftwareModeling/build/classes/java/integrationTest"}}

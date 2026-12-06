@@ -1,0 +1,150 @@
+#!/bin/bash
+# bin/run-g3 STEP...: G3's run (plan/G3.md §5): the launcher (launcher/src/ArbaceSleighExport.java) built by Arbace with
+# SoftwareModeling's slice into a Go executable and run over G3's corpus (pin/g3-corpus.edn), each export judged against the
+# JDK's (ref/disasm-jdk26.edn). Written with G3's plan, not run yet: build is a night slot the main session schedules. STEPs:
+#   plan      WORK/program/program.edn: plan/softwaremodeling.edn with plan/g3.edn's additions merged (the launcher's
+#             :main-class and :properties, msv a module of sources, the launcher's module, java.xml as :jdk-extra, the Ghidra
+#             modules' :location, $tree as WORK/tree/TOP: the tree step's), :name sleighexport (bin/lib/g3.py plan-merge). Light
+#   build     Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
+#             executable WORK/sleighexport and j2g's report beside it. Heavy (one whole-program j2g, as G1's SleighCompile and
+#             G2's junitg2, about 20+ GiB): night, scheduled by the main session
+#   tree      the private Ghidra tree the runs see, WORK/tree, made as bin/ref-g3 tree makes the reference's (the pinned tree,
+#             x86-64.sla and AARCH64.sla from G1's reference, each against ref/sla-jdk26.edn): plan/g3.edn's java.class.path
+#             names its SoftwareModeling resources relative to the working directory WORK/tmp-ARCH
+#   run       the executable once a language, as bin/ref-g3 runs the JDK (x86:LE:64:default over the corpus's amd64 files,
+#             AARCH64:LE:64:v8A over arm64's), the corpus checked against its pin first (bin/g3-corpus --check), each process
+#             started only while MemAvailable >= RUN_G3_MIN_GIB (8): WORK/out/ARCH/NAME.export, then results/disasm-go.edn
+#             (each file's export SHA-256 and counts, the run's wall and peak RSS a language)
+#   judge     WORK/out against ref/disasm-jdk26.edn file by file (bin/lib/g3.py judge: :pass when the export's SHA-256 is the
+#             JDK's, else the first differing line against the reference's exports when REF_G3_WORK's run1 is present; a
+#             non-pass passes only in a class of results/disasm-classes.edn), then the controls: crossed pairs (each export held
+#             to the next file's digest must fail) and the tampered reference (one row's digest changed must fail)
+#   judge-ref the judge and its controls over the JDK's own second run (REF_G3_WORK's run2): the driver's check without a
+#             build (every file :pass, both controls failing)
+# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
+# work/g1/antlr/gen), RUN_G3_WORK (default the store's work/run-g3), REF_G3_WORK (default the store's work/g3/ref), G3_CORPUS.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+src=$ARBACE_GHIDRA_STORE/src/$top
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+W1=${REF_G1_WORK:-$ARBACE_GHIDRA_STORE/work/g1}
+refwork=${REF_G3_WORK:-$ARBACE_GHIDRA_STORE/work/g3/ref}
+corpus=${G3_CORPUS:-$ARBACE_GHIDRA_STORE/work/g3/corpus}
+work=${RUN_G3_WORK:-$ARBACE_GHIDRA_STORE/work/run-g3}
+min_gib=${RUN_G3_MIN_GIB:-8}
+mkdir -p "$work"; work=$(cd "$work" && pwd)
+exe=$work/sleighexport
+ref=$repo/ref
+py() { python3 -I "$repo/bin/lib/g3.py" "$@"; }
+log() { echo "run-g3: $*" >&2; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+lang_of() { case $1 in amd64) echo "x86:LE:64:default" ;; arm64) echo "AARCH64:LE:64:v8A" ;; esac; }
+sla_of() { case $1 in amd64) echo "Ghidra/Processors/x86/data/languages/x86-64.sla" ;; arm64) echo "Ghidra/Processors/AARCH64/data/languages/AARCH64.sla" ;; esac; }
+corpus_files() {
+  awk -F'\t' -v a="$1" -v c="$corpus" '$1 == a { print c "/" a "/" $2 "/" $3 ($2 == "obj" ? ".o" : "") }' "$corpus/manifest.tsv"
+}
+
+step_plan() {
+  mkdir -p "$work/program"
+  py plan-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$work/program/program.edn" "$work/tree/$top" "$work/tmp" >&2
+}
+
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+
+step_build() {
+  [ -f "$work/program/program.edn" ] || step_plan
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }
+  [ -d "$antlr/ghidra/sleigh/grammar" ] || { log "no ANTLR output $antlr (G1_ANTLR)"; return 1; }
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/sleighexport/amd64/sleighexport" "$exe"
+  git -C "$arbace" rev-parse HEAD > "$work/sleighexport.arbace"
+  local r=$arbace/target/arbace-go/programs/sleighexport/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s"
+}
+
+step_tree() {
+  local d=$work/tree a s rel want
+  [ -d "$src/Ghidra" ] || { log "no pinned tree at $src (bin/fetch-ghidra)"; return 1; }
+  rm -rf "$d"; mkdir -p "$d"; cp -a "$src" "$d/"
+  for a in amd64 arm64; do
+    rel=$(sla_of $a); s=$W1/sleigh/run1/ghidra/$rel
+    want=$(grep -o "{:spec \"${rel%.sla}.slaspec\" [^}]*" "$ref/sla-jdk26.edn" | sed -n 's/.*:sha256 "\([0-9a-f]*\)".*/\1/p')
+    [ -f "$s" ] && [ "$(sha "$s")" = "$want" ] || { log "$s is not ref/sla-jdk26.edn's ($want)"; return 1; }
+    cp "$s" "$d/$top/$rel"
+  done
+  log "tree: $d"
+}
+
+step_run() {
+  [ -x "$exe" ] || { log "no executable $exe (run-g3 build)"; return 1; }
+  "$repo/bin/g3-corpus" --check >&2
+  step_tree
+  local a files t0
+  rm -rf "$work/out"; mkdir -p "$work/out"
+  for a in amd64 arm64; do
+    mapfile -t files < <(corpus_files $a)
+    # the program's user.home and java.io.tmpdir are $work/tmp/home and $work/tmp (plan/g3.edn's $run): made afresh a language
+    rm -rf "$work/tmp" "$work/tmp-$a"; mkdir -p "$work/tmp/home" "$work/out/$a"
+    wait_mem; t0=$SECONDS
+    (cd "$work/tmp" && /usr/bin/time -v -o "$work/out/$a.time" "$exe" "$(lang_of $a)" "$work/out/$a" "${files[@]}") \
+      > "$work/out/$a.stdout" 2> "$work/out/$a.stderr" || log "run: $a exited non-zero ($work/out/$a.stderr)"
+    echo $((SECONDS - t0)) > "$work/out/$a.wall-s"
+  done
+  mkdir -p "$repo/results"
+  {
+    echo ";; G3's run on the Go build (plan/G3.md §5): bin/run-g3 run, the launcher built by Arbace, one process a language over"
+    echo ";; G3's corpus (pin/g3-corpus.edn). One map a file, as ref/disasm-jdk26.edn's. Judged by bin/run-g3 judge."
+    echo "{:step :disasm-go"
+    # the Arbace that built the executable (build's record), else the run's checkout
+    echo " :arbace \"$(cat "$work/sleighexport.arbace" 2>/dev/null || git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha "$exe")\""
+    for a in amd64 arm64; do
+      printf ' :%s {:language "%s" :wall-s %s :max-rss-kib %s}\n' "$a" "$(lang_of $a)" "$(cat "$work/out/$a.wall-s")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$work/out/$a.time")"
+    done
+    echo " :files"
+    echo " ["
+    for a in amd64 arm64; do
+      for f in "$work/out/$a"/*.export; do
+        printf '  {:file "%s/%s" :export-sha256 "%s" :export-bytes %s %s}\n' "$a" "$(basename "$f" .export)" "$(sha "$f")" \
+          "$(stat -c %s "$f")" "$(grep -o ':instructions [0-9]* :bad [0-9]* :pcode-ops [0-9]* :refs [0-9]* :flow-refs [0-9]*' "$f" | tail -1)"
+      done
+    done
+    echo " ]}"
+  } > "$repo/results/disasm-go.edn"
+  log "run: results/disasm-go.edn"
+}
+
+judge_dir() { # judge_dir RESULTS-DIR
+  local rc=0
+  py judge "$ref/disasm-jdk26.edn" "$1" "$refwork/run1" --classes "$repo/results/disasm-classes.edn" || rc=1
+  py control-crossed "$ref/disasm-jdk26.edn" "$1" || rc=1
+  py control-tampered "$ref/disasm-jdk26.edn" "$1" || rc=1
+  return $rc
+}
+step_judge() { [ -d "$work/out" ] || { log "no $work/out (run-g3 run)"; return 1; }; judge_dir "$work/out"; }
+step_judge_ref() { [ -d "$refwork/run2" ] || { log "no $refwork/run2 (bin/ref-g3 controls)"; return 1; }; judge_dir "$refwork/run2"; }
+
+for s in "$@"; do
+  case $s in
+    plan) step_plan ;; build) step_build ;; tree) step_tree ;; run) step_run ;; judge) step_judge ;; judge-ref) step_judge_ref ;;
+    *) usage ;;
+  esac
+done

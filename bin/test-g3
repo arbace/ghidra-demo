@@ -1,0 +1,158 @@
+#!/bin/bash
+# bin/test-g3 STEP...: G3's tests, its second program (plan/G3.md §1 (tests), §8 step 6): SoftwareModeling's 23 test classes that
+# load a language (plan/tests-g3.classes, G2's census :g3, 187 @Test lines) built by Arbace on G3's plan with JUnit 4.13.2 from
+# its sources and run on the Go build, each method judged by its own JUnit verdict against the JDK's run
+# (ref/junit-g3-jdk26.edn: bin/ref-g3 junit). Modelled on repo-g2's bin/test-g2. STEPs:
+#   plan       WORK/program/program.edn: plan/softwaremodeling.edn with plan/g3.edn's additions, then plan/tests-g3.edn's (the
+#              launcher dropped, :name junitg3, :main-class RefJUnitG3, :properties with $tree WORK/junit-tree/TOP and $tmp
+#              WORK/junit-tmp, Generic's junit and hamcrest jars out, JUnit, the test sets and the listener added, the test
+#              sets' :location): bin/lib/g3.py tests-merge; then, when Arbace's bin/java-project is there (ARBACE), its plan
+#              resolves the program (TEST_G3_RESOLVE=0: not). Light
+#   classpath  WORK/junit-tree, the private copy of Ghidra's tree (bin/lib/tests-g3.bash: plan/tests-g3.edn's 17 .sla files from
+#              G1's reference, REF_G1_WORK's sleigh/run1, each checked against ref/sla-jdk26.edn; the test sets' Gradle
+#              directories that java.class.path names, empty: the classes are the program's; the modules' jars are not made,
+#              nothing on Arbace opens them). The pinned tree is never written. Light
+#   build      Arbace's bin/arbace-go --build-program over the plan: the executable WORK/junitg3. Heavy (one whole-program
+#              j2g, G3's program and SoftwareModeling's test sets, about 26 GiB; go build about 18): the night's, scheduled by
+#              the main session (Arbace's .tmp/runs/g3-tests-night.sh)
+#   run        each class in its own process, as bin/ref-g3 junit: classpath first, the working directory WORK/junit-tmp,
+#              RefJUnitG3 OUT CLASS, each started only while MemAvailable >= TEST_G3_MIN_GIB (8): results/junit-g3-go.edn
+#   judge      every method's line against ref/junit-g3-jdk26.edn (bin/lib/junit_g3.py judge, G2's judge): the result and the
+#              stdout's size and SHA-256, and each class's modules the Application found (RefJUnitG3's last line); a reference
+#              row :flaky-jdk by its class row in test/g3/divergences.edn (TEST_G3_CLASSES): by result (and failure class)
+#              alone. Then the negative controls, which must fail: the reference with one row tampered, the crossed pairs, and a
+#              classed :flaky-jdk row's result changed on the judged side
+#   judge-ref  the judge and its controls over the JDK's own second pass (REF_G3_JUNIT_WORK's elsewhere/a/deeper/run2/
+#              junit.lines, bin/ref-g3 junit's): the driver's check without a build (every row as the reference's, the
+#              controls failing). Light
+# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
+# work/g1/antlr/gen), REF_G1_WORK (default the store's work/g1), REF_G3_JUNIT_WORK (default the store's work/g3/junit),
+# TEST_G3_WORK (default the store's work/test-g3), TEST_G3_RESULTS (default results/junit-g3-go.edn).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+src=$ARBACE_GHIDRA_STORE/src/$top
+. "$repo/bin/lib/tests-g3.bash"
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+W1=${REF_G1_WORK:-$ARBACE_GHIDRA_STORE/work/g1}
+jwork=${REF_G3_JUNIT_WORK:-$ARBACE_GHIDRA_STORE/work/g3/junit}
+work=${TEST_G3_WORK:-$ARBACE_GHIDRA_STORE/work/test-g3}
+min_gib=${TEST_G3_MIN_GIB:-8}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/junitg3
+classes=${TEST_G3_CLASSES:-$repo/test/g3/divergences.edn}
+results=${TEST_G3_RESULTS:-$repo/results/junit-g3-go.edn}
+log() { echo "test-g3: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+
+step_plan() {
+  mkdir -p "$work/program"
+  python3 -I "$repo/bin/lib/g3.py" tests-merge "$repo/plan/softwaremodeling.edn" "$repo/plan/g3.edn" "$repo/plan/tests-g3.edn" \
+    "$work/program/program.edn" "$work/junit-tree/$top" "$work/junit-tmp" >&2
+  log "plan: $work/program/program.edn"
+  # the light resolve (Arbace's bin/java-project plan: the modules, their sources and artifacts found, no read)
+  if [ "${TEST_G3_RESOLVE:-1}" = 1 ] && [ -x "$arbace/bin/java-project" ]; then
+    (cd "$arbace" && bin/java-project plan "$work/program" $(java_args)) > "$work/program/plan.out" 2>&1 \
+      || { tail -20 "$work/program/plan.out" >&2; log "plan: java-project plan failed ($work/program/plan.out)"; return 1; }
+    log "plan: java-project plan: $(grep -c . "$work/program/plan.out") lines ($work/program/plan.out)"
+  fi
+}
+
+step_build() {
+  [ -f "$work/program/program.edn" ] || step_plan
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }
+  [ -d "$antlr/ghidra/sleigh/grammar" ] || { log "no ANTLR output $antlr (G1_ANTLR)"; return 1; }
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/junitg3/amd64/junitg3" "$exe"
+  git -C "$arbace" rev-parse HEAD > "$work/junitg3.arbace"
+  local r=$arbace/target/arbace-go/programs/junitg3/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s"
+}
+
+step_classpath() {
+  tests_g3_tree "$work/junit-tree" "$W1"
+  mkdir -p "$work/junit-tmp"
+  tests_g3_pinned_clean
+  log "classpath: $(tests_g3_cp "$work/junit-tree/$top" | wc -l) entries, the tree $work/junit-tree/$top"
+}
+
+step_run() {
+  [ -x "$exe" ] || { log "no executable $exe (test-g3 build)"; return 1; }
+  step_classpath
+  local tmp=$work/junit-tmp out=$work/junit.lines c t0
+  rm -rf "$tmp" "$work/junit-log"; mkdir -p "$tmp/home" "$work/junit-log"
+  : > "$out"; : > "$work/junit-log/wall"
+  while IFS= read -r c; do
+    wait_mem
+    t0=$SECONDS
+    (cd "$tmp" && /usr/bin/time -v -o "$work/junit-log/$c.time" "$exe" "$out" "$c") > "$work/junit-log/$c.log" 2>&1 \
+      || log "run: $c exited non-zero ($work/junit-log/$c.log)"
+    echo "$c $((SECONDS - t0))" >> "$work/junit-log/wall"
+  done < <(tests_g3_classes)
+  tests_g3_pinned_clean
+  tests_g3_written "$work/junit-tree/$top" > "$work/junit-tree.written"
+  mkdir -p "$(dirname "$results")"
+  {
+    echo ";; G3's tests on the Go build (plan/G3.md §8 step 6): bin/test-g3 run, plan/tests-g3.classes one process each, RefJUnit's"
+    echo ";; lines (the reference's listener, RefJUnitG3). Judged by bin/test-g3 judge against ref/junit-g3-jdk26.edn."
+    echo "{:step :junit-g3-go"
+    echo " :arbace \"$(cat "$work/junitg3.arbace" 2>/dev/null || git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
+    echo " :classes $(tests_g3_classes | wc -l)"
+    printf ' :methods %d :results {%s}\n' "$(grep -c ':method "' "$out")" \
+      "$(grep -o ':result :[a-z-]*' "$out" | sort | uniq -c | awk '{printf "%s%s %d", (NR>1?" ":""), $3, $1}')"
+    printf ' :tree-written [%s]\n' "$(sed 's/.*/"&"/' "$work/junit-tree.written" | tr '\n' ' ' | sed 's/ $//')"
+    echo " :lines"
+    echo " ["
+    sort "$out" | sed 's/^/  /'
+    echo " ]}"
+  } > "$results"
+  log "run: $(grep -c ':method "' "$out") methods in $results"
+}
+
+judge() { python3 -I "$repo/bin/lib/junit_g3.py" judge "$@"; }
+need_ref() {
+  [ -f "$repo/ref/junit-g3-jdk26.edn" ] || { log "no ref/junit-g3-jdk26.edn (bin/ref-g3 junit, by hand)"; return 1; }
+  [ -f "$classes" ] || { log "no $classes (G3's tests' classes)"; return 1; }
+}
+step_judge() {
+  [ -f "$results" ] || { log "no $results (test-g3 run)"; return 1; }
+  need_ref
+  judge "$results" "$classes" "$repo/ref/junit-g3-jdk26.edn"
+}
+step_judge_ref() {
+  local got=$jwork/elsewhere/a/deeper/run2/junit.lines
+  [ -f "$got" ] || { log "no $got (bin/ref-g3 junit)"; return 1; }
+  need_ref
+  log "judge-ref: the JDK's second pass ($got) against ref/junit-g3-jdk26.edn"
+  judge "$got" "$classes" "$repo/ref/junit-g3-jdk26.edn"
+}
+
+for s in "$@"; do
+  case $s in
+    plan) step_plan ;;
+    build) step_build ;;
+    classpath) step_classpath ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    judge-ref) step_judge_ref ;;
+    *) usage ;;
+  esac
+done

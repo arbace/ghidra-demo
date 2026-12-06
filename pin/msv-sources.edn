@@ -1,0 +1,57 @@
+;; GX1 (plan/G3.md §8; decided (a), the user 2026-12-03): the sources of the three libraries Ghidra 12.2 pins as binary jars
+;; alone (SoftwareModeling's build.gradle: msv:xsdlib:20050913, msv:isorelax:20050913, msv:relaxngDatatype:20050913; Maven
+;; Central has no sources jar for them, pin/maven.edn's :absent), from their projects' own origins, each archive pinned by
+;; size and SHA-256. bin/fetch-msv-sources fetches them into the store's deps/msv-sources/ (one directory an archive),
+;; refusing any byte that differs, and makes from them the three sources jars below (deterministic: entries sorted, stored,
+;; a fixed date) in the store's deps/maven/ beside the binary jars, so that plan/g3.edn reads them by G1's rule (A2, A3);
+;; --prove compiles them by the JDK's javac and holds each class to the binary jar's (bin/lib/gx1.py; ref/msv-sources-proof.edn).
+;;
+;; The origins:
+;; - xsdlib 20050913: Sun's Multi-Schema Validator, whose java.net Subversion trunk (svn.dev.java.net/svn/msv/trunk) the
+;;   project's repository holds as git (github.com/xmlark/msv, git-svn). The release 20050913 is trunk r1680 (2005-07-22,
+;;   "Added the license file"; r1681 is not on trunk, the release's tag; the next trunk commit, r1682, is 2005-10-17). One
+;;   file is missing from the git history at r1680, xsdlib's DateType.java (Subversion held it corrupted; r1721, 2006-08-14,
+;;   "deleted corrupted repository file", adds it back): taken from r1721, the proof holding its class to the jar's.
+;;   The archive's shared/lib/isorelax.jar and relaxngDatatype.jar are byte for byte the two jars Ghidra pins.
+;; - isorelax 20050913 (its version.properties: 20030108): the ISO-RELAX project's release 2003_01_08 on SourceForge
+;;   (sourceforge.net/projects/iso-relax), whose isorelax.jar is byte for byte the jar Ghidra pins, with its src.zip.
+;; - relaxngDatatype 20050913 (its entries dated 2001-10-11): the RELAX NG project's datatype (java) release 2001_10_11 on
+;;   SourceForge (sourceforge.net/projects/relaxng), whose relaxngDatatype.jar is byte for byte the jar Ghidra pins. (Its
+;;   "Ver.1.0" of 2001-11-27 has the same sources and another jar; Maven Central's relaxngDatatype:relaxngDatatype:20020414
+;;   sources jar has the same ten files: neither is used.)
+{:archives
+ [{:id "msv-r1680" :file "msv-3393cdde4fc24eef573e23310a62d150106ca577.tar.gz" :size 13190306 :sha256 "6c2ce1a9999331584ef403be86ed6dbc00026d1dd950826d594082b59b714fa7" :commit "3393cdde4fc24eef573e23310a62d150106ca577" :url "https://github.com/xmlark/msv/archive/3393cdde4fc24eef573e23310a62d150106ca577.tar.gz"}
+  {:id "msv-r1721-datetype" :file "DateType.java" :size 836 :sha256 "71e87afc7a01c1d0fd2c8291d65f59de5ca2161601d2a091e5e8656913b6b494" :commit "f00fb4c4673f0fd701fb92dcf4659a396bdc4639" :url "https://raw.githubusercontent.com/xmlark/msv/f00fb4c4673f0fd701fb92dcf4659a396bdc4639/xsdlib/src/com/sun/msv/datatype/xsd/DateType.java"}
+  {:id "isorelax-20030108" :file "isorelax.20030108.zip" :size 113900 :sha256 "ae00a63ac47ce5fbe5b91741d0c424c44d2d8b8a844f90e1dfd1389d35d73bbf" :url "https://downloads.sourceforge.net/project/iso-relax/package/2003_01_08/isorelax.20030108.zip"}
+  {:id "relaxngDatatype-20011011" :file "relaxngDatatype.java.zip" :size 72227 :sha256 "d6406b397174ab1131f74021b15d8ebabbd39127081444cc1e7cf29991e4b369" :url "https://downloads.sourceforge.net/project/relaxng/datatype%20%28java%29/2001_10_11/relaxngDatatype.java.zip"}]
+ ;; the archive's own copy of each binary jar, against pin/maven.edn's
+ :bundled
+ [{:archive "msv-r1680" :member "shared/lib/isorelax.jar" :sha256 "3427152431cf7f967f92e69e5cac16147c5d8fb4b4e5a8a72f5291788efcff8c"}
+  {:archive "msv-r1680" :member "shared/lib/relaxngDatatype.jar" :sha256 "4d45a93eb5cdc32631966673c954b83fc9b60a0681bbddcefa2c4976d04cddf2"}
+  {:archive "isorelax-20030108" :member "isorelax.jar" :sha256 "3427152431cf7f967f92e69e5cac16147c5d8fb4b4e5a8a72f5291788efcff8c"}
+  {:archive "relaxngDatatype-20011011" :member "relaxngDatatype.jar" :sha256 "4d45a93eb5cdc32631966673c954b83fc9b60a0681bbddcefa2c4976d04cddf2"}]
+ ;; compile-time class path of the proof alone (never in a program): the archive's own copies, as MSV's build used them
+ :proof-class-path
+ [{:archive "msv-r1680" :member "shared/lib/xercesImpl.jar" :sha256 "28a95691fb5413aafff8eab09c7b7b7cec772460bcee03ba89d16f58a2f65b55" :for "xsdlib's regex/XercesImpl"}
+  {:archive "msv-r1680" :member "shared/lib/ant.jar" :sha256 "43a765b411a48f4916bf890f73662c38c034a954f82fbc3dcc8cb92c31110b75" :for "isorelax's org.iso_relax.ant"}
+  {:archive "msv-r1680" :member "shared/lib/resolver.jar" :sha256 "cd722b46a9ca4bf820867a15bb465ba3e8bb17608aecc1cdfea9d1706e3dcfd7" :for "msv's driver.textui (the proof's msv beside GX1)"}]
+ ;; the licences the releases carry (LICENSES.md has their texts): xsdlib Sun's BSD 3-clause (msv's own the same text);
+ ;; isorelax MIT; relaxngDatatype BSD, its DatatypeLibraryLoader the Thai Open Source Software Center's BSD 3-clause.
+ ;; (Ghidra's Module.manifest: BSD-3-ORACLE for all four msv jars.)
+ :licenses
+ [{:archive "msv-r1680" :member "xsdlib/doc/license.txt" :sha256 "acd5e856c6dde327cf055eb1f51da7ed4cc2d42a9b2ad039480a23856fef54a5" :for "xsdlib: Sun Microsystems BSD 3-clause"}
+  {:archive "isorelax-20030108" :member "COPYING.txt" :sha256 "6996b4b85007a15d9383151fb33f279e35d53387f3adcebc1c7d8689ccbc6c37" :for "isorelax: MIT"}
+  {:archive "relaxngDatatype-20011011" :member "README.txt" :sha256 "90230c2781aca6183f25f349d38ca42e43582aec2823960d9fa87a2ffcf3c503" :for "relaxngDatatype: BSD (its LICENSE section)"}
+  {:archive "relaxngDatatype-20011011" :member "ThaiOpenSourceCenter-copying.txt" :sha256 "e7469f2ee4eee00b285cd8262d4683592aed971a1e4c38de5ec70b3948952b77" :for "relaxngDatatype's DatatypeLibraryLoader: Thai Open Source Software Center BSD 3-clause"}]
+ ;; the sources jars made from them (bin/fetch-msv-sources), .java files alone (the resources come from the binary jars)
+ :sources-jars
+ [{:path "msv/xsdlib/20050913/xsdlib-20050913-sources.jar" :from "msv-r1680 xsdlib/src/**.java, with msv-r1721-datetype as com/sun/msv/datatype/xsd/DateType.java" :size 324670 :sha256 "4711a1a9891f3f34f5f131a48ef96933bdeebf403e31edb75ccb28c8ad10fd64"}
+  {:path "msv/isorelax/20050913/isorelax-20050913-sources.jar" :from "isorelax-20030108 src.zip's **.java" :size 171044 :sha256 "43409e68bfc2299b80c6341ebc8f4aa0ee2de59a0e065671ec684fa52d62abdc"}
+  {:path "msv/relaxngDatatype/20050913/relaxngDatatype-20050913-sources.jar" :from "relaxngDatatype-20011011 src/**.java" :size 27892 :sha256 "70fa16663452ba8b0db3646026aa69da31704bec848554fcb31573db4b832e1f"}
+  {:path "msv/msv/20050913-r1680/msv-20050913-r1680-sources.jar" :from "msv-r1680 msv/src/**.java (GX2)" :size 1502926 :sha256 "9d32eccc0bd2e40a0a979692a436c89eab4951b37f93e7ad5176e12b4ca0abf6"}]
+ ;; GX2 (decided by the main session, 2026-12-03, within GX1's approval: no new fetch): msv from r1680, the binary jar's source
+ ;; (516 of 516 classes equal); Maven Central's msv-20050913-sources.jar differs in 9 classes, 7 of them loaded by G3's runs. Its
+ ;; sources jar takes the coordinate msv:msv:20050913-r1680, with a copy of pin/maven.edn's msv-20050913.jar as its binary jar
+ ;; (the module's resources, :resources :jar)
+ :binary-copies
+ [{:path "msv/msv/20050913-r1680/msv-20050913-r1680.jar" :from "msv/msv/20050913/msv-20050913.jar" :sha256 "14be3a550e508433b4fe10775d540e9eb58b3ef04ed7456bc7c7d285c90c87a2"}]}

@@ -1,0 +1,49 @@
+;; G3's tests' classes (plan/G3.md §8 step 6): the methods whose judgment against the JDK's reference (ref/junit-g3-jdk26.edn) is
+;; not "result and stdout equal", each class with its reason and the rows it covers. Read by bin/test-g3 judge and judge-ref
+;; (bin/lib/junit_g3.py judge), which hold every row of a class to the class's rule and fail on a reference row marked :flaky-jdk
+;; that no class names, on a class row that the reference does not mark :flaky-jdk, and on a class row whose :result (and
+;; :failure) the judged side does not give.
+;;
+;; :flaky-jdk, as G2's (repo-g2's test/g2/divergences.edn): the rows bin/ref-g3 junit marked because their row differed between
+;; its two JDK passes (ref/controls-g3-jdk26.edn :flaky-jdk, exactly), judged by result (with its :failure's class when it has
+;; one) alone, its stdout unjudged. :result is the JDK's result in both passes (the first pass's row, before its :result became
+;; :flaky-jdk; :any when the result itself varied, ref/controls-g3-jdk26.edn's :result-varied: then judged by presence alone).
+;; :stdout says why the stdout varies:
+;;   :log-start           the class's first method: its stdout holds the test log's start lines, a timestamp and the work tree's
+;;                        path (LoggingInitialization's INFO lines, AbstractGenericTest's DEBUG date line), as G2's
+;;   :log-start-duration  SleighLanguageProviderTest.testSlaThunderingHerds, its class's first method: the log's start, and
+;;                        Msg.info's "Total test time: " a measured time (SleighLanguageProviderTest.java, testSlaThunderingHerds)
+;; Each of the 23 classes has exactly one such row, its first method in the run's order; no result varied (ref/controls-g3-jdk26.edn's
+;; :result-varied is empty). Rows made from ref/controls-g3-jdk26.edn and bin/ref-g3 junit's first pass (2026-12-06).
+{:file :g3-divergences
+ :classes
+ [{:class :flaky-jdk
+   :judged-by :result
+   :reason "the JDK's own row varied between bin/ref-g3 junit's two passes (the second over a tree at another path); judged by result (and failure class) alone"
+   :sources ["ref/controls-g3-jdk26.edn :flaky-jdk"]
+   :rows
+   [
+   {:test "ghidra.app.plugin.assembler.sleigh.AARCH64BEAssemblyTest.testAssemble_fmov_d0_0x3ff0000000000000" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.ARMAssemblyTest.testAssemble_T_add_w_pc_r0_r7_asr_0xf" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.ARMBEAssemblyTest.testAssemble_bl_0x000230b8" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.AVR32AssemblyTest.testAssemble_LDDSP_PC_SP_m0x38" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.AVR8AssemblyTest.testAssemble_com_R24" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.MIPSAssemblyTest.testAssemble_jal_0x00420fa0" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.MIPSMicroAssemblyTest.testAssemble_bc1t_0x1_0x0040bdec" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.MSP430XAssemblyTest.testAssemble_MOV_W_0_0xcmSPm" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.PaRiscAssemblyTest.testAssemble_FTEST" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.PowerPC64AssemblyTest.testAssemble_rldicl_r3_r3_0x0_0x21" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.PowerPCVLEAssemblyTest.testAssemble_e_nop" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.PublicAPITest.testADD0" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.SparcAssemblyTest.testAssemble_rd_Y_g2" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.dsPIC30FAssemblyTest.testAssemble_call_W0" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.m68000AssemblyTest.testAssemble_fmove_d_0x4010000000000000_FP1" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.x64AVX2AssemblyTest.testAssemble_VPSHUFD_YMM0_YMM0_0xd8" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.x64AssemblyTest.testAssemble_ADD_mRDX_RSI__0x04m_EBX" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.assembler.sleigh.x86AssemblyTest.testAssemble_CALL_0x00401234_at0" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.app.plugin.processors.sleigh.SleighLanguageProviderTest.testSlaThunderingHerds" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start-duration}
+   {:test "ghidra.app.plugin.processors.sleigh.SleighLanguageVolatilityTest.testPORTFNoSizeOrSymbolVolatility" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.mem.FileBytesTest.testGetLayeredBytesAfterUndo" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.database.mem.MemBlockDBTest.testJoinNonConsecutiveFileBytes" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   {:test "ghidra.program.model.listing.VariableUtilitiesTest.testCheckDataType" :ref "junit-g3-jdk26.edn" :result :pass :stdout :log-start}
+   ]}]}

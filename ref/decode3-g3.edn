@@ -1,0 +1,77 @@
+;; G3's three-way decode check, its JDK side (plan/G3.md §4.3; the case study §3.4): Ghidra 12.2's x86:LE:64:default on
+;; the JDK (ref/disasm-jdk26.edn's exports) against AX4c, Arbace's own decoder (LLVM 23.1.5's X86 disassembler rebuilt
+;; from the table; bin/g3-corpus's ax4c/ listings), over the amd64 corpus (pin/g3-corpus.edn): each code section swept
+;; linearly by both from its first byte. The judge: the instruction boundaries (section, offset, length, bytes) equal,
+;; an invalid encoding on both sides agreeing; every disagreement in a class of :classes by its rule (bin/lib/g3.py
+;; decode3_class), none unclassed. The mnemonics are compared beside it (Ghidra's Intel-like names against LLVM's AT&T
+;; ones, prefixes, size suffixes and aliases normalized; the syntaxes' known renamings counted apart): reported, not
+;; judged. The third side, Ghidra on Arbace, is held to the JDK's exports byte for byte (bin/run-g3 judge), so it meets
+;; AX4c exactly where the JDK does. Written by bin/ref-g3 decode3. Read with the Clojure reader.
+{:language "x86:LE:64:default" :decoder "AX4c (Arbace arbace.asm.amd64.decode)"
+ :positions 3984 :agree 3947 :disagree 37 :classed 37 :unclassed 0
+ :counts {:ax4c-only-start 2 :both-invalid 3 :equal 3944 :ghidra-only-start 22 :length-differs 13 :mnemonic-agrees 3929 :mnemonic-by-syntax-rule 15}
+ :control-crossed {:pairs 57 :disagree 57}
+ :classes {:apx-not-in-ghidra {:positions 35 :why "Ghidra 12.2's x86 SLEIGH has no APX (the REX2 prefix 0xd5, EVEX map 4's promoted and NDD/NF forms); AX4c (LLVM 23.1.5) decodes them: Ghidra's sweep meets a bad byte and resynchronizes elsewhere"}
+           :fwait-merged {:positions 2 :why "Ghidra's FSTCW/FSTSW/FSTENV/FSAVE/FCLEX/FINIT constructors take the FWAIT byte 0x9b as part of the instruction; LLVM decodes 0x9b as its own `wait` and the FN* form after it"}}
+ :mnemonics {:compared 3944 :agree 3929 :by-syntax-rule 15 :differ 0}
+ :mnemonic-syntax-rules [["fsubp" "fsubrp" 2] ["fsubr" "fsub" 2] ["fsubrp" "fsubp" 1] ["mov" "movabsq" 10]]
+ :mnemonic-pairs-differing []
+ :unclassed-positions []
+ :files
+ [{:file "obj/crt-x86_64-crti" :equal 2 :mnemonic-agrees 2}
+  {:file "obj/crt-x86_64-crtn" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-fenv-x86_64-fenv" :equal 69 :mnemonic-agrees 69}
+  {:file "obj/src-ldso-x86_64-dlsym" :equal 2 :mnemonic-agrees 2}
+  {:file "obj/src-ldso-x86_64-tlsdesc" :equal 13 :mnemonic-agrees 13}
+  {:file "obj/src-math-x86_64-__invtrigl" }
+  {:file "obj/src-math-x86_64-acosl" :equal 11 :mnemonic-agrees 10 :mnemonic-by-syntax-rule 1}
+  {:file "obj/src-math-x86_64-asinl" :equal 9 :mnemonic-agrees 8 :mnemonic-by-syntax-rule 1}
+  {:file "obj/src-math-x86_64-atan2l" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-math-x86_64-atanl" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-math-x86_64-ceill" }
+  {:file "obj/src-math-x86_64-exp2l" :equal 75 :mnemonic-agrees 73 :mnemonic-by-syntax-rule 2}
+  {:file "obj/src-math-x86_64-expl" :equal 67 :mnemonic-agrees 62 :mnemonic-by-syntax-rule 5}
+  {:file "obj/src-math-x86_64-expm1l" }
+  {:file "obj/src-math-x86_64-floorl" :ax4c-only-start 1 :equal 15 :length-differs 1 :mnemonic-agrees 15 :classes {:fwait-merged 2} :first-disagreement [".text" "0x6" "9bd97c2408/9b" "FSTCW word ptr [RSP + 0x8]" "wait"]}
+  {:file "obj/src-math-x86_64-log10l" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-math-x86_64-log1pl" :equal 12 :mnemonic-agrees 12}
+  {:file "obj/src-math-x86_64-log2l" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-math-x86_64-logl" :equal 4 :mnemonic-agrees 4}
+  {:file "obj/src-math-x86_64-truncl" }
+  {:file "obj/src-process-x86_64-vfork" :equal 6 :mnemonic-agrees 6}
+  {:file "obj/src-setjmp-x86_64-longjmp" :equal 11 :mnemonic-agrees 11}
+  {:file "obj/src-setjmp-x86_64-setjmp" :equal 12 :mnemonic-agrees 12}
+  {:file "obj/src-signal-x86_64-restore" :equal 3 :mnemonic-agrees 3}
+  {:file "obj/src-signal-x86_64-sigsetjmp" :equal 12 :mnemonic-agrees 12}
+  {:file "obj/src-string-x86_64-memcpy" :equal 18 :mnemonic-agrees 18}
+  {:file "obj/src-string-x86_64-memmove" :equal 12 :mnemonic-agrees 12}
+  {:file "obj/src-string-x86_64-memset" :equal 56 :mnemonic-agrees 55 :mnemonic-by-syntax-rule 1}
+  {:file "obj/src-thread-x86_64-__set_thread_area" :equal 5 :mnemonic-agrees 5}
+  {:file "obj/src-thread-x86_64-__unmapself" :equal 5 :mnemonic-agrees 5}
+  {:file "obj/src-thread-x86_64-clone" :equal 23 :mnemonic-agrees 23}
+  {:file "obj/src-thread-x86_64-syscall_cp" :equal 15 :mnemonic-agrees 15}
+  {:file "obj/syn-apx-relocs" :ax4c-only-start 1 :equal 6 :ghidra-only-start 22 :length-differs 12 :mnemonic-agrees 6 :classes {:apx-not-in-ghidra 35} :first-disagreement [".text" "0xd" "d5/d5408b0500000000" "<bad PARSE>" "movl (%rip), %r16d"]}
+  {:file "obj/syn-branches" :equal 159 :mnemonic-agrees 159}
+  {:file "obj/syn-cfi" :equal 380 :mnemonic-agrees 380}
+  {:file "obj/syn-data" }
+  {:file "obj/syn-debug-line" :both-invalid 3 :equal 1854 :mnemonic-agrees 1854}
+  {:file "obj/syn-nops" :equal 21 :mnemonic-agrees 21}
+  {:file "obj/syn-relocs" :equal 29 :mnemonic-agrees 27 :mnemonic-by-syntax-rule 2}
+  {:file "obj/syn-sections" :equal 7 :mnemonic-agrees 7}
+  {:file "exe/calls" :equal 48 :mnemonic-agrees 48}
+  {:file "exe/comdat" :equal 38 :mnemonic-agrees 38}
+  {:file "exe/data-bss" :equal 52 :mnemonic-agrees 52}
+  {:file "exe/eh-frame" :equal 39 :mnemonic-agrees 39}
+  {:file "exe/exit-status" :equal 3 :mnemonic-agrees 3}
+  {:file "exe/linker-symbols" :equal 57 :mnemonic-agrees 57}
+  {:file "exe/loop-sum" :equal 173 :mnemonic-agrees 173}
+  {:file "exe/macros" :equal 69 :mnemonic-agrees 69}
+  {:file "exe/merge-strings" :equal 40 :mnemonic-agrees 40}
+  {:file "exe/musl-crti" :equal 46 :mnemonic-agrees 46}
+  {:file "exe/musl-setjmp" :equal 72 :mnemonic-agrees 72}
+  {:file "exe/musl-string" :equal 149 :mnemonic-agrees 148 :mnemonic-by-syntax-rule 1}
+  {:file "exe/p4-hello" :equal 8 :mnemonic-agrees 8}
+  {:file "exe/relocs-data" :equal 59 :mnemonic-agrees 58 :mnemonic-by-syntax-rule 1}
+  {:file "exe/tls" :equal 53 :mnemonic-agrees 53}
+  {:file "exe/two-objects" :equal 65 :mnemonic-agrees 65}
+  {:file "exe/weak" :equal 40 :mnemonic-agrees 39 :mnemonic-by-syntax-rule 1}]}

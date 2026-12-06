@@ -1,0 +1,96 @@
+;; G3's program (plan/G3.md §5): what the disassembly program adds to plan/softwaremodeling.edn, which bin/run-g3 plan merges
+;; into the program's program.edn (one plan of G1's modules and these, not two). Data only; nothing here is built by day.
+;;
+;; - :main-class: the demo's launcher, launcher/src/ArbaceSleighExport.java (the default package, Ghidra's public API alone):
+;;   ArbaceSleighExport LANGUAGE-ID OUTDIR FILE..., one process a language as bin/ref-g3 runs it on the JDK.
+;; - :properties (Arbace's program.edn :properties, A13): bin/ref-g3's -D options, their paths relative to the run's working
+;;   directory WORK/tmp-ARCH (bin/run-g3 run lays it out as the reference's). java.class.path is a real directory of the private
+;;   copy of Ghidra's tree, SoftwareModeling's src/main/resources: GhidraApplicationLayout resolves each class-path entry as a
+;;   java.io.File and walks up to Ghidra/application.properties (the development layout, as on the JDK, whose class path
+;;   ends with that same directory); Arbace's own entries by name are no files.
+;; - :replace: SoftwareModeling's msv, xsdlib and isorelax jars taken out of its class path, four modules of sources in their
+;;   place (A2, A3): msv from msv's trunk r1680, the source of msv-20050913.jar (GX2, decided by the main session
+;;   2026-12-03: bin/fetch-msv-sources makes its sources jar under the coordinate msv:msv:20050913-r1680, beside a copy of the
+;;   binary jar), cut from the one class the validator names, com.sun.msv.verifier.jarv.TheFactoryImpl; xsdlib, isorelax and relaxngDatatype (relaxngDatatype runtimeOnly in Ghidra's
+;;   build, msv's and xsdlib's dependency) from the sources jars bin/fetch-msv-sources makes from their projects' own releases
+;;   (GX1, decided (a), the user 2026-12-03; pin/msv-sources.edn), each taken whole by G1's rule for artifacts (:optional
+;;   ["**"]: what fails to compile is left out, A3: isorelax's jp.gr.xml.relax.swift and ValidatingDocumentBuilderFactory,
+;;   xsdlib's regex.XercesImpl, none loaded by the runs). The JDK's run loads 203 of msv's classes, 28 of xsdlib's, 8 of
+;;   isorelax's and 12 of relaxngDatatype's (ref/disasm-closure-jdk26.edn): bin/fetch-msv-sources --prove holds the 48 of the
+;;   three equal to the binary jars' (ref/msv-sources-proof.edn; plan/G3.md §8, GX1). The binary jars' resources stay
+;;   (:resources :jar). Maven Central's msv sources jar is not msv-20050913.jar's source (9 classes differ, 7 of them loaded);
+;;   msv trunk r1680's are (516 of 516): plan/G3.md §8, GX2.
+;; - :add-modules: msv, xsdlib, isorelax, relaxngDatatype, and the launcher (its :deps SoftwareModeling, whose closure is the launcher's: census/g3.edn, 2,809 files,
+;;   the same as SleighCompile's).
+;; - :jdk-extra (Arbace's A15): java.xml, cut as G2's plan/xml-g2.edn cuts it (its roots copied here; the same variants): the
+;;   JDK's run loads 248 java.xml classes, log4j-core's XML configuration (DOM, XInclude) and msv's RELAX NG validation (SAX).
+;;   G3 takes G2's cut as it is when G2's branch merges; until then this copy.
+;; - :resource-shadow (Arbace's java-project, ghidra-job4-1203 ffa48c9e8): xsdlib's, isorelax's and msv's binary jars each carry
+;;   a root version.properties (their build's metadata, read only by msv's command-line Driver, outside msv's cut); as on the
+;;   JDK's class path the first module's answers getResource and the later are listed in WORK/resources.shadowed. Without it
+;;   the read stops (G1 job 4's round 3, 2026-12-03, the same modules). The same round's other two fixes are Arbace's and
+;;   apply here unchanged: java.xml's resources the JDK's data holds are left to the JDK's copy (caffe39a7), and msv's own
+;;   com.sun.* classes stay the program's, not jrt's (e3cbb6270).
+;; - :locations (Arbace's module :location, java-project and j2g --entry-location, ghidra-job4-1203; G1's job 4 round 4's
+;;   lesson, plan/tests-g1.edn on g1i): each Ghidra module's class-path entry named as release mode's class path names it,
+;;   its jar MODULE/lib/MODULE.jar in the run's private tree ($tree: bin/run-g3 plan's WORK/tree/TOP, absolute). A class's
+;;   getResource("p/C.class") then answers jar:file:/$tree/.../MODULE/lib/MODULE.jar!/p/C.class, and Ghidra's
+;;   Application.getModuleForClass (SystemUtilities.getSourceLocationForClass: the jar's path; no directory there, so the jar
+;;   branch: a name ending with .jar, the module its lib/ parent) finds MODULE, where A5's URL naming the executable asserts
+;;   "Expected jar file but got: .../sleighexport". The launcher's one such ask: SleighLanguageValidator's
+;;   Application.getModuleDataFile(path), SoftwareModeling's three .rxg schemas. Every jar: URL keeps release mode
+;;   (SystemUtilities.checkForDevelopmentMode: jar -> release; a file: directory for Utility would turn development mode on).
+;;   The jars need not exist: nothing of the launcher's path opens them (the URLs have no bytes; the layout walks
+;;   java.class.path's directory, not the jars; ClassSearcher, which scans java.class.path's jars, does no search here). The
+;;   reference's runs answered the same modules from class directories (findModuleForJavaSource), its release control from
+;;   Utility.jar: either way SleighLanguageValidator's module is SoftwareModeling. Library modules and the launcher need none
+;;   (no Ghidra code asks their module).
+{:name "sleighexport"
+ :main-class ArbaceSleighExport
+ :properties {"java.class.path" "../tree/ghidra-Ghidra_12.2_build/Ghidra/Framework/SoftwareModeling/src/main/resources"
+              "user.home" "$run/home"
+              "java.io.tmpdir" "$run"
+              "java.awt.headless" "true"
+              "file.encoding" "UTF8"
+              "user.country" "US"
+              "user.language" "en"}
+ :replace {"SoftwareModeling" {:remove-artifacts ["msv:msv:20050913" "msv:xsdlib:20050913" "msv:isorelax:20050913"]
+                               :add-deps ["msv" "xsdlib" "isorelax"]}
+           ;; the two libraries Generic holds as binary jars that the JDK's runs load a class of (work/g3/ref/run1's class
+           ;; logs: commons-io's FilenameUtils, from SleighLanguageFile.fromSlaFilename; jdom2's XMLReaderJDOMFactory): modules
+           ;; of sources, as G4's plan has them (G3's second run, 2026-12-05: "class org.apache.commons.io.FilenameUtils is
+           ;; outside the closed world", the provider's initialization failed, no language)
+           "Generic" {:remove-artifacts ["commons-io:commons-io:2.19.0" "org.jdom:jdom2:2.0.6.1"]
+                      :add-deps ["commons-io" "jdom2"]}}
+ :add-modules
+ [{:name "msv" :artifact "msv:msv:20050913-r1680" :resources :jar
+   :deps ["xsdlib" "isorelax" "relaxngDatatype"]
+   :closure {:roots ["com.sun.msv.verifier.jarv.TheFactoryImpl"]}}
+  {:name "relaxngDatatype" :artifact "msv:relaxngDatatype:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "isorelax" :artifact "msv:isorelax:20050913" :resources :jar :closure {:optional ["**"]}}
+  {:name "xsdlib" :artifact "msv:xsdlib:20050913" :resources :jar :deps ["relaxngDatatype"] :closure {:optional ["**"]}}
+  ;; jdom2 with the patch of G4's plan (the user's decision of 2026-12-05: XPathFactory makes JaxenXPathFactory by reflection)
+  {:name "jdom2" :artifact "org.jdom:jdom2:2.0.6.1" :resources :jar :patches ["$repo/patches/jdom2-2.0.6.1-xpath.patch"]
+   :closure {:optional ["**"] :roots ["org.jdom2.input.sax.XMLReaderJDOMFactory"]}}
+  {:name "commons-io" :artifact "commons-io:commons-io:2.19.0" :resources :jar
+   :closure {:optional ["**"] :roots ["org.apache.commons.io.FilenameUtils"]}}
+  {:name "launcher" :src ["$repo/launcher/src"] :deps ["SoftwareModeling"]}]
+ :resource-shadow ["version.properties"]
+ :locations {"Utility" "$tree/Ghidra/Framework/Utility/lib/Utility.jar"
+             "Generic" "$tree/Ghidra/Framework/Generic/lib/Generic.jar"
+             "DB" "$tree/Ghidra/Framework/DB/lib/DB.jar"
+             "Gui" "$tree/Ghidra/Framework/Gui/lib/Gui.jar"
+             "Help" "$tree/Ghidra/Framework/Help/lib/Help.jar"
+             "Docking" "$tree/Ghidra/Framework/Docking/lib/Docking.jar"
+             "FileSystem" "$tree/Ghidra/Framework/FileSystem/lib/FileSystem.jar"
+             "Project" "$tree/Ghidra/Framework/Project/lib/Project.jar"
+             "Graph" "$tree/Ghidra/Framework/Graph/lib/Graph.jar"
+             "SoftwareModeling" "$tree/Ghidra/Framework/SoftwareModeling/lib/SoftwareModeling.jar"}
+ :jdk-extra [{:module "java.xml"
+              :closure {:roots ["javax.xml.parsers.DocumentBuilderFactory"
+                                "javax.xml.parsers.SAXParserFactory"
+                                "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
+                                "com.sun.org.apache.xerces.internal.xinclude.XIncludeHandler"]}
+              :variants ["$arbace/overlay/jdk/javac/variants/SecuritySupport.ae"
+                         "$arbace/overlay/jdk/javac/variants/JdkXmlConfig.ae"]}]}
