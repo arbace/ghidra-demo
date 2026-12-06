@@ -31,8 +31,8 @@ cited here is in Arbace's `n2-1205` (24786527b).
 | G1 job 2 | ANTLR 3.5.2's tool built by Arbace, over SoftwareModeling's 10 grammars | `bin/antlr-g1 judge` | **28 of 30** files equal (date masked), **2 in GJ1**; 0 extra; control 9 crossed pairs as in the reference | 894edc481 | g1i 0fa796a | SleighParser.java, SleighParser_SemanticParser.java: **GJ1** (the order of identity-hashed sets) | nothing |
 | G1 tests (job 4) | SoftwareModeling's 34 test classes on the Go build | `bin/test-g1 judge` | **377 of 377** methods (result and stdout), 0 extra; control fails | 098627886 (`ghidra-job4-1203`) | g1i d563f33 | none | nothing |
 | G1 read (job 5) | the 13 modules of SoftwareModeling's slice read by repr/java and compiled by javac on Arbace | `bin/read-g1 --check front\|nread\|classes`, `bin/compare-classes` | front 4,893 of 4,893; nread 4,893 of 4,893 (21 fallbacks to javac's answer); classes 6,009 of 6,009 equal to the JDK's; the test program's 6,174 of 6,174 | train 12 ff359a582 (nread); java-night 989b6607a (tests' classes) | g1i 09be052, fa545bd | none | nothing (see the scope note under G1) |
-| G1 job 1 | Arbace's own `test/programs` samples that G1 touches | Arbace's `bin/arbace-go --build-program --check ...` | **10 of 10** samples; outside's 2 controls fail | 9d7615fea | (plan/G1.md §13 only) | none | the result has no record file in the demo, only prose in plan/G1.md §13 and Arbace's journal of 2026-12-05 |
-| G2 tests (job 7) | DB's and Generic's 97 test classes, with the Application, on the Go build | `bin/test-g2 judge` | **792 of 793** methods; 0 extra; the Application's modules 97 of 97 classes; both controls fail. **77 rows `:flaky-jdk`, judged by neither side** | a864ac6e5 (n2-1205) | g2a 7222e36 | `ghidra.xml.ThreadedXmlParserTest.testBadXml`: **unclassed**. Its cause (jrt's ResourceBundle had no `java.properties` format) is fixed in Arbace (fea9dc574, in n2 0e0931edf); round 4 is in j2g now (since about 13:51) | round 4's judge; then a classes file for whatever is not a fault, and for the 77 (below) |
+| G1 job 1 | Arbace's own `test/programs` samples that G1 touches | Arbace's `bin/arbace-go --build-program --check ...` | **10 of 10** samples; outside's 2 controls fail | 9d7615fea | g1-job1-record-1206 7e8bff4 (`results/job1-samples.edn`, a transcription; to merge into g1i) | none | nothing once `g1-job1-record-1206` is merged |
+| G2 tests (job 7) | DB's and Generic's 97 test classes, with the Application, on the Go build | `bin/test-g2 judge` | **869 of 870** methods as on the JDK: 792 by result and stdout, **77 by result alone in the class `:flaky-jdk`** (`test/g2/divergences.edn`, on `g2-classes-1206` 7a7ab70); 0 extra; the Application's modules 97 of 97 classes; three controls fail (the third: a classed row's result changed) | a864ac6e5 (n2-1205) | g2a 7222e36; g2-classes-1206 7a7ab70 (to merge into g2a) | `ghidra.xml.ThreadedXmlParserTest.testBadXml`: **unclassed**. Its cause (jrt's ResourceBundle had no `java.properties` format) is fixed in Arbace (fea9dc574, in n2 0e0931edf); round 4 is in j2g now (since about 13:51). The 77 `:flaky-jdk` rows: classed, their results judged (76 pass, ObjectValueMapTest.testSerialization fails as on the JDK) | round 4's judge; a class only if a non-pass of it is not a fault |
 | G2 other proofs | job 8 (SoftwareModeling's G2 subset), job 9 (G1's regression on G2's world), the mutant, the test sets' classes against R1 | `bin/test-g2 judge` over `ref/junit-softwaremodeling-g2-jdk26.edn`; `bin/run-g1 judge`, `bin/test-g1 judge`; `bin/compare-classes` | not run (`results/read-g2.edn` says `:classes-against-jdk :pending-r1`) | | | | all four (plan/G2.md §1, §11.4 step 5) |
 | G3 run | the demo's ArbaceSleighExport built by Arbace, over 88 objects (x86-64 and AArch64) | `bin/run-g3 judge` | **88 of 88** exports byte for byte; both controls fail (88 of 88 crossed, the tampered row) | ee76ba0f0 | g3a 163de26 | none (`results/disasm-classes.edn` not needed) | nothing |
 | G3 three-way | Ghidra's x86-64 decode against AX4c, Arbace's decoder from LLVM's tables | `bin/ref-g3 decode3` (the JDK side; the Go side follows from 88 of 88) | 3,947 of 3,984 positions agree; 37 disagree, **all 37 classed**; control 57 of 57 crossed pairs disagree | (AX4c) | g3a 231b873 | `:apx-not-in-ghidra` 35, `:fwait-merged` 2, each with its `:why` in `ref/decode3-g3.edn` | nothing |
@@ -44,7 +44,7 @@ cited here is in Arbace's `n2-1205` (24786527b).
 ### Discrepancies against the brief
 
 - **G1:** the brief's four jobs check out. G1 also has a fifth record, job 5 (the read), and job 1 has no record file.
-- **G2's 77 `:flaky-jdk` rows: the mark is not a recorded class.**
+- **G2's 77 `:flaky-jdk` rows: the mark was not a recorded class** (since `g2-classes-1206`, it is: item 2 below).
   - It is a result value written into the references (`ref/junit-{db,generic}-jdk26.edn`, 17 and 60 rows; 120 of 1,385
     over all three references), listed in `ref/controls-g2-jdk26.edn`'s `:flaky-jdk`.
   - Its reason is given once for the whole set, not per row: the references' header comment ("varied over R3's runs"),
@@ -155,12 +155,10 @@ reading is the user's to confirm.
 
 1. **G2, testBadXml.** Round 4 (in j2g now) is judged. Then either 793 of 793, or the remaining non-pass is triaged and
    classed.
-2. **G2, the classes file.** Write `test/g2/divergences.edn` (plan/G2.md §11.4 step 4). Make `:flaky-jdk` a class in it, with
-   its reason and the 120 rows by name. Have `bin/test-g2 judge` read it: a row passes only in a listed class, and an
-   unlisted `:flaky-jdk` mark fails.
-   - Better still, judge the 77 rows' results, which do not vary, and leave only their stdout unjudged. Or mask the timestamp
-     and path in RefJUnit's capture, as plan/G2.md §10 suggests, so that the rows are judged whole and the class shrinks to
-     what still varies.
+2. **G2, the classes file.** Done on `g2-classes-1206` (7a7ab70, 2026-12-06): `test/g2/divergences.edn`, the class `:flaky-jdk`
+   with its reason and the 120 rows (the JDK's result and why the stdout varies), read by `bin/test-g2 judge`; the rows judged
+   by result and failure class, an unclassed mark or a class row on an unmarked row failing, a crafted result change failing.
+   Masking the timestamp and path in RefJUnit's capture (plan/G2.md §10) would shrink the class; not done.
 3. **G2's other proofs** *(scope)*: job 8, job 9, the mutant, and `bin/compare-classes` of the test sets against R1.
 4. **G3's tests** *(scope)*: write `plan/tests-g3.edn`, `bin/test-g3` and `bin/ref-g3 junit`, record the JDK's run, build the
    program, and judge the 23 classes, every non-pass classed.
@@ -168,7 +166,8 @@ reading is the user's to confirm.
    fixes. A class is added only for a difference shown not to be a fault (the knob runs leave little room for one).
 6. **G5.** The first build (19:00 UTC), then `run`, `retmutant` and `judge`. Then either 6 of 6, or rounds as G4's. G5's
    build reuses G4's program, so G4's faults reach it first.
-7. **G1** *(scope)*: give job 1 a record file in the demo (`results/samples-g1.edn`: the 10 samples, the Arbace commit, the
-   controls), and state whether the read proof is SoftwareModeling's slice.
+7. **G1** *(scope)*: job 1's record file is `results/job1-samples.edn` on `g1-job1-record-1206` (7e8bff4: the 10 samples, the
+   Arbace commit, each run, the controls; transcribed from the journal and plan/G1.md §13). Still to state: whether the read
+   proof is SoftwareModeling's slice.
 8. **Records.** Commit each judged result to its milestone branch, with the judge's output, as G2's `results/*.judge.txt`
    does. Update this page.
