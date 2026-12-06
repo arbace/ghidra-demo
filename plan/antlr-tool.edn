@@ -1,0 +1,15 @@
+;; A12 (plan/G1.md §2): the ANTLR 3 tool as a program Arbace builds and runs as a build step, in place of the JDK run that
+;; made ref/antlr.edn: org.antlr.Tool 3.5.2 with StringTemplate 4.0.8 and antlr-runtime 3.5.2 from their sources jars (A2),
+;; each cut to what resolves (A3), the tool's code-generation templates (.stg) taken from its binary jar as resources (the
+;; class path's, A5), driven by the reference's own driver bin/ref-g1.d/antlr/AntlrGradle.java (as Gradle's ANTLR plugin
+;; drives it). bin/antlr-g1 builds it (a whole-program j2g: night) and runs it over the 10 grammars; its output, after the
+;; build's post-steps, is judged file for file against ref/antlr.edn (the header's date masked). Data only.
+{:name "antlrtool"
+ :main-class AntlrGradle
+ :java {:release 25
+        :javac ["-Xlint:none" "-encoding" "UTF-8"]
+        :modules [{:name "antlr-runtime" :artifact "org.antlr:antlr-runtime:3.5.2" :closure {:optional ["**"]}}
+                  {:name "ST4" :artifact "org.antlr:ST4:4.0.8" :deps ["antlr-runtime"] :closure {:optional ["**"]}}
+                  {:name "antlr" :artifact "org.antlr:antlr:3.5.2" :deps ["antlr-runtime" "ST4"] :resources :jar
+                   :closure {:optional ["**"]}}
+                  {:name "driver" :src ["$repo/bin/ref-g1.d/antlr"] :deps ["antlr"]}]}}

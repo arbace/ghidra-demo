@@ -1,0 +1,200 @@
+#!/bin/bash
+# bin/run-g1 STEP...: G1's run half (plan/G1.md §5.4): SleighCompile built by Arbace into a Go executable and run
+# over the 150 specs the build compiles, each .sla judged against the JDK's reference (ref/sla-jdk26.edn). STEPs:
+#   analyze   bin/j2g --analyze-only over the program's forms (the java-project read, then j2g's world loaded and
+#             analyzed, nothing translated): the analysis failures and the memory, before the build. Heavy: night
+#   build     Arbace's bin/arbace-go --build-program over plan/softwaremodeling.edn (a program directory made in
+#             WORK/program: program.edn the plan, :name sleighcompile), the read by --chunk (JAVA_PROJECT_CHUNK,
+#             default 400); the executable WORK/sleighcompile and j2g's report (refused classes A7, services A4,
+#             metadata roots A6) copied beside it. Heavy (one whole-program j2g, about 20+ GiB): night
+#   run       the executable over every processor module of a fresh copy of Ghidra/Processors (WORK/sleigh), as
+#             bin/ref-g1 sleigh runs the JDK (the module's directory the working directory, -i
+#             ./build/tmp/sleighArgs.txt -DBaseDir=TREE/ -a ./data/languages, the census's options), one module at a
+#             time, each started only while MemAvailable >= RUN_G1_MIN_GIB (8): results/sla-go.edn
+#   judge     results/sla-go.edn against ref/sla-jdk26.edn spec by spec (size, SHA-256, the inflated stream's), then
+#             the negative control: each spec held to the next spec's digest must differ (150 crossed pairs). A spec
+#             that differs passes as GJ2 (plan/G1.md §13, the user 2026-12-03) when it equals ref/sla-jdk26-nolibm.edn's,
+#             the JDK's run with HotSpot's libm intrinsics off (Math.log as StrictMath, as Arbace's jrt), and that
+#             reference's differs from ref/sla-jdk26.edn's: its .sla depends on Math.log's last bit
+# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE (javac's tool), ARBACE_HOST_EXE,
+# ARBACE_GHIDRA_STORE, G1_ANTLR (the ANTLR output, default the store's work/g1/antlr/gen, the reference's), RUN_G1_WORK
+# (default the store's work/run-g1).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+work=${RUN_G1_WORK:-$ARBACE_GHIDRA_STORE/work/run-g1}
+min_gib=${RUN_G1_MIN_GIB:-8}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/sleighcompile
+log() { echo "run-g1: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+program_dir() { # the program directory --build-program reads: program.edn the plan with its :name
+  local d=$work/program
+  rm -rf "$d"; mkdir -p "$d"
+  sed 's|^{:main-class |{:name "sleighcompile"\n :main-class |' "$repo/plan/softwaremodeling.edn" > "$d/program.edn"
+  echo "$d"
+}
+inputs_check() {
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; exit 1; }
+  [ -d "$antlr/ghidra/sleigh/grammar" ] || { log "no ANTLR output $antlr (G1_ANTLR; bin/ref-g1 antlr)"; exit 1; }
+  "$repo/bin/fetch-deps" --check >&2 || exit 1
+}
+
+step_analyze() {
+  inputs_check
+  local d jp=$work/java-project
+  d=$(program_dir)
+  # the read as --build-program makes it, then j2g's analysis alone over its forms and resources
+  JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} "$arbace/bin/java-project" read "$d" "$jp" --no-classes $(java_args) \
+    > "$work/analyze-read.log" 2>&1 || { tail -20 "$work/analyze-read.log" >&2; return 1; }
+  local res=() a
+  for a in $(find "$jp/resources.jars" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort); do res+=(--resources "$jp/resources.jars/$a"); done
+  # the plan's :outside (A8, A8b): the declarations outside the world, as --build-program passes them
+  if [ -s "$jp/outside.args" ]; then mapfile -t a < "$jp/outside.args"; res+=("${a[@]}"); fi
+  (cd "$arbace" && /usr/bin/time -v bin/j2g --program --entry ghidra.pcodeCPort.slgh_compile.SleighCompile \
+     --java-namespaces "$jp/forms.all" --input "$jp/forms.all" "${res[@]}" --analyze-only --out "$work/analyze") \
+    > "$work/analyze.log" 2>&1 || true
+  grep -E 'analysis failures|Maximum resident|Elapsed' "$work/analyze.log" >&2 || true
+  [ -f "$work/analyze/report.edn" ] || { log "analyze: no report ($work/analyze.log)"; return 1; }
+  log "analyze: $work/analyze/report.edn"
+}
+
+step_build() {
+  inputs_check
+  local d t0=$SECONDS
+  d=$(program_dir)
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$d") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/sleighcompile/amd64/sleighcompile" "$exe"
+  local r=$arbace/target/arbace-go/programs/sleighcompile/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s; $(grep -E 'Maximum resident' "$work/build.log" | sort -k6 -n | tail -1 | sed 's/^\s*//')"
+}
+
+proc_modules() { # as bin/ref-g1's: the processor modules with an option list in the census, in its order
+  sed -n 's/^ *\(:processor-options {\)\{0,1\}"\([^"]*\)" {:applies-processorProject true :options \[\(.*\)\]}.*/\2|\3/p' "$repo/census/g1.edn"
+}
+
+step_run() {
+  [ -x "$exe" ] || { log "no executable $exe (run-g1 build)"; return 1; }
+  local T=$work/sleigh line m opts o d t0 st=0
+  rm -rf "$T"; mkdir -p "$T/ghidra/Ghidra" "$T/log"
+  cp -r "$src/Ghidra/Processors" "$T/ghidra/Ghidra/"
+  find "$T" -name '*.sla' -delete
+  while IFS= read -r line; do
+    m=${line%%|*}; opts=${line#*|}
+    d=$T/ghidra/Ghidra/Processors/$m
+    mkdir -p "$d/build/tmp"; : > "$d/build/tmp/sleighArgs.txt"
+    for o in $opts; do o=${o//\"/}; echo "$o" >> "$d/build/tmp/sleighArgs.txt"; done
+    wait_mem
+    t0=$SECONDS
+    (cd "$d" && /usr/bin/time -v -o "$T/log/$m.time" "$exe" -i ./build/tmp/sleighArgs.txt "-DBaseDir=$T/" -a ./data/languages) \
+      > "$T/log/$m.out" 2>&1 || { log "run: $m exited $?"; st=1; }
+    log "run: $m $((SECONDS - t0)) s, $(sed -n 's/.*Maximum resident set size (kbytes): \([0-9]*\)/\1/p' "$T/log/$m.time" | awk '{printf "%.2f GiB", $1/1048576}')"
+  done < <(proc_modules)
+  mkdir -p "$repo/results"
+  {
+    echo ";; G1's run half (plan/G1.md §5.4): SleighCompile built by Arbace (bin/run-g1 build: bin/arbace-go --build-program over"
+    echo ";; plan/softwaremodeling.edn) and run over every processor module as bin/ref-g1 sleigh runs the JDK. One map a .sla, as"
+    echo ";; ref/sla-jdk26.edn's (no wall: the run's per module is in :modules). Written by bin/run-g1 run; judged by bin/run-g1 judge."
+    echo "{:step :sleigh-go"
+    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
+    echo " :modules"
+    echo " ["
+    for f in "$T"/log/*.time; do
+      m=$(basename "$f" .time)
+      printf '  {:module "%s" :wall "%s" :peak-kib %s :exit %s}\n' "$m" \
+        "$(sed -n 's/.*Elapsed (wall clock) time (h:mm:ss or m:ss): //p' "$f")" \
+        "$(sed -n 's/.*Maximum resident set size (kbytes): //p' "$f")" \
+        "$(sed -n 's/.*Exit status: //p' "$f")"
+    done
+    echo " ]"
+    echo " :sla"
+    echo " ["
+    python3 -I - "$T" <<'PY'
+import hashlib, os, sys, zlib
+T = sys.argv[1]; P = os.path.join(T, 'ghidra/Ghidra/Processors')
+for m in sorted(os.listdir(P)):
+    L = os.path.join(P, m, 'data/languages')
+    for dp, dn, fn in sorted(os.walk(L)):
+        dn.sort()
+        for n in sorted(fn):
+            if not n.endswith('.sla'): continue
+            p = os.path.join(dp, n); b = open(p, 'rb').read()
+            ok = b[:3] == b'sla'
+            try: inf = zlib.decompress(b[4:]) if ok else b''
+            except Exception: inf = b''
+            spec = os.path.relpath(p, os.path.join(T, 'ghidra'))[:-4] + '.slaspec'
+            print('  {:spec "%s" :module "%s" :bytes %d :sha256 "%s" :version %s :inflated-bytes %d :inflated-sha256 "%s"}' % (
+                spec, m, len(b), hashlib.sha256(b).hexdigest(), b[3] if ok else 'nil', len(inf), hashlib.sha256(inf).hexdigest()))
+PY
+    echo " ]}"
+  } > "${RUN_G1_RESULTS:-$repo/results/sla-go.edn}"
+  log "run: $(grep -c ':spec' "${RUN_G1_RESULTS:-$repo/results/sla-go.edn}") .sla in results/sla-go.edn"
+  return $st
+}
+
+step_judge() {
+  [ -f "${RUN_G1_RESULTS:-$repo/results/sla-go.edn}" ] || { log "no results/sla-go.edn (run-g1 run)"; return 1; }
+  python3 -I - "$repo/ref/sla-jdk26.edn" "${RUN_G1_RESULTS:-$repo/results/sla-go.edn}" "$repo/ref/sla-jdk26-nolibm.edn" <<'PY'
+import os, re, sys
+def rows(f):
+    out = {}
+    for l in open(f, encoding='utf-8'):
+        m = re.search(r'\{:spec "([^"]*)" :module "[^"]*" :bytes (\d+) :sha256 "([0-9a-f]+)" :version \S+ :inflated-bytes (\d+) :inflated-sha256 "([0-9a-f]+)"', l)
+        if m: out[m.group(1)] = (int(m.group(2)), m.group(3), int(m.group(4)), m.group(5))
+    return out
+ref, got = rows(sys.argv[1]), rows(sys.argv[2])
+nolibm = rows(sys.argv[3]) if os.path.exists(sys.argv[3]) else {}
+specs = sorted(ref)
+equal = [s for s in specs if got.get(s) == ref[s]]
+# GJ2: equal to the JDK's run with the libm intrinsics off, where that run's .sla differs from the default run's
+libm_dep = [s for s in specs if s in nolibm and nolibm[s] != ref[s]]
+gj2 = [s for s in libm_dep if got.get(s) == nolibm[s]]
+inf_only = [s for s in specs if s in got and got[s] != ref[s] and s not in gj2 and got[s][3] == ref[s][3]]
+missing = [s for s in specs if s not in got]
+differ = [s for s in specs if s in got and got[s] != ref[s] and s not in gj2 and s not in inf_only]
+extra = sorted(set(got) - set(ref))
+if nolibm:
+    print('run-g1 judge: ref/sla-jdk26-nolibm.edn: %d of %d specs, %d differ from ref/sla-jdk26.edn (their .sla depends on Math.log\'s last bit): %s' % (
+        len([s for s in specs if s in nolibm]), len(specs), len(libm_dep), ' '.join(os.path.basename(s) for s in libm_dep)))
+for s in gj2: print('run-g1 judge: equal to the JDK\'s with the libm intrinsics off (GJ2): %s' % s)
+for s in differ[:20]: print('run-g1 judge: differs: %s (%d bytes, want %d)' % (s, got[s][0], ref[s][0]))
+for s in inf_only[:20]: print('run-g1 judge: the inflated stream equal, the compressed bytes differ: %s' % s)
+for s in missing[:20]: print('run-g1 judge: no .sla: %s' % s)
+print('run-g1 judge: %d of %d .sla equal to the JDK\'s byte for byte, %d more to the JDK\'s with the libm intrinsics off (GJ2); %d differ only compressed, %d differ, %d missing, %d extra' % (
+    len(equal), len(specs), len(gj2), len(inf_only), len(differ), len(missing), len(extra)))
+# the negative control: each spec against the next spec's digest must differ
+crossed = sum(1 for i, s in enumerate(specs) if s in got and got[s] == ref[specs[(i + 1) % len(specs)]])
+same_ref = sum(1 for i, s in enumerate(specs) if ref[s] == ref[specs[(i + 1) % len(specs)]])
+print('run-g1 judge: control: %d crossed pairs equal (%d of the reference\'s own neighbours are equal specs: Dalvik, PIC24)' % (crossed, same_ref))
+ok = len(equal) + len(gj2) == len(specs) and not extra and crossed == same_ref
+sys.exit(0 if ok else 1)
+PY
+}
+
+for s in "$@"; do
+  case $s in
+    analyze) step_analyze ;;
+    build) step_build ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    *) usage ;;
+  esac
+done

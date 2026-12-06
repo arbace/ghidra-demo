@@ -30,10 +30,13 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
   front|nread|classes]` reads it module by module; `bin/compare-classes` judges the class files against `ref/`;
   `results/read-g1.edn`, the read half's numbers.
 - `plan/G1.md`: G1's plan: what the census changed, Arbace's work items (A1-A13 with their GH numbers), the JDK
-  reference to record, the build plan's shape and the order of work.
+  reference to record, the build plan's shape, the order of work, and since §9 A8's design and results.
 
 ## Status
 
+- `plan/softwaremodeling.edn`, `plan/tests-g1.edn`, `plan/antlr-tool.edn`: the programs Arbace builds (SleighCompile, the tests with
+  RefJUnit, the ANTLR tool), as Arbace's `program.edn`; `bin/read-g1`, `bin/run-g1`, `bin/test-g1`, `bin/antlr-g1` drive Arbace over
+  them and judge the results (`results/`) against `ref/`.
 - **G0 done (2026-11-10).**
   - Ghidra 12.2's tarball is pinned: 80,858,383 bytes, SHA-256 `ade4fd6e…f3c3`, commit `8ca90770` checked in the
     archive's pax header, 20,548 files.
@@ -74,5 +77,19 @@ The plan (milestones G0-G5) and the survey behind it: Arbace's `.tmp/plans/GHIDR
     log4j-core keeps 661 of 741 files, the 80 left out naming Jackson, Kafka, JMS, mail, ZeroMQ, Commons CSV and JCTools.
   - The night's (g1's slot, over 4 GiB): `ARBACE=<a checkout with ghidra-read> bin/read-g1 --check nread --modules
     SoftwareModeling` (expected near the front's 9.2 GiB, the ANTLR output's chunk).
+- **G1 by day (2026-11-10/11)**: the read half (`results/read-g1.edn`: front 4,893 of 4,893 files, nread 3,229 of 3,232, the ten
+  modules' 6,009 class files equal to the JDK's); Arbace's A1-A13 built but A8 (`plan/G1.md` §7); the run, tests and ANTLR drivers
+  `bin/run-g1`, `bin/test-g1`, `bin/antlr-g1` with their plans (`plan/tests-g1.edn`, `plan/antlr-tool.edn`) and judges, each judge
+  checked against its reference and with a row tampered. The heavy runs are night 18's (Arbace's `.tmp/night18/slots/`).
+- **G1 by day, 2026-11-16** (`plan/G1.md` §8): nread over every module 4,893 of 4,893 equal (`results/read-g1.edn`); the census
+  rerun, deterministic; the test program's 6,174 class files equal to the JDK's (`results/tests-classes-g1.edn`); `bin/run-g1
+  analyze` over B2's world: 23 failing classes the run reaches, so A8 is to be built (`results/analyze-g1.edn`), and an Arbace
+  resource-merge bug fixed (`mac/ghidra-g1n` `127eac68c`). The builds and runs wait for B2's executable (§8's list).
+- **A8 and A8b built, 2026-11-16** (`plan/G1.md` §9; Arbace `ghidra-a8`): the classes outside Arbace's world (the platform's
+  modules but java.base, the class path's binary jars) declared from their class files, each use a stub that throws when
+  reached; `bin/run-g1 analyze` 1,835 failing classes to 20, the run-reached 23 to 0 (`results/analyze-g1.edn` `:after-a8`).
+  Two stubs remained on the run's path; round 49 (the user) settled both: guava is a sources module (jsr305 3.0.2 and
+  checker-qual 3.37.0 pinned; 201 files, read and compiled), and PropertyChangeEvent and PropertyChangeListener join Arbace's
+  world (GH5 (iii); its jdk/ conversion pending a quiet memory window, `plan/G1.md` §9).
 - **Next: G1** (`plan/G1.md` §5). It waits for the user's decision on GH4 (ii) and on fetching log4j's annotation-only
   compile dependencies.

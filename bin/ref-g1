@@ -8,6 +8,9 @@
 #   sleigh    SleighCompile over every processor module's data/languages (the 150 specs the build compiles), a
 #             copy of Ghidra/Processors in the work tree, -Xlog:class+load,class+init: ref/sla-jdk26.edn and
 #             ref/sleigh-closure-jdk26.edn
+#   sleigh-nolibm  (only when named; GJ2, plan/G1.md §13) sleigh's run again with HotSpot's libm intrinsics off
+#             (-XX:+UnlockDiagnosticVMOptions -XX:-UseLibmIntrinsic: Math.log and the rest as StrictMath, fdlibm), no class
+#             logs: ref/sla-jdk26-nolibm.edn, the reference of the specs whose .sla depends on Math.log's last bit
 #   junit     JUnit 4.13.2 over the census's 34 :plain and :gtest classes of SoftwareModeling, one JVM a class
 #             (Gradle's forkEvery = 1): ref/junit-softwaremodeling-jdk26.edn
 #   controls  determinism (antlr, compile, sleigh and junit run again into a second work tree, the same digests),
@@ -116,7 +119,7 @@ helpers() { # helpers W: the helper classes compiled into W/helpers
   local W=$1 cp
   mkdir -p "$W/helpers"
   cp=$(jar org.antlr:antlr:3.5.2):$(jar junit:junit:4.13.2):$(jar org.apache.logging.log4j:log4j-api:2.26.1)
-  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*.java
+  "$javac" -J-Xmx512m -nowarn -d "$W/helpers" -cp "$cp" "$repo"/bin/ref-g1.d/*/*.java
 }
 
 # --- 1. ANTLR -----------------------------------------------------------------------------------------------------
@@ -146,16 +149,17 @@ for n in sorted(os.listdir(d)):
 PY
 }
 antlr_digests() { # antlr_digests W: one EDN map a generated file (raw, and with ANTLR's dated header line masked)
-  python3 -I - "$1/antlr/gen" <<'PY'
+  python3 -I - "$1/antlr/gen" "$repo/bin/lib/antlr_order.py" <<'PY'
 import hashlib, os, re, sys
 root = sys.argv[1]
+exec(compile(open(sys.argv[2]).read(), sys.argv[2], 'exec'))
 for dp, dn, fn in sorted(os.walk(root)):
     dn.sort()
     for n in sorted(fn):
         p = os.path.join(dp, n); b = open(p, 'rb').read()
         m = re.sub(rb'(// \$ANTLR 3\.5\.2 [^\n]*?) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d', rb'\1 DATE', b)
-        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s"}' % (os.path.relpath(p, root), len(b),
-              hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest()))
+        print('  {:file "%s" :bytes %d :sha256 "%s" :sha256-date-masked "%s" :sha256-order-masked "%s"}' % (os.path.relpath(p, root),
+              len(b), hashlib.sha256(b).hexdigest(), hashlib.sha256(m).hexdigest(), hashlib.sha256(order_mask(m)).hexdigest()))
 PY
 }
 step_antlr() {
@@ -165,10 +169,12 @@ step_antlr() {
   f=$ref/antlr.edn
   {
     echo ";; G1's reference, step 1 (plan/G1.md §3): ANTLR 3.5.2's org.antlr.Tool over SoftwareModeling's 10 grammars as"
-    echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
+    echo ";; Gradle's ANTLR plugin drives it (bin/ref-g1.d/antlr/AntlrGradle.java), then the build's doLast (SleighLexer*.java"
     echo ";; deleted, 'package ghidra.sleigh.grammar;' prepended). Written by bin/ref-g1 antlr, by hand (the oracle tier)."
     echo ";; The files carry ANTLR's header line with the generation's date and time: :sha256-date-masked masks it (the"
-    echo ";; determinism control compares it); the .tokens files are listed too. The files stay in the store, not committed."
+    echo ";; determinism control compares it), :sha256-order-masked the order of ANTLR's two identity-hashed sets too"
+    echo ";; (bin/lib/antlr_order.py; plan/G1.md §13, GJ1); the .tokens files are listed too. The files stay in the store,"
+    echo ";; not committed."
     echo "{:step :antlr"
     ident $antlr_tool
     echo " :grammars [$(printf '"%s" ' "${grammars[@]}" | sed 's/ $//')]"
@@ -258,8 +264,11 @@ step_compile() {
 proc_modules() { # the processor modules with an option list in the census, in its order
   sed -n 's/^ *\(:processor-options {\)\{0,1\}"\([^"]*\)" {:applies-processorProject true :options \[\(.*\)\]}.*/\2|\3/p' "$repo/census/g1.edn"
 }
+jvm_extra=() # sleigh_run's JVM options beyond Gradle's: sleigh's class logs, sleigh-nolibm's intrinsics off
 sleigh_run() { # sleigh_run W TREE: every processor module of TREE/ghidra/Ghidra/Processors (copied fresh) compiled
   local W=$1 T=$2 line m opts o d t0 cp
+  local -a xo=(${jvm_extra[@]+"${jvm_extra[@]}"})
+  [ ${#xo[@]} -gt 0 ] || xo=("-Xlog:class+load=info,class+init=info:file=$T/log/%m.classlog:uptime,tags")
   rm -rf "$T"; mkdir -p "$T/ghidra/Ghidra"
   cp -r "$src/Ghidra/Processors" "$T/ghidra/Ghidra/"
   find "$T" -name '*.sla' -delete
@@ -274,7 +283,7 @@ sleigh_run() { # sleigh_run W TREE: every processor module of TREE/ghidra/Ghidra
     wait_mem
     log "sleigh: $m"
     t0=$(now_ms)
-    (cd "$d" && "$java" -Xmx2048M "-Xlog:class+load=info,class+init=info:file=$T/log/$m.classlog:uptime,tags" -cp "$cp" \
+    (cd "$d" && "$java" -Xmx2048M "${xo[@]//%m/$m}" -cp "$cp" \
       ghidra.pcodeCPort.slgh_compile.SleighCompile -i ./build/tmp/sleighArgs.txt "-DBaseDir=$T/" -a ./data/languages 2>&1 \
       | while IFS= read -r l; do printf '%s\t%s\n' "$EPOCHREALTIME" "$l"; done) > "$T/log/$m.out"
     echo $(( $(now_ms) - t0 )) > "$T/log/$m.wall-ms"
@@ -348,6 +357,37 @@ step_sleigh() {
   } > "$f"
   closure_record "$T"
   log "sleigh: $(grep -c ':spec ' "$f") .sla, $(cat "$T"/log/*.wall-ms | awk '{s+=$1} END{print s}') ms in all"
+}
+step_sleigh-nolibm() { # GJ2: sleigh's run with the libm intrinsics off, its .sla digests alone
+  local W=$work T=$work/sleigh/nolibm f m
+  [ -d "$W/classes/SoftwareModeling" ] || compile_all "$W"
+  jvm_extra=(-XX:+UnlockDiagnosticVMOptions -XX:-UseLibmIntrinsic -XX:-UsePerfData) # no hsperfdata in /tmp
+  sleigh_run "$W" "$T"
+  jvm_extra=()
+  f=$ref/sla-jdk26-nolibm.edn
+  {
+    echo ";; G1's reference for GJ2 (plan/G1.md §13, the user 2026-12-03): ref/sla-jdk26.edn's run again with HotSpot's libm"
+    echo ";; intrinsics off, java -Xmx2048M -XX:+UnlockDiagnosticVMOptions -XX:-UseLibmIntrinsic, so Math.log and the rest are"
+    echo ";; computed as StrictMath (fdlibm), as Arbace's jrt computes them. On amd64 the default JVM's Math.log is Intel LIBM's"
+    echo ";; intrinsic, which Java SE allows to differ from fdlibm by 1 ulp; a spec whose .sla differs between the two"
+    echo ";; references depends on that bit. One map a .sla, as ref/sla-jdk26.edn's. Written by bin/ref-g1 sleigh-nolibm, by hand."
+    echo "{:step :sleigh-nolibm"
+    ident $(for m in "${modules[@]}"; do echo ${api[$m]}; done) $runtime_only
+    echo " :jvm-options [\"-Xmx2048M\" \"-XX:+UnlockDiagnosticVMOptions\" \"-XX:-UseLibmIntrinsic\" \"-XX:-UsePerfData\"]"
+    echo " :modules"
+    echo " ["
+    while IFS= read -r line; do
+      m=${line%%|*}
+      printf '  {:module "%s" :options [%s] :wall-ms %s :stdout-lines %d :stdout-sha256 "%s"}\n' "$m" "${line#*|}" \
+        "$(cat "$T/log/$m.wall-ms")" "$(wc -l < "$T/log/$m.out")" "$(cut -f2- "$T/log/$m.out" | sha256sum | cut -d' ' -f1)"
+    done < <(proc_modules)
+    echo " ]"
+    echo " :sla"
+    echo " ["
+    sla_digests "$T"
+    echo " ]}"
+  } > "$f"
+  log "sleigh-nolibm: $(grep -c ':spec ' "$f") .sla; differing from ref/sla-jdk26.edn: $(diff <(grep -o ':spec "[^"]*".*:sha256 "[0-9a-f]*"' "$ref/sla-jdk26.edn") <(grep -o ':spec "[^"]*".*:sha256 "[0-9a-f]*"' "$f") | grep -c '^>')"
 }
 closure_record() { # the class load and init logs of every module's run, as the runtime closure
   local T=$1
@@ -459,7 +499,7 @@ step_junit() {
     echo ";; with javaTestProject.gradle's JVM options but java.awt.headless (true here: no display) and the paths (the work"
     echo ";; tree's; the tests see a private copy of Ghidra's tree, into which SolverTest's Application compiles languages:"
     echo ";; :tree-written). Class path: SoftwareModeling's test.slow and test classes, its test resources, its runtime class path,"
-    echo ";; junit 4.13.2, hamcrest 2.2 and hamcrest-core 1.3; the listener bin/ref-g1.d/RefJUnit.java. One map a method:"
+    echo ";; junit 4.13.2, hamcrest 2.2 and hamcrest-core 1.3; the listener bin/ref-g1.d/junit/RefJUnit.java. One map a method:"
     echo ";; its result and what it wrote to System.out (size, SHA-256). Written by bin/ref-g1 junit, by hand."
     echo "{:step :junit"
     ident $(for m in "${modules[@]}"; do echo ${api[$m]}; done) $runtime_only $test_deps
@@ -555,5 +595,5 @@ steps=("$@"); [ ${#steps[@]} -gt 0 ] || steps=(antlr compile sleigh junit contro
 "$repo/bin/fetch-deps" --check >&2
 "$repo/bin/fetch-ghidra" --check >&2
 for s in "${steps[@]}"; do
-  case $s in antlr|compile|sleigh|junit|controls) "step_$s" ;; closure) closure_record "$work/sleigh/run1" ;; judge) controls_judge ;; *) echo "usage: bin/ref-g1 [antlr|compile|sleigh|junit|controls]..." >&2; exit 2 ;; esac
+  case $s in antlr|compile|sleigh|sleigh-nolibm|junit|controls) "step_$s" ;; closure) closure_record "$work/sleigh/run1" ;; judge) controls_judge ;; *) echo "usage: bin/ref-g1 [antlr|compile|sleigh|sleigh-nolibm|junit|controls]..." >&2; exit 2 ;; esac
 done

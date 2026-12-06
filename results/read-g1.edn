@@ -30,10 +30,32 @@
   {:module "Project" :files 406 :front {:equal 406 :s 165 :peak 2.19} :nread {:equal 406 :native 406 :fallbacks 0 :peak 2.62} :classes {:classes 707 :jdk-equal 707 :peak 0.79}}
   {:module "Graph" :files 176 :front {:equal 176 :s 67 :peak 1.61} :nread {:equal 176 :native 176 :fallbacks 0 :peak 1.39} :classes {:classes 244 :jdk-equal 244 :peak 0.53}}
   {:module "SoftwareModeling" :files 1661 :front {:equal 1661 :s 825 :peak 9.20 :note "the peak is the ANTLR output's chunk (SleighParser.java, 751 KB); the other four chunks 2.7-3.3"}
-   :nread :night :classes {:classes 2245 :jdk-equal 2245 :peak 1.44}}]
+   :nread {:equal 1661 :native 1660 :fallbacks 1 :peak 5.54 :run "2026-11-16"
+           :fallback {"ghidra/program/model/address/AddressCollectors.java" "declined :names/type-tree: -"}}
+   :classes {:classes 2245 :jdk-equal 2245 :peak 1.44}}]
  :totals {:front {:files 4893 :equal 4893}
-          :nread {:files 3232 :equal 3229 :differ 3 :fallbacks 0 :not-run ["SoftwareModeling"]}
+          :nread {:files 3232 :equal 3229 :differ 3 :fallbacks 0 :not-run ["SoftwareModeling"] :by-day "2026-11-10"}
+          :nread-2026-11-16 {:files 4893 :equal 4893 :differ 0 :native 4892 :fallbacks 1 :modules 13 :s 2482 :peak 5.80}
+          :nread-next {:files 4893 :equal 4893 :differ 0 :native 4872 :fallbacks 21 :modules 14 :s 1490 :peak 5.47 :run "2026-11-29"
+                       :fallbacks-by-module {"log4j-core" 3 "guava" 10 "Generic" 3 "Project" 2 "SoftwareModeling" 3}
+                       :declines [":names/hoist: no symbol" ":names/type-tree: -"]}
           :classes {:ghidra-class-files 6009 :jdk-equal 6009 :dependency-class-files 1351}}
+ ;; The nread level again, 2026-11-16, every module (bin/read-g1 --check nread --chunk 400, the store's work/read-g1-1116,
+ ;; its nread.log): Arbace's java-night 989b6607a (ghidra-g1b and java-nread-g1's two fixes merged; a worktree
+ ;; of mac/java-night, no commit of its own), the tools' host main's stage 0 (seed d5548e72), javac's tool
+ ;; javac-f70d1a9d900eb07a9afc (next 9da791cd4's key; REPR_JAVA_STALE_OK=1: no tool at java-night's key, which needs
+ ;; java-night's Go build; repr/java's namespaces, RT.toolSource's, evaluated from the worktree where they differ from the
+ ;; tool's). 4,893 of 4,893 files equal, the three differing files of 2026-11-10 now equal (the two fixes), 0 failed, 0 javac
+ ;; errors; one file read with javac's answer (AddressCollectors.java: the native provider declines a name in a type tree,
+ ;; likely Collector's member type Characteristics inside an anonymous class made with a diamond; its forms still equal). 41 min,
+ ;; peak 5.8 GiB (SoftwareModeling's ANTLR chunk; 9.2 GiB in the front run of 2026-11-10). To confirm on B2's own javac tool.
+ ;; The nread level on next, 2026-11-29 (G1 §12's job 5, driver run g1i-1129T1952a; bin/read-g1 --check nread, the store's
+ ;; work/read-g1-next, its nread.log): Arbace's worktree ghidra-g1i at ff359a582 (train 12, in next), main's stage 0 the tools'
+ ;; host, javac's tool javac-3d981a30166e (train 12's, at that commit's key). 4,893 of 4,893 files equal, 0 failed, 0 javac errors;
+ ;; 21 files read with javac's answer (1 on 2026-11-16): the native provider declines ":names/hoist: no symbol" and
+ ;; ":names/type-tree: -"; the same two declines account for every fallback of jdk26u's modules in Arbace's train 14 jdk
+ ;; check (2026-11-30), so they are Arbace's (its nattr), reported there; the forms stay equal. The modules' reads 1,490 s of the
+ ;; job's 171 min (its ticket waited in the big lock); peak 5.47 GiB (SoftwareModeling).
  :nread-findings
  ;; repr/java's native provider (Arbace's arbace.repr.java.nattr), both reproduced by Arbace-only sources (the
  ;; ghidra-read worktree's .tmp/nread-repro): reported to Arbace, not Ghidra's

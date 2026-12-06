@@ -1,0 +1,214 @@
+#!/bin/bash
+# bin/test-g1 STEP...: G1's tests (plan/G1.md §5.5): SoftwareModeling's 34 :plain and :gtest classes (census/g1.edn)
+# built by Arbace with JUnit 4.13.2 from its sources (A10) and run on the Go build, each method judged by its own
+# JUnit verdict against the JDK's run (ref/junit-softwaremodeling-jdk26.edn). STEPs:
+#   plan    WORK/program/program.edn: plan/softwaremodeling.edn with plan/tests-g1.edn's additions merged (the test
+#           program's :main-class, :properties with their paths made absolute under WORK, Generic's JUnit as a module, the
+#           added modules, the Ghidra modules' :location under WORK/junit-tree), :name junitg1
+#   build   Arbace's bin/arbace-go --build-program over it (the read by --chunk, JAVA_PROJECT_CHUNK, default 400): the
+#           executable WORK/junitg1. Heavy (one whole-program j2g): night
+#   classpath  WORK/junit-cp, the entry plan/tests-g1.edn's java.class.path names ($work/junit-cp, absolute): a symlink to
+#           SoftwareModeling's test resources in the run's private tree (WORK/junit-tree/TOP/Ghidra/Framework/SoftwareModeling/
+#           src/test/resources), the reference's class-path entry (bin/ref-g1's junit_run), so that Ghidra's layout finds
+#           its application root (Ghidra/, with its modules and processors) by the canonical path's parents, as there
+#   run     each class in its own process, as bin/ref-g1 junit: a private copy of Ghidra's tree (WORK/junit-tree), the
+#           working directory WORK/junit-tmp (the program's properties name both by absolute paths), RefJUnit OUT CLASS;
+#           each process started only while MemAvailable >= TEST_G1_MIN_GIB (8): results/junit-softwaremodeling-go.edn
+#   judge   every method's line against the reference's: the result (:pass for all 377 there) and what it wrote to
+#           System.out (size and SHA-256); then the negative control: the reference with one method's result changed
+#           must not judge equal
+# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR, TEST_G1_WORK
+# (default the store's work/test-g1).
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+. "$repo/bin/lib/store.bash"
+arbace=${ARBACE:-/root/arbace}
+top=$(edn_str "$repo/pin/ghidra.edn" top)
+src=$ARBACE_GHIDRA_STORE/src/$top
+antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
+work=${TEST_G1_WORK:-$ARBACE_GHIDRA_STORE/work/test-g1}
+min_gib=${TEST_G1_MIN_GIB:-8}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+exe=$work/junitg1
+log() { echo "test-g1: $*" >&2; }
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+wait_mem() {
+  local a
+  while :; do
+    a=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "$a" -ge "$min_gib" ] && return 0
+    log "MemAvailable ${a} GiB < ${min_gib} GiB, waiting"; sleep 60
+  done
+}
+
+step_plan() {
+  mkdir -p "$work/program"
+  python3 -I - "$repo/plan/softwaremodeling.edn" "$repo/plan/tests-g1.edn" "$work/program/program.edn" "$work" "$top" <<'PY'
+# A small reader of the two plans' shapes (maps, vectors, strings, keywords, numbers, symbols), and the merge written
+# back as EDN: only what plan/tests-g1.edn's comment says it adds or replaces.
+import re, sys
+tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
+def read(text):
+    ts = [t for t in tok.findall(text) if t.strip() and t != ',' and not t.startswith(';')]
+    pos = 0
+    def form():
+        nonlocal pos
+        t = ts[pos]; pos += 1
+        if t == '{':
+            m = {}
+            while ts[pos] != '}':
+                k = form(); m[k] = form()
+            pos += 1; return m
+        if t == '[':
+            v = []
+            while ts[pos] != ']': v.append(form())
+            pos += 1; return v
+        if t.startswith('"'): return ('str', bytes(t[1:-1], 'utf-8').decode('unicode_escape'))
+        return ('sym', t)
+    return form()
+def write(x, ind=0):
+    if isinstance(x, dict):
+        return '{' + ('\n' + ' ' * (ind + 1)).join(write(k) + ' ' + write(v, ind + 1) for k, v in x.items()) + '}'
+    if isinstance(x, list):
+        return '[' + ('\n' + ' ' * (ind + 1)).join(write(v, ind + 1) for v in x) + ']'
+    if x[0] == 'str': return '"' + x[1].replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return x[1]
+K = lambda k: ('sym', ':' + k)
+base = read(open(sys.argv[1]).read()); add = read(open(sys.argv[2]).read())
+# the properties' paths absolute under WORK (plan/tests-g1.edn's comment): $work, $tmp (WORK/junit-tmp), $tree (WORK/junit-tree/TOP)
+work, top = sys.argv[4], sys.argv[5]
+subst = lambda v: v.replace('$tmp', work + '/junit-tmp').replace('$tree', work + '/junit-tree/' + top).replace('$work', work)
+props = {k: (('str', subst(v[1])) if v[0] == 'str' else v) for k, v in add[K('properties')].items()}
+out = {K('name'): ('str', 'junitg1'), K('main-class'): add[K('main-class')], K('properties'): props}
+j = base[K('java')]
+mods = j[K('modules')]
+for name, rep in add[K('replace')].items():
+    md = next(m for m in mods if m[K('name')] == name)
+    rm = {a[1] for a in rep.get(K('remove-artifacts'), [])}
+    md[K('artifacts')] = [a for a in md.get(K('artifacts'), []) if a[1] not in rm]
+    md[K('deps')] = md.get(K('deps'), []) + rep.get(K('add-deps'), [])
+j[K('modules')] = mods + add[K('add-modules')]
+# :locations (Arbace's module :location, ghidra-job4-1203): each named module's class-path entry located as the reference's
+# class path names it, its path under WORK like the properties' ($tree)
+for name, loc in add.get(K('locations'), {}).items():
+    md = next(m for m in j[K('modules')] if m[K('name')] == name)
+    md[K('location')] = ('str', subst(loc[1]))
+if K('jdk-extra') in add: j[K('jdk-extra')] = add[K('jdk-extra')]
+if K('resource-shadow') in add: j[K('resource-shadow')] = add[K('resource-shadow')]
+out[K('java')] = j
+open(sys.argv[3], 'w').write(';; Made by bin/test-g1 plan from plan/softwaremodeling.edn and plan/tests-g1.edn: not to be edited.\n' + write(out) + '\n')
+PY
+  log "plan: $work/program/program.edn"
+}
+
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+
+step_build() {
+  [ -f "$work/program/program.edn" ] || step_plan
+  [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }
+  [ -d "$antlr/ghidra/sleigh/grammar" ] || { log "no ANTLR output $antlr (G1_ANTLR)"; return 1; }
+  local t0=$SECONDS
+  (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 JAVA_PROJECT_CHUNK=${JAVA_PROJECT_CHUNK:-400} ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" \
+     /usr/bin/time -v bin/arbace-go --build-program "$work/program") > "$work/build.log" 2>&1 \
+    || { tail -30 "$work/build.log" >&2; log "build failed ($work/build.log)"; return 1; }
+  cp "$arbace/target/arbace-go/programs/junitg1/amd64/junitg1" "$exe"
+  local r=$arbace/target/arbace-go/programs/junitg1/j2g/report.edn
+  if [ -f "$r" ]; then cp "$r" "$work/j2g-report.edn"; fi
+  log "build: $exe in $((SECONDS - t0)) s"
+}
+
+junit_classes() { # as bin/ref-g1's
+  grep -o '{:class "[^"]*" :set "[^"]*" :tests [0-9]* :application-base [a-z]* :base :\(plain\|gtest\)' "$repo/census/g1.edn" \
+    | awk '$6 > 0 {gsub(/"/, "", $2); print $2}'
+}
+
+step_classpath() {
+  # The reference's class path names $tree/Ghidra/Framework/SoftwareModeling/src/test/resources (bin/ref-g1's junit_run), and
+  # SolverTest's GhidraApplicationLayout finds the application root from it: java.io.File.getCanonicalPath (jrt: EvalSymlinks),
+  # then the parents up to Ghidra/application.properties, the root Ghidra/ and the installation directory its parent, whose
+  # modules hold the processors' languages, compiled into the tree (.sla, .sla.lock). Until 2026-12-04 a flat copy outside the
+  # tree with its own application.properties was the root: no module, no language, and SolverTest's three
+  # testGetOperandExportSize methods a NullPointerException (job 4's round 4). A symlink (the run copies the tree after this
+  # step): no copy, and the program's baked absolute path unchanged.
+  local cp=$work/junit-cp
+  rm -rf "$cp"
+  ln -s "$work/junit-tree/$top/Ghidra/Framework/SoftwareModeling/src/test/resources" "$cp"
+  log "classpath: $cp -> $(readlink "$cp")"
+}
+
+step_run() {
+  step_classpath
+  [ -x "$exe" ] || { log "no executable $exe (test-g1 build)"; return 1; }
+  local tree=$work/junit-tree/$top tmp=$work/junit-tmp out=$work/junit.lines c t0
+  rm -rf "$work/junit-tree" "$tmp"; mkdir -p "$work/junit-tree" "$tmp/home" "$work/junit-log"
+  cp -a "$src" "$work/junit-tree/"
+  : > "$out"; : > "$work/junit-log/wall"
+  while IFS= read -r c; do
+    wait_mem
+    t0=$SECONDS
+    (cd "$tmp" && /usr/bin/time -v -o "$work/junit-log/$c.time" "$exe" "$out" "$c") > "$work/junit-log/$c.log" 2>&1 \
+      || log "run: $c exited non-zero ($work/junit-log/$c.log)"
+    echo "$c $((SECONDS - t0))" >> "$work/junit-log/wall"
+  done < <(junit_classes)
+  mkdir -p "$repo/results"
+  {
+    echo ";; G1's tests on the Go build (plan/G1.md §5.5): bin/test-g1 run, the census's 34 classes one process each, RefJUnit's lines"
+    echo ";; (the reference's listener), as ref/junit-softwaremodeling-jdk26.edn's :lines. Judged by bin/test-g1 judge."
+    echo "{:step :junit-go"
+    echo " :arbace \"$(git -C "$arbace" rev-parse HEAD)\""
+    echo " :executable-sha256 \"$(sha256sum < "$exe" | cut -c1-64)\""
+    echo " :classes $(junit_classes | wc -l)"
+    printf ' :methods %d :results {%s}\n' "$(grep -c ':method "' "$out")" \
+      "$(grep -o ':result :[a-z-]*' "$out" | sort | uniq -c | awk '{printf "%s%s %d", (NR>1?" ":""), $3, $1}')"
+    echo " :lines"
+    echo " ["
+    sed 's/^/  /' "$out"
+    echo " ]}"
+  } > "${TEST_G1_RESULTS:-$repo/results/junit-softwaremodeling-go.edn}"
+  log "run: $(grep -c ':method "' "$out") methods in results/junit-softwaremodeling-go.edn"
+}
+
+step_judge() {
+  local got=${TEST_G1_RESULTS:-$repo/results/junit-softwaremodeling-go.edn} ref=$repo/ref/junit-softwaremodeling-jdk26.edn
+  [ -f "$got" ] || { log "no $got (test-g1 run)"; return 1; }
+  python3 -I - "$ref" "$got" <<'PY'
+import re, sys
+pat = re.compile(r'\{:class "([^"]*)" :method (?:"([^"]*)"|nil) :result (:[a-z-]+)(?: :failure "[^"]*")?(?: :message "(?:\\.|[^"\\])*")?(?: :stdout-bytes (\d+) :stdout-sha256 "([0-9a-f]+)")?')
+def rows(f):
+    out = {}
+    for l in open(f, encoding='utf-8'):
+        m = pat.search(l)
+        if m: out[(m.group(1), m.group(2))] = (m.group(3), m.group(4), m.group(5))
+    return out
+ref, got = rows(sys.argv[1]), rows(sys.argv[2])
+def judge(ref, got, quiet=False):
+    eq = [k for k in ref if got.get(k) == ref[k]]
+    bad = [k for k in sorted(ref, key=str) if got.get(k) != ref[k]]
+    extra = [k for k in got if k not in ref]
+    if not quiet:
+        for k in bad[:30]: print('test-g1 judge: %s.%s: want %s, got %s' % (k[0], k[1], ref[k], got.get(k)))
+        for k in extra[:10]: print('test-g1 judge: not in the reference: %s.%s %s' % (k[0], k[1], got[k]))
+    return len(eq), len(bad), len(extra)
+e, b, x = judge(ref, got)
+print('test-g1 judge: %d of %d methods as on the JDK (result and stdout), %d differ, %d extra' % (e, len(ref), b, x))
+# the negative control: the reference with its first method failing must not judge equal
+k0 = sorted(ref, key=str)[0]
+ctl = dict(ref); ctl[k0] = (':fail',) + ref[k0][1:]
+ce, cb, cx = judge(ctl, got, True)
+print('test-g1 judge: control (%s.%s made :fail in the reference): %s' % (k0[0], k0[1], 'fails, as it must' if cb else 'PASSED: the judge is broken'))
+sys.exit(0 if (b == 0 and x == 0 and cb > 0) else 1)
+PY
+}
+
+for s in "$@"; do
+  case $s in
+    plan) step_plan ;;
+    build) step_build ;;
+    classpath) step_classpath ;;
+    run) step_run ;;
+    judge) step_judge ;;
+    *) usage ;;
+  esac
+done

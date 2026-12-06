@@ -1,0 +1,29 @@
+;; G1's test program compiled by javac on Arbace (night 18's slot ghidra-g1-tests-classes, run by day 2026-11-16: it needs no Go
+;; build): bin/test-g1 plan (plan/softwaremodeling.edn with plan/tests-g1.edn merged: 18 modules, JUnit 4.13.2 and hamcrest-core
+;; 1.3 from their pinned sources with Arbace's two variants, SoftwareModeling's test and test.slow sets, the listener RefJUnit),
+;; then Arbace's bin/java-project classes over it module by module (GOMEMLIMIT=2GiB), then bin/compare-classes against
+;; ref/classes-jdk26.edn and its two negative controls (both fail as they must). Arbace: java-night 989b6607a (a worktree of
+;; mac/java-night); javac's tool javac-f70d1a9d900eb07a9afc (next 9da791cd4's key, REPR_JAVA_STALE_OK=1); the tools' host main's
+;; stage 0. Work: the store's work/test-g1-1116. 4 min 49 s, peak 1.45 GiB (SoftwareModeling). Times in seconds, peaks in GiB.
+{:modules
+ [{:module "antlr-runtime" :files 86 :classes 116 :s 2 :peak 0.38}
+  {:module "log4j-api" :files 150 :classes 195 :s 7 :peak 0.62 :closure {:kept 150 :left-out 0}}
+  {:module "log4j-core" :files 661 :classes 1040 :s 16 :peak 0.79 :closure {:kept 661 :left-out 80}}
+  {:module "Utility" :files 83 :classes 93 :jdk-equal 93 :s 3 :peak 0.38}
+  {:module "hamcrest-core" :files 38 :classes 44 :s 3 :peak 0.31 :patches 1}
+  {:module "junit" :files 219 :classes 338 :s 5 :peak 0.49 :patches 1}
+  {:module "Generic" :files 437 :classes 583 :jdk-equal 583 :s 13 :peak 0.73}
+  {:module "DB" :files 97 :classes 123 :jdk-equal 123 :s 5 :peak 0.51}
+  {:module "Gui" :files 171 :classes 230 :jdk-equal 230 :s 6 :peak 0.54}
+  {:module "Help" :files 62 :classes 103 :jdk-equal 103 :s 5 :peak 0.44}
+  {:module "Docking" :files 812 :classes 1545 :jdk-equal 1545 :s 26 :peak 0.99}
+  {:module "FileSystem" :files 91 :classes 136 :jdk-equal 136 :s 5 :peak 0.51}
+  {:module "Project" :files 406 :classes 707 :jdk-equal 707 :s 17 :peak 0.80}
+  {:module "Graph" :files 176 :classes 244 :jdk-equal 244 :s 8 :peak 0.54}
+  {:module "SoftwareModeling" :files 1661 :classes 2245 :jdk-equal 2245 :s 42 :peak 1.45}
+  {:module "SoftwareModeling.test" :files 119 :classes 153 :jdk-equal 153 :s 8 :peak 0.67}
+  {:module "SoftwareModeling.test-slow" :files 11 :classes 12 :jdk-equal 12 :s 2 :peak 0.31}
+  {:module "refjunit" :files 1 :classes 2 :s 1 :peak 0.28}]
+ :totals {:ghidra-class-files 6174 :jdk-equal 6174 :sets 12}
+ :controls {:changed-class-file :fails :another-sets-classes :fails}
+ :note "Generic now compiles against JUnit's module (A10), so every module downstream compiled again: the ten modules' 6,009 class files and the test sets' 165 still equal the JDK's byte for byte"}
