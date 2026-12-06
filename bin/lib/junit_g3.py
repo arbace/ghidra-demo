@@ -57,7 +57,7 @@ def record(repo, p1, p2, ident):
     for c in classes:
         for k in sorted((k for k in r1 if k[0] == c), key=lambda k: (k[1] == ':modules', str(k[1]))):
             l = r1[k]
-            if k in flaky: l = re.sub(r':result :[a-z-]+', ':result :flaky-jdk', l, 1)
+            if k in flaky: l = re.sub(r':result :[a-z-]+', ':result :flaky-jdk', l, count=1)
             lines.append(l)
     meth = [k for k in r1 if k[1] not in (':modules', None)]
     counts = collections.Counter(result(r1[k]) for k in r1 if k[1] != ':modules')
@@ -197,6 +197,8 @@ def judge(gotf, classesf, reff):
     if mpairs:
         print(P + 'control (crossed modules lines, each class against the next differing one): %d of %d pairs judged equal%s' % (
             msame, len(mpairs), ', as they must not' if msame == 0 else ': the judge is broken'))
+    elif mk:
+        print(P + 'control (crossed modules lines): vacuous, every class\'s modules line the same')
     ok &= msame == 0
     # control 3: a classed :flaky-jdk row's result changed on the judged side (a class by result must then fail)
     fk = [k for k in sorted(flaky, key=str) if k in cls and k in got and cls[k][0] != ':any']
