@@ -1,0 +1,350 @@
+#!/bin/bash
+# bin/g4-diff [OPTIONS] A B: G4's judging helper (plan/G4-judging.md). Compares two of G4Export's outputs and prints, for each
+# pair that differs, its first real difference: the section, the item (an address when it has one), the fields that differ,
+# and where to look. A and B are two files of one kind (NAME.export.edn, NAME.meta.edn, NAME.threads.txt) or two output
+# directories (DIR/NAME.{export,meta}.edn and DIR/reopen/NAME.{export,meta}.edn, each pair in turn; NAME from A's files).
+#   A is the reference (the JDK's: the store's work/g4/analyze/release/out), B the run (work/run-g4/runs/out).
+# OPTIONS:
+#   --all              every difference of each pair, not only the first (and each section's counts)
+#   --ignore S,S...    leave these sections out (:memory, :instructions, ... or meta's :extension-points ...): to see past a
+#                      difference already triaged
+#   --dev-meta         drop the development mode's extension points (module "", the third-party jars that release mode does
+#                      not scan; plan/G4.md §4's mode control) from both metas: to hold a run1/run2 meta to the release one
+#   --raw              no normalisation at all (the judge's view: SHA-256 equality)
+#   --threads          also compare NAME.threads.txt (information only, never judged)
+#   --self-test DIR    the helper's own controls over a reference output directory: DIR against itself shows nothing, and a
+#                      crafted change, deletion and meta move are each found where they were made; exit 0 when all hold
+# Normalisations (applied unless --raw; each is named in the output when it changed a line): N1 the thread numbering in
+# NAME.threads.txt (pool-3-thread-1, Log4j2-TF-2-Scheduled-1: JDK runs differ there). The export and the meta have none:
+# G4Export writes them canonical (sorted, no times, no paths, no IDs) and the JDK controls (plan/G4-judging.md §2) found no
+# benign variation in them, so every difference there is real until triaged.
+# Exit: 0 no difference, 1 a difference, 2 usage.
+set -euo pipefail
+exec python3 -I - "$@" <<'PY'
+import difflib, os, re, shutil, sys, tempfile
+
+HINTS = {
+    ':program': 'the import: the ELF loader and the opinion (.ldefs/.opinion: language, compiler), getExecutableSHA256 (jrt MessageDigest)',
+    ':memory': 'the ELF loader\'s blocks; :sha256 is the block\'s bytes through MessageDigest (FileBytes, ByteProvider, the DB\'s buffers)',
+    ':functions': 'function creation and its analyzers (Create Function, Stack, Non-Returning, Apply Data Archives\' signatures, calling conventions from the .cspec)',
+    ':instructions': 'Sleigh\'s decode (G3: 88/88), PcodeOp.toString/Varnode, flows; a missing run of instructions is the disassembler stopped (look for an exception in the log)',
+    ':references': 'Operand/Data Reference, Scalar Operand, Create Address Tables, the ELF loader\'s IMPORTED references',
+    ':symbols': 'the ELF symbol table import and the analyzers\' labels (DAT_, s_, LAB_, FUN_ names follow what was created)',
+    ':data': 'data and strings created (ASCII Strings: NGramUtils/TrigramStringValidator, Character, the charset decoders; ELF structures)',
+    ':datatypes': 'the program\'s DataTypeManager; types resolved from the .gdt archive (packed DB: jrt\'s Inflater, the buffer files)',
+    ':comments': 'the ELF loader\'s EOL comments and analyzers\' comments',
+    ':bookmarks': 'analyzers\' bookmarks: an "Error" bookmark the JDK lacks is often an exception caught by the analyzer',
+    ':modules': 'the Application layout: the tree\'s modules (File.list, canonical paths, Module.manifest)',
+    ':analyzers-enabled': 'the analyzers ClassSearcher gave AutoAnalysisManager (an analyzer missing is an extension point not loaded: A28/A30 roots)',
+    ':analyzers-disabled': 'as :analyzers-enabled',
+    ':tasks-run': 'AutoAnalysisManager\'s timed tasks: a task the JDK ran is missing when its analyzer never ran (an exception still records a task)',
+    ':extension-points': 'ClassSearcher\'s scan of the modules\' jars (JarFile over java.class.path, ExtensionPoint.manifest suffixes)',
+    ':extension-points-loaded': 'Class.forName of an extension point: one moved to not-of-interest is a class the program lacks (pruned or refused by j2g)',
+    ':extension-points-not-of-interest': 'as :extension-points-loaded',
+    ':ghidra': 'application.properties of the tree',
+    'threads': 'information only (never judged)',
+}
+N1 = (re.compile(r'(?<=-)\d+(?=-)|(?<=-)\d+$'), 'N'), 'N1 thread numbering'
+
+def die(msg):
+    print('g4-diff: ' + msg, file=sys.stderr); sys.exit(2)
+
+def kind_of(path):
+    b = os.path.basename(path)
+    for k in ('export', 'meta', 'threads'):
+        if b.endswith('.%s.edn' % k) or b.endswith('.%s.txt' % k): return k
+    return 'text'
+
+def sections(lines):
+    """[(section, [(lineno, text)])]: the export's and meta's top-level keys, each with its item lines."""
+    out, cur = [], ('header', [])
+    for i, l in enumerate(lines, 1):
+        m = re.match(r'^[{ ]?(:[a-z-]+) \[$', l) or re.match(r'^[{ ]?(:[a-z-]+) \[(.*)\]\}?$', l)
+        m2 = re.match(r'^[{ ]?(:[a-z-]+) ', l)
+        if m and l.rstrip().endswith('['):
+            out.append(cur); cur = (m.group(1), [])
+        elif re.match(r'^ \](\})?$', l):
+            out.append(cur); cur = ('header', [])
+        elif m2 and not l.startswith('  '):
+            # one-line sections: {:program {...}, :modules [...], :analyzers-enabled [...], :extension-points-not-of-interest [...]
+            out.append(cur); out.append((m2.group(1), [(i, l)])); cur = ('header', [])
+        else:
+            cur[1].append((i, l))
+    out.append(cur)
+    merged = {}
+    order = []
+    for s, items in out:
+        if not items and s == 'header': continue
+        if s not in merged: merged[s] = []; order.append(s)
+        merged[s] += items
+    return [(s, merged[s]) for s in order]
+
+def read_value(s, i):
+    """the source text of the value starting at s[i] (a string, a balanced [..]/{..}, or an atom) and the index after it"""
+    if s[i] == '"':
+        j = i + 1
+        while s[j] != '"':
+            j += 2 if s[j] == '\\' else 1
+        return s[i:j + 1], j + 1
+    if s[i] in '[{(':
+        depth, j, ins = 0, i, False
+        while True:
+            c = s[j]
+            if ins:
+                if c == '\\': j += 1
+                elif c == '"': ins = False
+            elif c == '"': ins = True
+            elif c in '[{(': depth += 1
+            elif c in ']})':
+                depth -= 1
+                if depth == 0: return s[i:j + 1], j + 1
+            j += 1
+    m = re.compile(r'[^\s\]})]+').match(s, i)
+    return m.group(0), m.end()
+
+def fields(line):
+    """an item line {:k v ...} as [(k, v)] (a one-field line whose value is a map, {:program {...}}, as that map's fields),
+    or None when it is not one"""
+    s = line.strip()
+    if not s.startswith('{'):
+        return None
+    s = s[1:]
+    out, i = [], 0
+    try:
+        while i < len(s):
+            while i < len(s) and s[i] in ' }': i += 1
+            if i >= len(s): break
+            if s[i] != ':': return None
+            k, i = read_value(s, i)
+            while s[i] == ' ': i += 1
+            v, i = read_value(s, i)
+            out.append((k, v))
+    except (IndexError, AttributeError):
+        return None
+    if len(out) == 1 and out[0][1].startswith('{'):
+        return fields(out[0][1]) or out
+    return out or None
+
+def vector_tokens(line):
+    """a one-line vector's strings (:modules [...], :extension-points-not-of-interest [...], a meta's [name suffix module])"""
+    m = re.search(r'\[(.*)\]', line)
+    return re.findall(r'"(?:\\.|[^"\\])*"', m.group(1)) if m else []
+
+def item_key(line):
+    m = re.search(r':(?:addr|entry|from|path|name) ("(?:\\.|[^"\\])*")', line)
+    return m.group(1) if m else None
+
+def normalise(kind, lines, opts, used):
+    if opts['raw']: return lines
+    out = lines
+    if kind == 'threads':
+        (rx, rep), name = N1
+        new = [rx.sub(rep, l) for l in out]
+        if new != out: used.add(name)
+        out = new
+    if kind == 'meta' and opts['dev_meta']:
+        third = set()
+        for l in out:
+            t = vector_tokens(l) if l.startswith('  [') else []
+            if len(t) == 3 and t[2] == '""': third.add(t[0])
+        if third:
+            used.add('--dev-meta: %d third-party extension points dropped' % len(third))
+            new = []
+            for l in out:
+                t = vector_tokens(l) if l.startswith('  ') else []
+                if l.startswith('  [') and t and t[0] in third: continue
+                if l.startswith('  "') and l.strip() in third: continue
+                if l.startswith(' :extension-points-not-of-interest ['):
+                    keep = [x for x in vector_tokens(l) if x not in third]
+                    l = ' :extension-points-not-of-interest [' + ' '.join(keep) + ']'
+                new.append(l)
+            out = new
+    return out
+
+def describe_pair(sec, la, lb):
+    """the fields that differ between two item lines"""
+    fa, fb = fields(la), fields(lb)
+    if fa and fb:
+        da, db = dict(fa), dict(fb)
+        diffs = [(k, da.get(k, '<absent>'), db.get(k, '<absent>')) for k, _ in fa + [x for x in fb if x[0] not in da]
+                 if da.get(k) != db.get(k)]
+        seen, out = set(), []
+        for k, a, b in diffs:
+            if k in seen: continue
+            seen.add(k)
+            if k == ':pcode' or (a.startswith('[') and b.startswith('[')):
+                ta, tb = re.findall(r'"(?:\\.|[^"\\])*"', a), re.findall(r'"(?:\\.|[^"\\])*"', b)
+                sm = difflib.SequenceMatcher(a=ta, b=tb, autojunk=False)
+                for op, i1, i2, j1, j2 in sm.get_opcodes():
+                    if op != 'equal':
+                        out.append('    %s [%s %d..%d]: A %s | B %s' % (k, op, i1, i2, ' '.join(ta[i1:i2]) or '-', ' '.join(tb[j1:j2]) or '-'))
+                        break
+            else:
+                out.append('    %s: A %s | B %s' % (k, a, b))
+        return out
+    ta, tb = vector_tokens(la), vector_tokens(lb)
+    if ta or tb:
+        sa, sb = set(ta), set(tb)
+        res = []
+        if sa - sb: res.append('    only in A: ' + ' '.join(sorted(sa - sb)))
+        if sb - sa: res.append('    only in B: ' + ' '.join(sorted(sb - sa)))
+        if not res: res.append('    the same items in another order')
+        return res
+    return ['    A: ' + la.strip(), '    B: ' + lb.strip()]
+
+def compare(pa, pb, opts, label):
+    kind = kind_of(pa)
+    for p in (pa, pb):
+        if not os.path.exists(p):
+            print('%s: %s is absent (the run wrote no file: look at its log first)' % (label, p)); return 1
+    la = open(pa, encoding='utf-8', errors='replace').read().split('\n')
+    lb = open(pb, encoding='utf-8', errors='replace').read().split('\n')
+    if la == lb:
+        print('%s: equal' % label); return 0
+    used = set()
+    na, nb = normalise(kind, la, opts, used), normalise(kind, lb, opts, used)
+    if na == nb:
+        print('%s: equal after normalisation (%s)' % (label, '; '.join(sorted(used)))); return 0
+    if kind in ('threads', 'text'):
+        print('%s: DIFFERS%s' % (label, ' (%s applied)' % '; '.join(sorted(used)) if used else ''))
+        for l in difflib.unified_diff(na, nb, 'A', 'B', n=0, lineterm=''):
+            print('    ' + l)
+        return 1
+    sa, sb = dict(sections(na)), dict(sections(nb))
+    order = [s for s, _ in sections(na)] + [s for s, _ in sections(nb) if s not in sa]
+    print('%s: DIFFERS%s' % (label, ' (%s applied)' % '; '.join(sorted(used)) if used else ''))
+    shown = 0
+    for s in order:
+        if s in opts['ignore']: continue
+        ia, ib = sa.get(s, []), sb.get(s, [])
+        ta, tb = [t for _, t in ia], [t for _, t in ib]
+        if ta == tb: continue
+        sm = difflib.SequenceMatcher(a=ta, b=tb, autojunk=False)
+        ops = [o for o in sm.get_opcodes() if o[0] != 'equal']
+        nrep = sum(min(i2 - i1, j2 - j1) for op, i1, i2, j1, j2 in ops if op == 'replace')
+        nonly_a = sum((i2 - i1) - (min(i2 - i1, j2 - j1) if op == 'replace' else 0) for op, i1, i2, j1, j2 in ops)
+        nonly_b = sum((j2 - j1) - (min(i2 - i1, j2 - j1) if op == 'replace' else 0) for op, i1, i2, j1, j2 in ops)
+        print('  section %s: %d of %d|%d lines changed, %d only in A, %d only in B' % (s, nrep, len(ta), len(tb), nonly_a, nonly_b))
+        print('    where to look: %s' % HINTS.get(s, '-'))
+        for op, i1, i2, j1, j2 in ops:
+            if op == 'replace':
+                for k in range(min(i2 - i1, j2 - j1)):
+                    a_no, a_l = ia[i1 + k]; b_no, b_l = ib[j1 + k]
+                    key = item_key(a_l)
+                    print('  first difference: line %d|%d%s' % (a_no, b_no, ', item ' + key if key else ''))
+                    for d in describe_pair(s, a_l, b_l): print(d)
+                    shown += 1
+                    if not opts['all']: return 1
+                rest_a, rest_b = ia[i1 + (j2 - j1):i2] if (i2 - i1) > (j2 - j1) else [], ib[j1 + (i2 - i1):j2] if (j2 - j1) > (i2 - i1) else []
+            else:
+                rest_a, rest_b = ia[i1:i2], ib[j1:j2]
+            for no, l in rest_a:
+                print('  only in A, line %d: %s' % (no, l.strip())); shown += 1
+                if not opts['all']: return 1
+            for no, l in rest_b:
+                print('  only in B, line %d: %s' % (no, l.strip())); shown += 1
+                if not opts['all']: return 1
+    if shown == 0:
+        print('  (the difference is only in sections left out by --ignore)')
+    return 1
+
+def pairs(a, b, opts):
+    if os.path.isfile(a) or os.path.isfile(b):
+        return [(a, b, os.path.basename(b))]
+    names = sorted({re.sub(r'\.(export|meta)\.edn$', '', f) for f in os.listdir(a) if re.search(r'\.(export|meta)\.edn$', f)})
+    if not names: die('no NAME.export.edn in ' + a)
+    out = []
+    kinds = ['export.edn', 'meta.edn'] + (['threads.txt'] if opts['threads'] else [])
+    for n in names:
+        for k in kinds:
+            out.append((os.path.join(a, n + '.' + k), os.path.join(b, n + '.' + k), n + '.' + k))
+        for k in kinds:
+            if os.path.exists(os.path.join(a, 'reopen', n + '.' + k)):
+                out.append((os.path.join(a, 'reopen', n + '.' + k), os.path.join(b, 'reopen', n + '.' + k), 'reopen/' + n + '.' + k))
+    return out
+
+def self_test(ref):
+    """the helper's controls over a reference output directory"""
+    ok = True
+    opts = dict(all=False, ignore=set(), dev_meta=False, raw=False, threads=False)
+    def run(a, b, want, what, expect=None):
+        nonlocal ok
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            st = max([compare(x, y, opts, l) for x, y, l in pairs(a, b, opts)] or [0])
+        text = buf.getvalue()
+        good = st == want and (expect is None or all(e in text for e in expect))
+        print('g4-diff self-test: %s: %s' % (what, 'holds' if good else 'FAILED'))
+        if not good:
+            print(text); ok = False
+    run(ref, ref, 0, 'the reference against itself: no difference')
+    exports = sorted(f for f in os.listdir(ref) if f.endswith('.export.edn'))
+    if not exports: die('self-test: no export in ' + ref)
+    e = os.path.join(ref, exports[0]); m = e.replace('.export.edn', '.meta.edn')
+    t = tempfile.mkdtemp(prefix='g4-diff-')
+    try:
+        text = open(e, encoding='utf-8').read()
+        if 'COPY' not in text: die('self-test: no COPY in ' + e)
+        # 1. the plan's tampered line: the first COPY made COPx (plan/G4.md §4's control)
+        c1 = os.path.join(t, 'tampered.export.edn'); open(c1, 'w').write(text.replace('COPY', 'COPx', 1))
+        addr = None
+        for l in text.split('\n'):
+            if 'COPY' in l and l.startswith('  {:addr'):
+                addr = item_key(l); break
+        run(e, c1, 1, 'the first COPY made COPx: found in :instructions at %s, field :pcode' % addr,
+            ['section :instructions', 'item %s' % addr, ':pcode'])
+        # 2. one reference deleted: found as only in A, the counts right
+        ls = text.split('\n')
+        k = next(i for i, l in enumerate(ls) if l == ' :references [') + 1
+        c2 = os.path.join(t, 'deleted.export.edn'); open(c2, 'w').write('\n'.join(ls[:k] + ls[k + 1:]))
+        run(e, c2, 1, 'the first reference deleted: only in A', ['section :references', 'only in A, line %d' % (k + 1)])
+        # 3. a meta's loaded extension point moved to not-of-interest: found in :extension-points-loaded
+        if os.path.exists(m):
+            ml = open(m, encoding='utf-8').read().split('\n')
+            k = next(i for i, l in enumerate(ml) if l == ' :extension-points-loaded [') + 1
+            moved = ml[k].strip()
+            ml2 = ml[:k] + ml[k + 1:]
+            j = next(i for i, l in enumerate(ml2) if l.startswith(' :extension-points-not-of-interest ['))
+            toks = sorted(vector_tokens(ml2[j]) + [moved])
+            ml2[j] = ' :extension-points-not-of-interest [' + ' '.join(toks) + ']'
+            c3 = os.path.join(t, 'moved.meta.edn'); open(c3, 'w').write('\n'.join(ml2))
+            run(m, c3, 1, 'a loaded extension point moved to not-of-interest: found', [':extension-points-loaded', moved])
+            opts['all'] = True
+            run(m, c3, 1, '--all lists both of the move\'s sections', [':extension-points-loaded', ':extension-points-not-of-interest', 'only in B: ' + moved])
+            opts['all'] = False
+        # 4. a field changed in a one-line section: found by field
+        c4 = os.path.join(t, 'program.export.edn'); open(c4, 'w').write(text.replace(':compiler "gcc"', ':compiler "default"', 1))
+        run(e, c4, 1, 'the :program map\'s :compiler changed: found by field', ['section :program', ':compiler: A "gcc" | B "default"'])
+        # 5. --ignore leaves the change out
+        opts['ignore'] = {':instructions'}
+        run(e, c1, 1, '--ignore :instructions: the change still differs but is not shown', ['left out by --ignore'])
+        opts['ignore'] = set()
+    finally:
+        shutil.rmtree(t)
+    print('g4-diff self-test: %s' % ('all controls hold' if ok else 'FAILED'))
+    return 0 if ok else 1
+
+def main(argv):
+    opts = dict(all=False, ignore=set(), dev_meta=False, raw=False, threads=False)
+    args = []
+    i = 0
+    while i < len(argv):
+        x = argv[i]
+        if x == '--all': opts['all'] = True
+        elif x == '--ignore': i += 1; opts['ignore'] |= {s if s.startswith(':') else ':' + s for s in argv[i].split(',')}
+        elif x == '--dev-meta': opts['dev_meta'] = True
+        elif x == '--raw': opts['raw'] = True
+        elif x == '--threads': opts['threads'] = True
+        elif x == '--self-test': i += 1; return self_test(argv[i])
+        elif x.startswith('--'): die('unknown option ' + x)
+        else: args.append(x)
+        i += 1
+    if len(args) != 2: die('usage: bin/g4-diff [--all] [--ignore S,...] [--dev-meta] [--raw] [--threads] A B | --self-test DIR')
+    st = 0
+    for a, b, label in pairs(args[0], args[1], opts):
+        st = max(st, compare(a, b, opts, label))
+    return st
+
+sys.exit(main(sys.argv[1:]))
+PY

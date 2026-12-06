@@ -1,0 +1,58 @@
+#!/bin/bash
+# bin/ref-g4.d/knobs/run OUT NAME [JVM OPTIONS...]: one JDK control of plan/G4-judging.md §2. The launcher over the six ELFs
+# on bin/ref-g4's release route (its run_one release: the release layout's class path, jvm_common, a fresh project, home and
+# temp directory an ELF) with extra JVM options, into OUT/NAME/out, then each export, reopened export and meta held to the
+# reference's release run (the store's work/g4/analyze/release/out). The oracle tier, by hand (the user's approval of
+# 2026-11-10: JDK runs of Ghidra for the references); one JVM at a time, each started at MemAvailable >= 16 GiB.
+#   NAME sortlist makes its own java.io.UnixFileSystem whose list() sorts (jrt's File.list order) from jdk26u's source and
+#   adds --patch-module java.base=. Env: ELFS="a b" (those alone), ENVPRE="env K=V ..." (the JVM's environment), JDK.
+# The knobs of 2026-12-06: hash2 -XX:+UnlockExperimentalVMOptions -XX:hashCode=2; hash3 the same with =3; nomath
+# -XX:+UnlockDiagnosticVMOptions -XX:-InlineMathNatives; env ENVPRE="env TZ=Pacific/Kiritimati LC_ALL=C" with
+# -Duser.name=g4other -Duser.timezone=Pacific/Kiritimati; xint -Xint; sortlist; gcstress -XX:+UseSerialGC -Xmn8m
+# -XX:SoftRefLRUPolicyMSPerMB=0. All 6 of 6 equal.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
+. "$repo/bin/lib/store.bash"
+[ $# -ge 2 ] || { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+out=$1 name=$2; shift 2
+W=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
+R=$W/release/ghidra
+elfdir=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
+JDK_SRC=${JDK:-/root/jdk26u}
+java=$JDK_SRC/build/linux-x86_64-server-release/images/jdk/bin/java
+[ -d "$R/Ghidra" ] || { echo "knobs: no release tree $R (bin/ref-g4 release)" >&2; exit 1; }
+mkdir -p "$out"; out=$(cd "$out" && pwd)
+if [ "$name" = sortlist ]; then
+  s=$out/sortlist; rm -rf "$s"; mkdir -p "$s/src/java/io" "$s/classes"
+  sed 's|^        return list0(getFileForSysCalls(f));$|        String[] r = list0(getFileForSysCalls(f)); if (r != null) java.util.Arrays.sort(r); return r;|' \
+    "$JDK_SRC/src/java.base/unix/classes/java/io/UnixFileSystem.java" > "$s/src/java/io/UnixFileSystem.java"
+  grep -q 'Arrays.sort(r)' "$s/src/java/io/UnixFileSystem.java" || { echo "knobs: UnixFileSystem.list not patched" >&2; exit 1; }
+  "${java%/java}/javac" -J-XX:-UsePerfData --patch-module java.base="$s/src" -d "$s/classes" "$s/src/java/io/UnixFileSystem.java"
+  set -- "$@" --patch-module java.base="$s/classes"
+fi
+modules=(Utility Generic DB Gui Help Docking FileSystem Project Graph SoftwareModeling Emulation Base x86)
+declare -A area; for m in "${modules[@]}"; do area[$m]=Framework; done; area[Base]=Features; area[x86]=Processors
+parts=("$W/classes/g4")
+for m in "${modules[@]}"; do
+  parts+=("$R/Ghidra/${area[$m]}/$m/lib/$m.jar")
+  for j in $(cd "$R/Ghidra/${area[$m]}/$m/lib" && ls | LC_ALL=C sort); do [ "$j" = "$m.jar" ] || parts+=("$R/Ghidra/${area[$m]}/$m/lib/$j"); done
+done
+cp=$(IFS=:; echo "${parts[*]}")
+jvm_common=(-Xmx4g -XX:-UsePerfData -XX:ParallelGCThreads=2 -XX:CICompilerCount=2 -Djava.awt.headless=true
+  -Dfile.encoding=UTF8 -Duser.country=US -Duser.language=en -Duser.variant= -Dsun.java2d.opengl=false
+  -Dsun.java2d.pmoffscreen=false -Dsun.java2d.xrender=true -Dsun.java2d.uiScale=1 -Dawt.useSystemAAFontSettings=on
+  -Djdk.tls.client.protocols=TLSv1.2,TLSv1.3 -Dcpu.core.limit= -Dcpu.core.override= -Dfont.size.override=
+  -Dpython.console.encoding=UTF-8 -Xshare:off -XX:+UseCompactObjectHeaders -Djavax.xml.accessExternalDTD=
+  -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet= --enable-native-access=ALL-UNNAMED
+  --sun-misc-unsafe-memory-access=allow)
+D=$out/$name; mkdir -p "$D/out"
+for n in ${ELFS:-p4-hello calls loop-sum two-objects musl-string data-bss}; do
+  while [ "$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)" -lt 16 ]; do echo "knobs: waiting for 16 GiB" >&2; sleep 60; done
+  r=$D/$n; rm -rf "$r"; mkdir -p "$r/home" "$r/tmp" "$r/cache" "$r/settings" "$r/project"
+  dirs=("-Duser.home=$r/home" "-Djava.io.tmpdir=$r/tmp" "-Dapplication.settingsdir=$r/settings" "-Dapplication.cachedir=$r/cache" "-Dapplication.tempdir=$r/tmp")
+  t0=$(date +%s%3N); st=0
+  (cd "$r" && ${ENVPRE:-} /usr/bin/time -v -o "$D/$n.time" "$java" "${jvm_common[@]}" "$@" "${dirs[@]}" -cp "$cp" G4Headless \
+     /proc/self/cwd/project "$n" "$D/out" --reopen "$elfdir/$n") > "$D/$n.log" 2>&1 || st=$?
+  echo "knobs: $name $n status $st, $(( $(date +%s%3N) - t0 )) ms, $(sed -n 's/.*Maximum resident set size (kbytes): //p' "$D/$n.time") KiB" >&2
+done
+"$repo/bin/g4-diff" "$W/analyze/release/out" "$D/out"
