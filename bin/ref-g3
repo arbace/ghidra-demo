@@ -34,7 +34,7 @@
 #             ref/junit-closure-g3-jdk26.edn; REF_G3_JUNIT_NORERUN=1 writes them again from the passes made. The judge's
 #             controls over the second pass: bin/test-g3 judge-ref. Each JVM -Xmx3g; SleighLanguageProviderTest's
 #             testSlaThunderingHerds starts 20 more JVMs at once: run the step under bin/heavy-lock, HEAVY_MEM_GIB=8
-# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build; Arbace's bin/lib/java26.bash's,
+# The JDK: $GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk (jdk26u's build; Arbace's bin/lib/java26.bash's,
 # ARBACE's, when it is there: ARBACE_FROZEN_JAVA_HOME over it), never the system default. Each JVM
 # at most -Xmx3g, with -XX:-UsePerfData (nothing written to /tmp), one at a time, each started only while MemAvailable >=
 # REF_G3_MIN_GIB (16) GiB; user.home and java.io.tmpdir in the work tree. Work tree: REF_G3_WORK (default the store's
@@ -43,9 +43,9 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
 . "$repo/bin/lib/ghidra-cp.bash"
-if [ -f "${ARBACE:-/root/arbace}/bin/lib/java26.bash" ]; then
-  . "${ARBACE:-/root/arbace}/bin/lib/java26.bash"; JDK_HOME=$(arbace_java_home) || exit 1
-else JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk; fi
+if [ -f "$ARBACE/bin/lib/java26.bash" ]; then
+  . "$ARBACE/bin/lib/java26.bash"; JDK_HOME=$(arbace_java_home) || exit 1
+else JDK_HOME=$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk; fi
 java=$JDK_HOME/bin/java
 javac=$JDK_HOME/bin/javac
 [ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g3: no JDK at $JDK_HOME" >&2; exit 1; }

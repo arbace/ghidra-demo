@@ -26,7 +26,8 @@ set -euo pipefail
 repo5=$(cd "$(dirname "$0")/.." && pwd)
 usage5() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
 [ $# -gt 0 ] || usage5
-RUN_G4_WORK=${RUN_G5_WORK:-${ARBACE_GHIDRA_STORE:-/root/arbace/.tmp/ghidra}/work/run-g5} RUN_G4_LIB=1 . "$repo5/bin/run-g4"
+repo=$repo5; . "$repo5/bin/lib/store.bash"
+RUN_G4_WORK=${RUN_G5_WORK:-$ARBACE_GHIDRA_STORE/work/run-g5} RUN_G4_LIB=1 . "$repo5/bin/run-g4"
 repo=$repo5
 w5ref=${REF_G5_WORK:-$ARBACE_GHIDRA_STORE/work/g5/ref}
 exe=$work/analyzeg5
@@ -41,7 +42,7 @@ guard() { # guard EXE: the decompiler as pin/decompile-g5.edn pins it, else refu
 
 step_plan5() {
   step_plan                                  # bin/run-g4's: G4's program.edn into WORK/program, its tree WORK/tree/ghidra
-  python3 -I - "$work/program/program.edn" "$repo/plan/g5.edn" "$work/tree/ghidra" "$repo" "$src" "/root/arbace" "${ARBACE:-/root/arbace}" <<'PY'
+  python3 -I - "$work/program/program.edn" "$repo/plan/g5.edn" "$work/tree/ghidra" "$repo" "$src" "$ARBACE" "$ARBACE" <<'PY'
 import os, re, sys
 prog_f, g5_f, tree, repo, ghidra, _, arbace = sys.argv[1:8]
 tok = re.compile(r'\s+|,|;[^\n]*|"(?:\\.|[^"\\])*"|[{}\[\]()]|[^\s,{}\[\]()";]+')
@@ -270,7 +271,7 @@ sys.exit(0 if ok else 1)
 PY
 }
 step_judge5() {
-  [ -f "$results" ] || { log "no $results (run-g5 run)"; return 1; }
+  [ -f "$results" ] || { log "judge: no judged record yet: ${results#$repo/} is absent (bin/run-g5 plan tree analyze build run first); exit 3"; return 3; }
   judge "$results" "$work/runs/out" "$work/ret"
 }
 
@@ -282,7 +283,7 @@ step_selfcheck() {
   st=0; judge "$S/jdk.edn" "$D/out" "$w5ref/analyze/ret-inputs" > "$S/jdk.judge" 2>&1 || st=$?
   echo "$st" > "$S/jdk.status"
   # the control: the JDK's outputs with one C line of the first ELF changed must fail
-  n=$(elf_names | head -1)
+  n=$(elf_names | sed -n 1p)
   mkdir -p "$S/tampered"; cp -a "$D/out" "$S/tampered/"; cp "$D"/*.status "$S/tampered/" 2>/dev/null || true
   python3 -I - "$S/tampered/out/$n.decompile.edn" <<'PY'
 import sys

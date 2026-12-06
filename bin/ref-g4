@@ -31,13 +31,13 @@
 #             -Xlog:class+load, one JVM an ELF: W/analyze/release-classlog, the classes the program's mode loads (GX3: no class
 #             of bnd's jars, whose loads in development mode come from ClassSearcher's scan of the third-party jars)
 #   record    ref/analyze-jdk26.edn from the runs above
-# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk only. One JVM at a time, at most -Xmx4g, with
+# The JDK: $GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk only. One JVM at a time, at most -Xmx4g, with
 # -XX:-UsePerfData (nothing in /tmp), each started only while MemAvailable >= REF_G4_MIN_GIB (16) GiB. Work: REF_G4_WORK
 # (default the store's work/g4), scratch only, never committed; the exports stay there. REF_G4_ELFS=a,b: those ELFs alone.
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+JDK_HOME=$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk
 java=$JDK_HOME/bin/java
 javac=$JDK_HOME/bin/javac
 [ -x "$java" ] && [ -x "$javac" ] || { echo "ref-g4: no JDK at $JDK_HOME" >&2; exit 1; }

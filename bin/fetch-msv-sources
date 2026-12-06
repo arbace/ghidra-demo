@@ -15,7 +15,7 @@
 #              of G3 load (ref/msv-loaded-jdk26.txt, from bin/ref-g3's class logs) all required equal; then the negative
 #              control: one string constant of a loaded class's source changed must make that class differ. Writes
 #              ref/msv-sources-proof.edn
-# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk, never the system default.
+# The JDK: $GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk, never the system default.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
@@ -88,7 +88,7 @@ log "4 archives, 4 sources jars and the binary jar's copy equal to the pin"
 [ $mode = prove ] || exit 0
 
 # ---------------------------------------------------------------- the proof
-JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+JDK_HOME=$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk
 javac=$JDK_HOME/bin/javac
 [ -x "$javac" ] || { log "no JDK at $JDK_HOME"; exit 1; }
 w=$ARBACE_GHIDRA_STORE/work/gx1

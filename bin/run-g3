@@ -21,12 +21,14 @@
 #             to the next file's digest must fail) and the tampered reference (one row's digest changed must fail)
 #   judge-ref the judge and its controls over the JDK's own second run (REF_G3_WORK's run2): the driver's check without a
 #             build (every file :pass, both controls failing)
-# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
+#   judge-record  the judge over the committed record alone (results/disasm-go.edn's digests against the reference's; no
+#             outputs, no store): the same verdicts and both controls, over the digests (light: the demo's Level 1)
+# Environment: ARBACE (default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
 # work/g1/antlr/gen), RUN_G3_WORK (default the store's work/run-g3), REF_G3_WORK (default the store's work/g3/ref), G3_CORPUS.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 top=$(edn_str "$repo/pin/ghidra.edn" top)
 src=$ARBACE_GHIDRA_STORE/src/$top
 antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
@@ -140,11 +142,12 @@ judge_dir() { # judge_dir RESULTS-DIR
   return $rc
 }
 step_judge() { [ -d "$work/out" ] || { log "no $work/out (run-g3 run)"; return 1; }; judge_dir "$work/out"; }
+step_judge_record() { py judge-record "$ref/disasm-jdk26.edn" "$repo/results/disasm-go.edn" --classes "$repo/results/disasm-classes.edn"; }
 step_judge_ref() { [ -d "$refwork/run2" ] || { log "no $refwork/run2 (bin/ref-g3 controls)"; return 1; }; judge_dir "$refwork/run2"; }
 
 for s in "$@"; do
   case $s in
-    plan) step_plan ;; build) step_build ;; tree) step_tree ;; run) step_run ;; judge) step_judge ;; judge-ref) step_judge_ref ;;
+    plan) step_plan ;; build) step_build ;; tree) step_tree ;; run) step_run ;; judge) step_judge ;; judge-ref) step_judge_ref ;; judge-record) step_judge_record ;;
     *) usage ;;
   esac
 done

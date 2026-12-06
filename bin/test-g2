@@ -63,12 +63,12 @@
 #              WORK/junit-sm34.edn (G1's results' shape) and WORK/junit-sm43.edn (G2's)
 #   sm-judge   G1's 377 by the pinned G1 commit's bin/test-g1 judge (its ref/junit-softwaremodeling-jdk26.edn), then the 43
 #              classes' 515 methods by this judge against ref/junit-softwaremodeling-g2-jdk26.edn with the classes
-# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, TEST_G2_WORK (default the
+# Environment: ARBACE (default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, TEST_G2_WORK (default the
 # store's work/test-g2).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 top=$(edn_str "$repo/pin/ghidra.edn" top)
 src=$ARBACE_GHIDRA_STORE/src/$top
 antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}

@@ -1,6 +1,6 @@
 #!/bin/bash
 # bin/census-g1: census/g1.edn from the pinned tree (bin/fetch-ghidra --check), the pinned artifacts
-# (bin/fetch-deps --check) and jdk26u's sources (JDK_SRC, default /root/jdk26u/src; JDK_GENSRC, its build's
+# (bin/fetch-deps --check) and jdk26u's sources (JDK_SRC, default $GHIDRA_DEMO_JDK/src; JDK_GENSRC, its build's
 # generated sources). Light: one python3 -I process, under 100 MB, about a minute.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -8,5 +8,5 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 "$repo/bin/fetch-ghidra" --check >&2
 "$repo/bin/fetch-deps" --check >&2
 top=$(edn_str "$repo/pin/ghidra.edn" top)
-exec python3 -I "$repo/bin/census-g1.py" tree="$ARBACE_GHIDRA_STORE/src/$top" jdk="${JDK_SRC:-/root/jdk26u/src}" jdkgen="${JDK_GENSRC:-/root/jdk26u/build/linux-x86_64-server-release/support/gensrc}" \
+exec python3 -I "$repo/bin/census-g1.py" tree="$ARBACE_GHIDRA_STORE/src/$top" jdk="${JDK_SRC:-$GHIDRA_DEMO_JDK/src}" jdkgen="${JDK_GENSRC:-$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/support/gensrc}" \
   deps="$ARBACE_GHIDRA_STORE/deps/maven" pin="$repo/pin/maven.edn" out="$repo/census/g1.edn"

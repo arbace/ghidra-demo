@@ -9,7 +9,7 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 work=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
 run=${RUN_G4_WORK:-$ARBACE_GHIDRA_STORE/work/run-g4}
 top=$(edn_str "$repo/pin/ghidra.edn" top)

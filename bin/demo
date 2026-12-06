@@ -1,0 +1,281 @@
+#!/bin/bash
+# bin/demo STEP...: the demonstration of README.md ("The demonstration"), in its three levels. STEPs:
+#   check     Level 1, light (about a minute here; no build, no network, no JDK): every milestone's judge over the committed
+#             records (results/ against ref/), each with its negative controls, then a summary table. A judge that needs the
+#             store's work (the JDK's second runs, the Go runs' outputs) runs when the store holds it, else is listed
+#             "skipped". Exit 0 when nothing fails; G4's and G5's judges say "not yet" until their records are committed.
+#   fetch     the pinned inputs into the store, every byte checked: bin/fetch-ghidra (Ghidra 12.2's tarball, 81 MB) and
+#             bin/fetch-deps (the Maven artifacts and msv's companions' sources, 54 MB), each then with --check. Network
+#   arbace    Arbace (ARBACE; cloned from DEMO_ARBACE_URL when absent, DEMO_ARBACE_REF checked out when set): its host
+#             packages checked (bin/alpine-env check), stage 0 from the seed (bin/seed --check, --build), the program base
+#             (bin/arbace-go --build), jdk26u's sources by their pin (bin/jdk26u check, else fetch) and javac's tool
+#             (bin/javac-vendor tool): writes WORK/arbace.env (REPR_JAVA_EXE, ARBACE_HOST_EXE) for the steps below. Heavy
+#   g1 .. g5  one milestone, in Level 2's order: the JDK-side inputs its runs read (ANTLR's output, the reference's trees: the
+#             oracle tier's scripts, jdk26u's build needed), then Arbace's plan, build, run and judge. Heavy
+#   all       fetch arbace g1 g2 g3 g4 g5, then check
+#   status    what WORK holds: each step and sub-step done, with its date
+# Resumable: each sub-step's log is WORK/STEP/NN-NAME.log and its mark WORK/STEP/NN-NAME.done; a marked sub-step is skipped
+# (DEMO_FORCE=1, or rm the mark, runs it again). check always runs. Every heavy sub-step prints its expected time and peak
+# memory first, and refuses to start while MemAvailable or the store's free disk is under its floor (DEMO_MIN_MEM_GIB,
+# DEMO_MIN_DISK_GIB override every floor; DEMO_NO_FLOORS=1 skips them).
+# Environment: ARBACE (Arbace's checkout; default bin/lib/store.bash's: an Arbace checkout above this clone, else ../arbace),
+# ARBACE_GHIDRA_STORE (default bin/lib/store.bash's; for check, when it does not exist, .tmp/store here), JDK (jdk26u's built
+# tree, Level 2's JDK-side inputs and Level 3), DEMO_WORK (default the store's demo/), DEMO_ARBACE_URL (default
+# https://github.com/arbace/arbace), DEMO_ARBACE_REF.
+set -euo pipefail
+export LC_ALL=C
+repo=$(cd "$(dirname "$0")/.." && pwd)
+cd "$repo"
+usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
+[ $# -gt 0 ] || usage
+GHIDRA_DEMO_RESOLVE_ONLY=1 . "$repo/bin/lib/store.bash"
+unset GHIDRA_DEMO_RESOLVE_ONLY
+
+say() { echo "demo: $*"; }
+die() { echo "demo: $*" >&2; exit 1; }
+
+# ----------------------------------------------------------------------------------------------------------- Level 1
+# check_row MILESTONE WHAT KIND CMD...: one judge, its output in WORK/check/N.log; KIND judge (exit 0 pass, else FAIL),
+# notyet (exit 3 "not yet", 0 pass), needs:PATH (skipped when PATH is absent)
+rows=() nfail=0 nrow=0
+check_row() {
+  local m=$1 what=$2 kind=$3 st=0 line log
+  shift 3
+  nrow=$((nrow + 1)); log=$cwork/$(printf %02d $nrow).log
+  case $kind in
+    needs:*)
+      if [ ! -e "${kind#needs:}" ]; then
+        rows+=("$m|$what|skipped|needs the store's ${kind#needs:$ARBACE_GHIDRA_STORE/} (Level 2 or 3)")
+        return 0
+      fi ;;
+  esac
+  echo "== $m: $what: $*" > "$log"
+  "$@" >> "$log" 2>&1 || st=$?
+  # the judge's line: its last line with a count (N of M) that is not a control's, else its last line
+  line=$(grep -v '^\[' "$log" | grep -v '^== ' | grep -Ev '^(control|[^ ]+: control|[^ ]+ [^ :]+: control)' | grep -E '[0-9] of [0-9]' | tail -1 || true)
+  [ -n "$line" ] || line=$(tail -1 "$log")
+  echo "-- $m: $what"; sed -n '2,$p' "$log" | grep -v '^\["' | sed 's/^/   /'
+  if [ "$st" = 0 ]; then rows+=("$m|$what|pass|$line")
+  elif [ "$st" = 3 ] && [ "$kind" = notyet ]; then rows+=("$m|$what|not yet|$line")
+  else rows+=("$m|$what|FAIL (exit $st)|$line"); nfail=$((nfail + 1)); fi
+}
+# record_row MILESTONE WHAT PYTHON-EXPR-SCRIPT: a committed record without a judge of its own, summarized (and checked for
+# what it claims: the script exits 1 when the record's own totals disagree)
+record_row() {
+  local m=$1 what=$2 st=0 out
+  out=$(python3 -I -c "$3" 2>&1) || st=$?
+  echo "-- $m: $what"; echo "   $out"
+  if [ $st = 0 ]; then rows+=("$m|$what|record|$out"); else rows+=("$m|$what|FAIL|$out"); nfail=$((nfail + 1)); fi
+}
+
+step_check() {
+  cwork=$work/check; rm -rf "$cwork"; mkdir -p "$cwork"
+  local S=$ARBACE_GHIDRA_STORE/work
+  say "check: Level 1, the judges over the committed records (store $ARBACE_GHIDRA_STORE)"
+  check_row G1 "SleighCompile, 150 specs" judge bin/run-g1 judge
+  check_row G1 "ANTLR 3.5.2's tool, 30 files" judge bin/antlr-g1 judge
+  check_row G1 "SoftwareModeling's tests, 377 methods" judge bin/test-g1 judge
+  record_row G1 "the read (results/read-g1.edn, results/tests-classes-g1.edn)" '
+import re
+r = open("results/read-g1.edn").read(); t = open("results/tests-classes-g1.edn").read()
+f = re.search(r":front \{:files (\d+) :equal (\d+)", r); n = re.search(r":nread-next \{:files (\d+) :equal (\d+) :differ (\d+) :native (\d+) :fallbacks (\d+)", r)
+c = re.search(r":classes \{:ghidra-class-files (\d+) :jdk-equal (\d+)", r); k = re.search(r":ghidra-class-files (\d+) :jdk-equal (\d+)", t)
+print(f"front {f[2]} of {f[1]} files; nread {n[2]} of {n[1]} ({n[5]} fallbacks to javac); classes {c[2]} of {c[1]} equal to the JDK'"'"'s; the test program'"'"'s {k[2]} of {k[1]}")
+raise SystemExit(0 if f[1] == f[2] and n[1] == n[2] and c[1] == c[2] and k[1] == k[2] else 1)'
+  record_row G1 "job 1, Arbace's samples (results/job1-samples.edn)" '
+import re
+s = open("results/job1-samples.edn").read(); o = re.findall(r":sample \"([^\"]+)\".*?:outcome (:\w+)", s)
+p = sum(1 for _, x in o if x == ":pass"); print(f"{p} of {len(o)} samples pass their own runs (a transcription of the run)")
+raise SystemExit(0 if o and p == len(o) else 1)'
+  check_row G2 "DB's and Generic's tests, 870 methods" judge bin/test-g2 judge
+  check_row G2 "the judge over a reference judged by itself" judge bin/test-g2 judge-selftest
+  record_row G2 "the test sets' class files against R1 (results/read-g2.edn)" '
+import re
+s = open("results/read-g2.edn").read(); m = re.search(r":equal (\d+) :of (\d+) :missing (\d+) :extra (\d+) :controls (:\w+)", s)
+print(f"{m[1]} of {m[2]} class files equal to the JDK'"'"'s, {m[3]} missing, {m[4]} extra; controls {m[5][1:]}")
+raise SystemExit(0 if m[1] == m[2] and m[3] == m[4] == "0" and m[5] == ":fail" else 1)'
+  check_row G3 "the disassembler and p-code, 88 objects (the record)" judge bin/run-g3 judge-record
+  check_row G3 "the same, over the Go run's outputs" needs:"$S/run-g3/out" bin/run-g3 judge
+  check_row G3 "the judge over the JDK's second run" needs:"$S/g3/ref/run2" bin/run-g3 judge-ref
+  record_row G3 "the three-way decode (ref/decode3-g3.edn)" '
+import re
+s = open("ref/decode3-g3.edn").read()
+m = re.search(r":positions (\d+) :agree (\d+) :disagree (\d+) :classed (\d+) :unclassed (\d+)", s); c = re.search(r":control-crossed \{:pairs (\d+) :disagree (\d+)", s)
+print(f"Ghidra against AX4c: {m[2]} of {m[1]} positions agree, {m[3]} disagree, {m[4]} classed, {m[5]} unclassed; control {c[2]} of {c[1]} crossed pairs disagree")
+raise SystemExit(0 if m[5] == "0" and m[3] == m[4] and c[1] == c[2] else 1)'
+  check_row G3 "the tests' judge over the JDK's second pass" needs:"$S/g3/junit/elsewhere/a/deeper/run2/junit.lines" bin/test-g3 judge-ref
+  check_row G4 "the headless analyzer, 6 ELFs" notyet bin/run-g4 judge
+  record_row G5 "the native decompiler's own tests (results/decompile-tests-g5.edn)" '
+import re
+s = open("results/decompile-tests-g5.edn").read()
+u = re.search(r":unittests \{:status (\d+) :files \d+ :tests (\d+) :passed (\d+)", s); d = re.search(r":files-run (\d+) :files-passed (\d+) :tests-applied (\d+) :tests-passed (\d+)", s)
+print(f"unittests {u[3]} of {u[2]}; datatests {d[2]} of {d[1]} files ({d[4]} of {d[3]} patterns)")
+raise SystemExit(0 if u[2] == u[3] and d[1] == d[2] and d[3] == d[4] else 1)'
+  check_row G5 "the judge over the JDK's own outputs, with its controls" needs:"$S/g5/ref/analyze/release/out" \
+    env RUN_G5_WORK="$work/check/run-g5" bin/run-g5 selfcheck
+  check_row G5 "the decompiler on the Go build, 6 ELFs" notyet bin/run-g5 judge
+  echo
+  echo "| milestone | check | verdict | the judge's line |"
+  echo "|---|---|---|---|"
+  local r
+  for r in "${rows[@]}"; do IFS='|' read -r a b c d <<< "$r"; echo "| $a | $b | $c | $d |"; done
+  echo
+  say "check: ${#rows[@]} checks, $nfail failing (logs in ${cwork#$repo/})"
+  [ "$nfail" = 0 ]
+}
+
+# ----------------------------------------------------------------------------------------------------------- Level 2
+mem_gib() { awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo; }
+disk_gib() { df -Pk "$ARBACE_GHIDRA_STORE" | awk 'NR==2{print int($4/1048576)}'; }
+# sub STEP NN NAME MINUTES MEM DISK CMD...: one resumable sub-step of STEP; MEM/DISK (GiB) 0 for a light one
+sub() {
+  local step=$1 nn=$2 name=$3 min=$4 mem=$5 disk=$6 d log mark st=0
+  shift 6
+  d=$work/$step; mkdir -p "$d"; log=$d/$nn-$name.log; mark=$d/$nn-$name.done
+  if [ -f "$mark" ] && [ -z "${DEMO_FORCE:-}" ]; then say "$step $nn $name: done $(cat "$mark") (skipped)"; return 0; fi
+  if [ "$mem" != 0 ] || [ "$disk" != 0 ]; then
+    local fm=${DEMO_MIN_MEM_GIB:-$mem} fd=${DEMO_MIN_DISK_GIB:-$disk} am ad
+    say "$step $nn $name: HEAVY, expected about $min min, peak about $mem GiB; floors MemAvailable >= $fm GiB, free disk >= $fd GiB"
+    if [ -z "${DEMO_NO_FLOORS:-}" ]; then
+      am=$(mem_gib); ad=$(disk_gib)
+      [ "$am" -ge "$fm" ] || die "$step $nn $name: refused: MemAvailable $am GiB < $fm GiB (free memory, or DEMO_MIN_MEM_GIB)"
+      [ "$ad" -ge "$fd" ] || die "$step $nn $name: refused: $ad GiB free on the store's disk < $fd GiB (free disk, or DEMO_MIN_DISK_GIB)"
+    fi
+  else
+    say "$step $nn $name: light, about $min min"
+  fi
+  echo "== $(date -u +%FT%TZ) $*" > "$log"
+  "$@" >> "$log" 2>&1 || st=$?
+  if [ $st != 0 ]; then tail -20 "$log" >&2; die "$step $nn $name: failed (exit $st; ${log#$repo/})"; fi
+  date -u +%FT%TZ > "$mark"
+  tail -3 "$log" | sed "s/^/  /"
+}
+need_arbace() {
+  [ -x "$ARBACE/bin/arbace-go" ] || die "no Arbace checkout at $ARBACE (bin/demo arbace, or ARBACE=)"
+  [ -f "$work/arbace.env" ] || die "no $work/arbace.env (bin/demo arbace)"
+  . "$work/arbace.env"
+  export REPR_JAVA_EXE ARBACE_HOST_EXE
+}
+need_jdk() {
+  [ -x "$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk/bin/java" ] \
+    || die "no jdk26u build at $GHIDRA_DEMO_JDK (JDK=): Level 2's JDK-side inputs are made by the oracle tier's scripts (README.md, Level 3)"
+}
+# jdk_side CMD...: an oracle-tier script of this repository (bin/ref-gN), run from a copy of HEAD in WORK/jdk-side, so that the
+# records it rewrites (timings, the JDK's paths) stay out of the committed ref/; its outputs in the shared store are what the
+# Go side's plans and trees read (README.md, Level 3, re-records ref/ itself)
+jdk_side() {
+  local c=$work/jdk-side
+  if [ ! -x "$c/bin/ref-g1" ]; then rm -rf "$c"; mkdir -p "$c"; git -C "$repo" archive HEAD | tar -x -C "$c"; fi
+  (cd "$c" && "$@")
+}
+# in_arbace CMD...: CMD in Arbace's checkout
+in_arbace() { (cd "$ARBACE" && "$@"); }
+
+step_fetch() {
+  sub fetch 01 ghidra 3 0 0 bin/fetch-ghidra
+  sub fetch 02 ghidra-check 1 0 0 bin/fetch-ghidra --check
+  sub fetch 03 deps 3 0 0 bin/fetch-deps
+  sub fetch 04 deps-check 1 0 0 bin/fetch-deps --check
+}
+
+step_arbace() {
+  if [ ! -d "$ARBACE/.git" ] && [ ! -f "$ARBACE/.git" ]; then
+    sub arbace 00 clone 5 0 5 git clone "${DEMO_ARBACE_URL:-https://github.com/arbace/arbace}" "$ARBACE"
+  fi
+  [ -z "${DEMO_ARBACE_REF:-}" ] || sub arbace 01 checkout 1 0 0 git -C "$ARBACE" checkout --detach "$DEMO_ARBACE_REF"
+  sub arbace 02 alpine-env 1 0 0 in_arbace bin/alpine-env check
+  sub arbace 03 seed-check 1 0 0 in_arbace bin/seed --check
+  sub arbace 04 seed-build 20 12 30 in_arbace bin/seed --build
+  sub arbace 05 jdk26u 10 0 5 in_arbace bash -c 'bin/jdk26u check || { bin/jdk26u fetch && bin/jdk26u check; }'
+  sub arbace 06 program-base 15 20 30 in_arbace bin/arbace-go --build
+  sub arbace 07 javac-tool 90 36 40 in_arbace bin/javac-vendor tool "$work/javac" --host "$ARBACE/target/seed/amd64/arbace"
+  { echo "REPR_JAVA_EXE=$work/javac/arbace-javac"; echo "ARBACE_HOST_EXE=$ARBACE/target/seed/amd64/arbace"
+    echo "# Arbace $(git -C "$ARBACE" rev-parse HEAD)"; } > "$work/arbace.env"
+  say "arbace: $(sed -n 1,3p "$work/arbace.env" | paste -sd' ')"
+}
+
+step_g1() {
+  need_arbace; need_jdk
+  sub g1 01 ref-antlr-sleigh 6 4 10 jdk_side bin/ref-g1 antlr sleigh
+  sub g1 03 read-front 40 10 20 bin/read-g1 --check front
+  sub g1 04 read-nread 30 8 20 bin/read-g1 --check nread
+  sub g1 05 read-classes 30 4 20 bin/read-g1 --check classes
+  sub g1 06 compare-classes 1 0 0 bin/compare-classes "$ARBACE_GHIDRA_STORE/work/read-g1/classes"
+  sub g1 07 compare-controls 1 0 0 bin/compare-classes --controls "$ARBACE_GHIDRA_STORE/work/read-g1/classes"
+  sub g1 08 antlr-build 60 25 40 bin/antlr-g1 build
+  sub g1 09 antlr-run-judge 2 0 0 bin/antlr-g1 run judge
+  sub g1 10 sleigh-build 110 30 40 bin/run-g1 build
+  sub g1 11 sleigh-run-judge 6 8 10 bin/run-g1 run judge
+  sub g1 12 tests-plan 2 0 0 bin/test-g1 plan classpath
+  sub g1 13 tests-build 130 30 40 bin/test-g1 build
+  sub g1 14 tests-run-judge 20 8 10 bin/test-g1 run judge
+  sub g1 15 results 1 0 0 git -C "$repo" diff --stat -- results/
+}
+step_g2() {
+  need_arbace
+  sub g2 01 plan 2 0 0 bin/test-g2 plan classpath
+  sub g2 02 build 130 26 40 bin/test-g2 build
+  sub g2 03 run-judge 60 8 10 bin/test-g2 run judge
+  sub g2 04 results 1 0 0 git -C "$repo" diff --stat -- results/
+}
+# g1_sleigh: G1's JDK SleighCompile run (bin/ref-g1 sleigh's run1), whose .sla files G3's trees take, unless g1 made it
+g1_sleigh() { [ -d "$ARBACE_GHIDRA_STORE/work/g1/sleigh/run1/ghidra" ] || jdk_side bin/ref-g1 sleigh; }
+step_g3() {
+  need_arbace; need_jdk
+  sub g3 01 ref-sleigh 4 4 10 g1_sleigh
+  sub g3 02 corpus 5 2 5 bin/g3-corpus
+  sub g3 03 corpus-check 5 2 5 bin/g3-corpus --check
+  sub g3 04 plan-tree 5 0 10 bin/run-g3 plan tree
+  sub g3 05 build 110 28 40 bin/run-g3 build
+  sub g3 06 run-judge 2 2 5 bin/run-g3 run judge
+  sub g3 07 results 1 0 0 git -C "$repo" diff --stat -- results/
+}
+step_g4() {
+  need_arbace; need_jdk
+  sub g4 01 elfs 1 1 1 bin/elf-g4
+  sub g4 02 ref-tree 20 16 30 jdk_side bin/ref-g4 inputs compile tree release
+  sub g4 04 plan-tree 10 0 30 bin/run-g4 plan cutcheck tree
+  sub g4 05 build 180 36 60 bin/run-g4 build
+  sub g4 06 run-judge 30 8 10 bin/run-g4 run judge
+  sub g4 07 results 1 0 0 git -C "$repo" diff --stat -- results/
+}
+step_g5() {
+  need_arbace; need_jdk
+  sub g5 01 decompiler 10 4 5 bin/decompile-g5 build check
+  sub g5 02 ref-tree 30 16 30 jdk_side bin/ref-g5 inputs compile tree release retmutant
+  sub g5 04 plan-tree 10 0 30 bin/run-g5 plan tree
+  sub g5 05 build 180 36 60 bin/run-g5 build
+  sub g5 06 run-judge 40 8 10 bin/run-g5 run retmutant judge
+  sub g5 07 results 1 0 0 git -C "$repo" diff --stat -- results/
+}
+
+step_status() {
+  local d f
+  for d in fetch arbace g1 g2 g3 g4 g5; do
+    [ -d "$work/$d" ] || { echo "$d: not started"; continue; }
+    for f in "$work/$d"/*.log; do
+      [ -e "$f" ] || continue
+      echo "$d $(basename "$f" .log): $( [ -f "${f%.log}.done" ] && echo "done $(cat "${f%.log}.done")" || echo "not done (see ${f#$repo/})")"
+    done
+  done
+}
+
+# the store and the work directory: for check alone a missing store is a scratch one here, nothing made beside the clone
+if [ ! -d "$ARBACE_GHIDRA_STORE" ] && [ "$*" = check ]; then ARBACE_GHIDRA_STORE=$repo/.tmp/store; fi
+export ARBACE_GHIDRA_STORE
+[ -n "${TMPDIR:-}" ] || export TMPDIR=$repo/.tmp/tmp
+mkdir -p "$ARBACE_GHIDRA_STORE" "$TMPDIR"
+work=${DEMO_WORK:-$ARBACE_GHIDRA_STORE/demo}
+mkdir -p "$work"; work=$(cd "$work" && pwd)
+
+for s in "$@"; do
+  case $s in
+    check) step_check ;;
+    fetch) step_fetch ;;
+    arbace) step_arbace ;;
+    g1) step_g1 ;; g2) step_g2 ;; g3) step_g3 ;; g4) step_g4 ;; g5) step_g5 ;;
+    all) step_fetch; step_arbace; step_g1; step_g2; step_g3; step_g4; step_g5; step_check ;;
+    status) step_status ;;
+    *) usage ;;
+  esac
+done

@@ -9,13 +9,13 @@
 #             results/analyze-g2.edn's numbers written by hand. Medium (G1's took 46 min at 6.25 GiB)
 #   rank      A14: Arbace's bin/j2g-rank over the analyze report and the reference's class logs (R2:
 #             ref/junit-closure-g2-jdk26.edn, bin/ref-g2 junit) into WORK/rank.edn; refused while R2 is not recorded
-# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE (javac's tool),
-# ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, JDK (jdk26u's git tree at the platform's pin, default /root/jdk26u), RUN_G2_WORK
+# Environment: ARBACE (Arbace's checkout or worktree, default: bin/lib/store.bash), REPR_JAVA_EXE (javac's tool),
+# ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, JDK (jdk26u's git tree at the platform's pin, default $GHIDRA_DEMO_JDK: bin/lib/store.bash), RUN_G2_WORK
 # (default the store's work/run-g2), TEST_G2_WORK (bin/test-g2's, where its plan is made).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
 antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
 work=${RUN_G2_WORK:-$ARBACE_GHIDRA_STORE/work/run-g2}
@@ -25,7 +25,7 @@ missing=${RUN_G2_MISSING:-'^(db|generic|ghidra|util|utilities|help|resources|log
 log() { echo "run-g2: $*" >&2; }
 usage() { sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
 [ $# -gt 0 ] || usage
-java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --root jdk26u=${JDK:-/root/jdk26u} --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
+java_args() { echo "--root ghidra=$src --root antlr=$antlr --root arbace=$arbace --root repo=$repo --root jdk26u=$GHIDRA_DEMO_JDK --repository $ARBACE_GHIDRA_STORE/deps/maven"; }
 
 step_analyze() {
   [ -d "$src/Ghidra" ] || { log "no tree $src (bin/fetch-ghidra)"; return 1; }

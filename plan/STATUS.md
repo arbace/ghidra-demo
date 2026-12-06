@@ -7,7 +7,8 @@ record it reads, and what is still missing. The plans (`plan/G*.md`) on each mil
 Every judge below was rerun today over the committed records (all light: they read `results/` and `ref/` only). The numbers
 in the table are those reruns' output, not copied from the plans.
 
-The branches of `/root/arbace-ghidra.git` and their working clones in Arbace's `.tmp/ghidra/`:
+The milestone branches (the repository was `arbace-ghidra.git` until 2026-12-06, now `ghidra-demo`) and their working
+clones in Arbace's `.tmp/ghidra/`:
 
 | milestone | branch | clone | head |
 |---|---|---|---|
@@ -19,6 +20,11 @@ The branches of `/root/arbace-ghidra.git` and their working clones in Arbace's `
 
 `main` (fb82dbb) is G1's read half and an ancestor of every milestone branch. This page's branch, `status-1206`, is `main`
 plus this file.
+
+**Since 2026-12-06 (the public repository):** `main` merges the five milestone branches at the heads above (`g1i`, `g2a`,
+`g3a`, and `g5a`, which holds `g4a`), so every judge runs from one tree; `bin/demo check` runs them all with their controls.
+The merge adds `bin/run-g3 judge-record` (G3's judge over the committed record alone), G4's and G5's judges' "not yet" (exit
+3) when their record is absent, and `bin/lib/store.bash` resolving `ARBACE`, the store and `JDK` with no host path.
 
 ## The table
 

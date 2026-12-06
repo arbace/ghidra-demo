@@ -23,7 +23,7 @@ sys.dont_write_bytecode = True    # no __pycache__ in the checkout
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gx1
 
-JDK = os.environ.get('JDK', '/root/jdk26u') + '/build/linux-x86_64-server-release/images/jdk'
+JDK = (os.environ.get('JDK') or os.environ['GHIDRA_DEMO_JDK']) + '/build/linux-x86_64-server-release/images/jdk'
 JAVAC = JDK + '/bin/javac'
 MEM_GIB = 16
 

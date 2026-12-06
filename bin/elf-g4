@@ -3,12 +3,12 @@
 # own verdicts in their headers) assembled and linked by Arbace's x86-64 assembler and linker (arbace.asm.link's build, what
 # `bin/repr-asm run-check` runs; no host assembler or linker) into the store's work/g4-elf, then checked against pin/elf-g4.edn
 # (--record: the pin written from this build, with Arbace's commit and the sources' digests). Light: one Arbace process, ~15 s,
-# under 1 GiB. ARBACE: the Arbace checkout (default /root/arbace); its stage 0 hosts the tools (ARBACE_HOST_EXE, default
+# under 1 GiB. ARBACE: the Arbace checkout (default: bin/lib/store.bash); its stage 0 hosts the tools (ARBACE_HOST_EXE, default
 # ARBACE/target/seed/amd64/arbace). The pin, not this script, is what bin/ref-g4 and bin/run-g4 read.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-A=${ARBACE:-/root/arbace}
+A=$ARBACE
 export ARBACE_HOST_EXE=${ARBACE_HOST_EXE:-$A/target/seed/amd64/arbace}
 out=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
 musl=${REPR_ASM_SRC:-$A/.tmp/asm/src}/musl-1.2.6

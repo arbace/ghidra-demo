@@ -25,13 +25,13 @@
 #   judge-ref  the judge and its controls over the JDK's own second pass (REF_G3_JUNIT_WORK's elsewhere/a/deeper/run2/
 #              junit.lines, bin/ref-g3 junit's): the driver's check without a build (every row as the reference's, the
 #              controls failing). Light
-# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
+# Environment: ARBACE (default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR (default the store's
 # work/g1/antlr/gen), REF_G1_WORK (default the store's work/g1), REF_G3_JUNIT_WORK (default the store's work/g3/junit),
 # TEST_G3_WORK (default the store's work/test-g3), TEST_G3_RESULTS (default results/junit-g3-go.edn).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 top=$(edn_str "$repo/pin/ghidra.edn" top)
 src=$ARBACE_GHIDRA_STORE/src/$top
 . "$repo/bin/lib/tests-g3.bash"

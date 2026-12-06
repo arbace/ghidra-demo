@@ -17,12 +17,12 @@
 #   judge   every method's line against the reference's: the result (:pass for all 377 there) and what it wrote to
 #           System.out (size and SHA-256); then the negative control: the reference with one method's result changed
 #           must not judge equal
-# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR, TEST_G1_WORK
+# Environment: ARBACE (default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, G1_ANTLR, TEST_G1_WORK
 # (default the store's work/test-g1).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 top=$(edn_str "$repo/pin/ghidra.edn" top)
 src=$ARBACE_GHIDRA_STORE/src/$top
 antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}

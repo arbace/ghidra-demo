@@ -30,13 +30,13 @@
 #   mutant    (only when named) A20's sensitivity control: the kept program rebuilt by Go alone with one recorded rewrite,
 #             plan/mutants/g4-pcodeop-tostring.edn (PcodeOp.toString panics: the export's p-code text), and run over the
 #             first ELF: its export must be absent or differ. Heavy (Go alone, 5-10 GiB, 10-20 min): night
-# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE,
+# Environment: ARBACE (Arbace's checkout or worktree, default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE,
 # ARBACE_GHIDRA_STORE, G1_ANTLR and G4_JAVACC (the generated sources: the store's work/g4/gen/antlr and gen/javacc, the
 # reference's), RUN_G4_WORK (default the store's work/run-g4), RUN_G4_ELFS=a,b (those ELFs alone), G4_ROOTS_LOGS (roots' class logs, default REF_G4_WORK/analyze/release-classlog/classlog).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
 refwork=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
 antlr=${G1_ANTLR:-$refwork/gen/antlr}
@@ -290,7 +290,7 @@ PY
 }
 
 step_judge() {
-  [ -f "$results" ] || { log "no $results (run-g4 run)"; return 1; }
+  [ -f "$results" ] || { log "judge: no judged record yet: ${results#$repo/} is absent (bin/run-g4 plan tree analyze build run first); exit 3"; return 3; }
   python3 -I - "$repo/ref/analyze-jdk26.edn" "$results" "$work/runs/out" "$work/mutant/out" <<'PY'
 import hashlib, os, re, sys
 ref_f, got_f, outd, mutd = sys.argv[1:5]
@@ -344,7 +344,7 @@ step_mutant() {
      "$work/program" --mutant "$repo/plan/mutants/g4-pcodeop-tostring.edn") > "$work/mutant-build.log" 2>&1 \
     || { tail -20 "$work/mutant-build.log" >&2; return 1; }
   rm -rf "$work/mutant"; mkdir -p "$work/mutant"; cp "$x" "$work/mutant/analyzeg4"
-  n=$(elf_names | head -1)
+  n=$(elf_names | sed -n 1p)
   run_elf "$work/mutant/analyzeg4" "$work/mutant" "$n" || true
   log "mutant: status $(cat "$work/mutant/$n.status"); rebuild the original (run-g4 build) before the next run"
 }

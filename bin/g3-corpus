@@ -11,13 +11,13 @@
 #                     refused), linked by Arbace's static linker as the crop's run check links them
 # --check: make the corpus again into a scratch directory and require every SHA-256 of pin/g3-corpus.edn (the corpus's
 # determinism and its pin); nothing written in the repository.
-# ARBACE (default /root/arbace): the Arbace checkout whose crop makes it; ARBACE_HOST_EXE (default ARBACE's
+# ARBACE (default: bin/lib/store.bash): the Arbace checkout whose crop makes it; ARBACE_HOST_EXE (default ARBACE's
 # target/seed/amd64/arbace): the stage 0 that runs it; the musl tree is ARBACE's .tmp/asm/src/musl-1.2.6 (bin/repr-asm corpus
 # extract, pinned there).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-A=${ARBACE:-/root/arbace}
+A=$ARBACE
 exe=${ARBACE_HOST_EXE:-$A/target/seed/amd64/arbace}
 musl=$A/.tmp/asm/src/musl-1.2.6
 [ -x "$exe" ] || { echo "g3-corpus: no stage 0 at $exe" >&2; exit 1; }

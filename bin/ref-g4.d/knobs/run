@@ -18,7 +18,7 @@ out=$1 name=$2; shift 2
 W=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
 R=$W/release/ghidra
 elfdir=${G4_ELF_DIR:-$ARBACE_GHIDRA_STORE/work/g4-elf}
-JDK_SRC=${JDK:-/root/jdk26u}
+JDK_SRC=$GHIDRA_DEMO_JDK
 java=$JDK_SRC/build/linux-x86_64-server-release/images/jdk/bin/java
 [ -d "$R/Ghidra" ] || { echo "knobs: no release tree $R (bin/ref-g4 release)" >&2; exit 1; }
 mkdir -p "$out"; out=$(cd "$out" && pwd)

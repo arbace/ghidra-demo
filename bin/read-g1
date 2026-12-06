@@ -16,13 +16,13 @@
 #                     this repository (bin/test-g2 plan's program.edn: the patches and the listener)
 # The summary of each module's line, with its time and peak memory, goes to WORK/LEVEL.log; the artifacts'
 # closure reports to WORK/closure/M/report.edn, their multi-release lists to WORK/src/M.mr.edn.
-# Environment: ARBACE (Arbace's checkout, default /root/arbace), REPR_JAVA_EXE (javac's tool executable),
+# Environment: ARBACE (Arbace's checkout, default: bin/lib/store.bash), REPR_JAVA_EXE (javac's tool executable),
 # ARBACE_HOST_EXE (the tools' host), ARBACE_GHIDRA_STORE, G1_ANTLR (the ANTLR output directory, default the
 # store's work/g1/antlr/gen).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 check=front chunk=400 work=$ARBACE_GHIDRA_STORE/work/read-g1 modules= plan=$repo/plan/softwaremodeling.edn
 while [ $# -gt 0 ]; do
   case $1 in

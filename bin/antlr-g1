@@ -8,12 +8,12 @@
 #           WORK/antlr/gen: results/antlr-go.edn (one map a file, as ref/antlr.edn's)
 #   judge   each file against ref/antlr.edn by its digest with ANTLR's dated header line masked; then the negative
 #           control: each file held to the next file's digest must differ
-# Environment: ARBACE (default /root/arbace), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, ANTLR_G1_WORK (default
+# Environment: ARBACE (default: bin/lib/store.bash), REPR_JAVA_EXE, ARBACE_HOST_EXE, ARBACE_GHIDRA_STORE, ANTLR_G1_WORK (default
 # the store's work/antlr-g1). Once judged equal, G1_ANTLR=WORK/antlr/gen gives bin/run-g1 and bin/test-g1 Arbace's output.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
 work=${ANTLR_G1_WORK:-$ARBACE_GHIDRA_STORE/work/antlr-g1}
 mkdir -p "$work"

@@ -320,6 +320,34 @@ def judge(ref, res, refdir=None, classes=None):
     print(';; ' + ' '.join(f'{k} {v}' for k, v in sorted(n.items())) + f' of {len(rows)}')
     return 1 if bad else 0
 
+def judge_record(ref, rec, classes=None):
+    """The judge over the committed record alone (no outputs, no build): each reference row's export digest against the
+    record's (results/disasm-go.edn, bin/run-g3 run's); then its two controls over the record: each file held to the next
+    file's reference must fail (crossed pairs), and the first row held to a changed digest must fail (tampered)."""
+    rows = ref_rows(ref); got = ref_rows(rec); cls = {}
+    if classes and os.path.exists(classes):
+        for m in re.finditer(r'\{:file "([^"]+)" :class (:[\w-]+)', open(classes).read()): cls[m.group(1)] = m.group(2)
+    n = collections.Counter(); bad = 0
+    for k, h in rows.items():
+        r = ':pass' if got.get(k) == h else (':missing' if k not in got else ':differs')
+        if r != ':pass' and k in cls: r = cls[k]
+        elif r != ':pass': bad += 1
+        n[r] += 1
+    extra = [k for k in got if k not in rows]
+    bad += len(extra)
+    print(f'run-g3 judge-record: {n[":pass"]} of {len(rows)} exports equal to the JDK\'s byte for byte (by the record\'s '
+          f'digests); ' + ', '.join(f'{v} {k[1:]}' for k, v in sorted(n.items()) if k != ':pass') + (', ' if len(n) > 1 else '')
+          + f'{len(extra)} extra')
+    by = collections.defaultdict(list)
+    for k, h in rows.items(): by[k.split('/', 1)[0]].append((k, h))
+    crossed = sum(1 for rs in by.values() for i, (k, h) in enumerate(rs) if got.get(k) == rs[(i + 1) % len(rs)][1] and k != rs[(i + 1) % len(rs)][0])
+    total = sum(len(rs) for rs in by.values())
+    print(f'run-g3 judge-record: control-crossed: {total - crossed} of {total} fail as they must')
+    k = sorted(rows)[0]; tampered = ('0' if rows[k][0] != '0' else '1') + rows[k][1:]
+    tok = got.get(k) != tampered
+    print(f'run-g3 judge-record: control-tampered: {k} held to a changed digest {"fails, as it must" if tok else "PASSED: the judge is broken"}')
+    return 1 if bad or crossed or not tok else 0
+
 def control_crossed(ref, res):
     rows = list(ref_rows(ref).items()); passed = 0; n = 0
     by = collections.defaultdict(list)
@@ -455,6 +483,10 @@ if __name__ == '__main__':
         cl = None
         if '--classes' in a: i = a.index('--classes'); cl = a[i + 1]; a = a[:i] + a[i + 2:]
         sys.exit(judge(a[0], a[1], a[2] if len(a) > 2 else None, cl))
+    elif v == 'judge-record':
+        cl = None
+        if '--classes' in a: i = a.index('--classes'); cl = a[i + 1]; a = a[:i] + a[i + 2:]
+        sys.exit(judge_record(a[0], a[1], cl))
     elif v == 'control-crossed': sys.exit(control_crossed(*a))
     elif v == 'control-tampered': sys.exit(control_tampered(*a))
     elif v == 'plan-merge': plan_merge(*a)

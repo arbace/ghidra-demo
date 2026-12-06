@@ -8,12 +8,12 @@
 #   --work DIR      the work directory (default the store's work/read-xml-g2; the cut and the sources are shared by both
 #                   checks, each check's forms under WORK/check-LEVEL)
 # Each level once, under the heavy lock when ARBACE_HEAVY_CMD names it; the summary to WORK/LEVEL.log with each chunk's
-# time and peak (busybox time -v). Environment: ARBACE (Arbace's checkout, default /root/arbace), JDK (jdk26u's git tree
-# at the pin, default /root/jdk26u), REPR_JAVA_EXE (javac's tool), ARBACE_HOST_EXE (the tools' host).
+# time and peak (busybox time -v). Environment: ARBACE (Arbace's checkout, default: bin/lib/store.bash), JDK (jdk26u's git tree
+# at the pin, default $GHIDRA_DEMO_JDK: bin/lib/store.bash), REPR_JAVA_EXE (javac's tool), ARBACE_HOST_EXE (the tools' host).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 check=front chunk=200 work=$ARBACE_GHIDRA_STORE/work/read-xml-g2
 while [ $# -gt 0 ]; do
   case $1 in
@@ -26,10 +26,10 @@ done
 case $check in front|nread) ;; *) echo "read-xml-g2: --check front or nread" >&2; exit 2 ;; esac
 mkdir -p "$work"
 log=$work/$check.log
-echo "read-xml-g2 $check $(date -u +%FT%TZ): java.xml, chunk $chunk (Arbace $(git -C "$arbace" rev-parse --short HEAD), jdk26u $(git -C "${JDK:-/root/jdk26u}" rev-parse --short HEAD))" | tee -a "$log"
+echo "read-xml-g2 $check $(date -u +%FT%TZ): java.xml, chunk $chunk (Arbace $(git -C "$arbace" rev-parse --short HEAD), jdk26u $(git -C "$GHIDRA_DEMO_JDK" rev-parse --short HEAD))" | tee -a "$log"
 st=0
 ${ARBACE_HEAVY_CMD:-} "$arbace/bin/java-project" read "$repo/plan/xml-g2.edn" "$work" --root "arbace=$arbace" \
-  --root "jdk26u=${JDK:-/root/jdk26u}" --check "$check" --chunk "$chunk" --no-classes 2>&1 | tee -a "$log" || st=1
+  --root "jdk26u=$GHIDRA_DEMO_JDK" --check "$check" --chunk "$chunk" --no-classes 2>&1 | tee -a "$log" || st=1
 for t in "$work"/chunks/java.xml/*.time; do
   [ -f "$t" ] || continue
   echo "  $(basename "$t" .time): $(awk -F': ' '/Elapsed/{e=$2} /Maximum resident/{m=$2} END {printf "%s, %.2f GiB", e, m/1048576}' "$t")"

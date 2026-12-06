@@ -16,14 +16,14 @@
 #   controls  determinism (antlr, compile, sleigh and junit run again into a second work tree, the same digests),
 #             path independence (the sleigh tree at another path, the same .sla), the crossed pairs (each spec's
 #             .sla against the next spec's digest must differ): ref/controls-jdk26.edn
-# The JDK: ${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk (jdk26u's build, as Arbace's
+# The JDK: $GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk (jdk26u's build, as Arbace's
 # bin/lib/java26.bash takes it), never the system default. Each JVM at most -Xmx3g (SleighCompile -Xmx2048M, as
 # Gradle runs it), one at a time, each started only while MemAvailable >= REF_G1_MIN_GIB (16) GiB.
 # Work trees: REF_G1_WORK (default the store's work/g1); scratch only, never committed.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-JDK_HOME=${JDK:-/root/jdk26u}/build/linux-x86_64-server-release/images/jdk
+JDK_HOME=$GHIDRA_DEMO_JDK/build/linux-x86_64-server-release/images/jdk
 java=$JDK_HOME/bin/java
 javac=$JDK_HOME/bin/javac
 # REF_G1_LIB=1: sourced by bin/ref-g2 for its functions (no JDK probed, no step run, nothing made here)

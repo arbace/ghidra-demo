@@ -16,13 +16,13 @@
 #             that differs passes as GJ2 (plan/G1.md §13, the user 2026-12-03) when it equals ref/sla-jdk26-nolibm.edn's,
 #             the JDK's run with HotSpot's libm intrinsics off (Math.log as StrictMath, as Arbace's jrt), and that
 #             reference's differs from ref/sla-jdk26.edn's: its .sla depends on Math.log's last bit
-# Environment: ARBACE (Arbace's checkout or worktree, default /root/arbace), REPR_JAVA_EXE (javac's tool), ARBACE_HOST_EXE,
+# Environment: ARBACE (Arbace's checkout or worktree, default: bin/lib/store.bash), REPR_JAVA_EXE (javac's tool), ARBACE_HOST_EXE,
 # ARBACE_GHIDRA_STORE, G1_ANTLR (the ANTLR output, default the store's work/g1/antlr/gen, the reference's), RUN_G1_WORK
 # (default the store's work/run-g1).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/bin/lib/store.bash"
-arbace=${ARBACE:-/root/arbace}
+arbace=$ARBACE
 src=$ARBACE_GHIDRA_STORE/src/$(edn_str "$repo/pin/ghidra.edn" top)
 antlr=${G1_ANTLR:-$ARBACE_GHIDRA_STORE/work/g1/antlr/gen}
 work=${RUN_G1_WORK:-$ARBACE_GHIDRA_STORE/work/run-g1}

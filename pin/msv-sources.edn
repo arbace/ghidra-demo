@@ -35,7 +35,7 @@
  [{:archive "msv-r1680" :member "shared/lib/xercesImpl.jar" :sha256 "28a95691fb5413aafff8eab09c7b7b7cec772460bcee03ba89d16f58a2f65b55" :for "xsdlib's regex/XercesImpl"}
   {:archive "msv-r1680" :member "shared/lib/ant.jar" :sha256 "43a765b411a48f4916bf890f73662c38c034a954f82fbc3dcc8cb92c31110b75" :for "isorelax's org.iso_relax.ant"}
   {:archive "msv-r1680" :member "shared/lib/resolver.jar" :sha256 "cd722b46a9ca4bf820867a15bb465ba3e8bb17608aecc1cdfea9d1706e3dcfd7" :for "msv's driver.textui (the proof's msv beside GX1)"}]
- ;; the licences the releases carry (LICENSES.md has their texts): xsdlib Sun's BSD 3-clause (msv's own the same text);
+ ;; the licences the releases carry (LICENSE.md has their texts): xsdlib Sun's BSD 3-clause (msv's own the same text);
  ;; isorelax MIT; relaxngDatatype BSD, its DatatypeLibraryLoader the Thai Open Source Software Center's BSD 3-clause.
  ;; (Ghidra's Module.manifest: BSD-3-ORACLE for all four msv jars.)
  :licenses

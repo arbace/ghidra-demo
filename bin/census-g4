@@ -1,6 +1,6 @@
 #!/bin/bash
 # bin/census-g4: census/g4.edn from bin/ref-g4's work (compile, tree, analyze and trace done first: plan/G4.md §1), the pinned
-# tree (the modules G4 leaves out, for their analyzers) and jdk26u's sources (JDK_SRC, default /root/jdk26u/src: the JDK's
+# tree (the modules G4 leaves out, for their analyzers) and jdk26u's sources (JDK_SRC, default $GHIDRA_DEMO_JDK/src: the JDK's
 # packages by module). Light: one python3 -I process, under 1 GiB, a minute; deterministic for the same work directory.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -8,7 +8,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${REF_G4_WORK:-$ARBACE_GHIDRA_STORE/work/g4}
 top=$(edn_str "$repo/pin/ghidra.edn" top)
 lib=$(grep -v '^#' "$work/tree/ghidra/build/libraryDependencies.txt" | paste -sd: -)
-exec python3 -I "$repo/bin/census-g4.py" work="$work" tree="$work/tree/ghidra" jdksrc="${JDK_SRC:-/root/jdk26u/src}" \
+exec python3 -I "$repo/bin/census-g4.py" work="$work" tree="$work/tree/ghidra" jdksrc="${JDK_SRC:-$GHIDRA_DEMO_JDK/src}" \
   ghidra="$ARBACE_GHIDRA_STORE/src/$top" repo="$repo" out="$repo/census/g4.edn" jars="$lib" \
   modules=Utility,Generic,DB,Gui,Help,Docking,FileSystem,Project,Graph,SoftwareModeling,Emulation,Base,x86 \
   areas=Utility=Framework,Generic=Framework,DB=Framework,Gui=Framework,Help=Framework,Docking=Framework,FileSystem=Framework,Project=Framework,Graph=Framework,SoftwareModeling=Framework,Emulation=Framework,Base=Features,x86=Processors
