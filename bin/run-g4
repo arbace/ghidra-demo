@@ -328,7 +328,7 @@ if os.path.exists(p):
     print('run-g4 judge: control: the tampered copy of %s %s' % (names[0], 'differs' if d else 'DOES NOT DIFFER'))
     ok &= d
 mp = os.path.join(mutd, names[0] + '.export.edn')
-if os.path.exists(os.path.join(mutd, names[0] + '.status')):
+if os.path.exists(os.path.join(os.path.dirname(mutd.rstrip('/')), names[0] + '.status')):  # run_elf writes DIR/NAME.status beside DIR/out
     d = not os.path.exists(mp) or hashlib.sha256(open(mp, 'rb').read()).hexdigest() != ref[names[0]]['export-sha256']
     print('run-g4 judge: control: the seeded mutant\'s export %s' % ('is absent or differs' if d else 'DOES NOT DIFFER'))
     ok &= d
@@ -342,7 +342,7 @@ PY
 step_mutant() {
   # A20 (Arbace's G2 item): the kept program rebuilt by Go alone with one recorded rewrite (no j2g run), as bin/test-g2's
   [ -f "$work/program/program.edn" ] || { log "no program (run-g4 plan, build)"; return 1; }
-  local n x=$arbace/target/arbace-go/programs/analyzeg4/amd64/analyzeg4
+  local n x=$arbace/target/arbace-go/programs/analyzeg4/mutant-amd64/analyzeg4  # --mutant writes the mutant beside the original (2026-12-07: it ran the original before)
   (cd "$arbace" && ARBACE_PROGRAM_KEEP=1 ARBACE_PROGRAM_JAVA_ARGS="$(java_args)" /usr/bin/time -v bin/arbace-go --build-program \
      "$work/program" --mutant "$repo/plan/mutants/g4-pcodeop-tostring.edn") > "$work/mutant-build.log" 2>&1 \
     || { tail -20 "$work/mutant-build.log" >&2; return 1; }
