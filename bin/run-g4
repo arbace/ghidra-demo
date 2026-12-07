@@ -295,10 +295,13 @@ step_judge() {
 import hashlib, os, re, sys
 ref_f, got_f, outd, mutd = sys.argv[1:5]
 def rows(f, keys):
+    # a row may span lines (ref/*.edn: its :release-meta-sha256 on a continuation line): each record from its {:name to the next
     out = {}
-    for l in open(f, encoding='utf-8'):
+    text = open(f, encoding='utf-8').read()
+    starts = [m.start() for m in re.finditer(r'\{:name "', text)] + [len(text)]
+    for a, b in zip(starts, starts[1:]):
+        l = text[a:b]
         m = re.search(r'\{:name "([^"]*)"', l)
-        if not m: continue
         out[m.group(1)] = {k: (re.search(':%s "?([^" }]*)' % k, l) or [None, None])[1] for k in keys}
     return out
 ref = rows(ref_f, ['export-sha256', 'release-meta-sha256'])
