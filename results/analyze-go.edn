@@ -1,0 +1,15 @@
+;; G4's run half (plan/G4.md §5): the demo's launcher built by Arbace (bin/run-g4 build) and run over the pinned ELFs
+;; as bin/ref-g4 analyze runs the JDK. One map an ELF, as ref/analyze-jdk26.edn's. Written by bin/run-g4 run; judged by
+;; bin/run-g4 judge. The exports stay in the store's work/run-g4/runs/out.
+{:step :analyze-go
+ :arbace "0ac6b392d838b67329b87d6776ce54dbe6d20b28"
+ :executable-sha256 "c181bbf611c89bb5bf4ee55722bd4271cfbd3c85fe22a136ce1c02de07360a14"
+ :elfs
+ [
+  {:name "p4-hello" :export-sha256 "70babfad48046cdf336277588bd21be5e96ecad77b0ac6b90070965db4065c29" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "70babfad48046cdf336277588bd21be5e96ecad77b0ac6b90070965db4065c29" :status 0 :wall-ms 3500 :peak-rss-kib 1053016}
+  {:name "calls" :export-sha256 "a93db141e61e44c21c6e6a7b1cbb62c878dd929b7e1bc55ecb078b2f3d37f6b6" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "a93db141e61e44c21c6e6a7b1cbb62c878dd929b7e1bc55ecb078b2f3d37f6b6" :status 0 :wall-ms 3669 :peak-rss-kib 1065072}
+  {:name "loop-sum" :export-sha256 "8529a6720ae49eb8b7533776e219ffdb2239d086a44d59bd5ed58810c2554727" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "8529a6720ae49eb8b7533776e219ffdb2239d086a44d59bd5ed58810c2554727" :status 0 :wall-ms 3521 :peak-rss-kib 1066220}
+  {:name "two-objects" :export-sha256 "e8e7bef1231acf2299d030b083eb6b78503573396ae89f02d6951c594e2826e6" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "e8e7bef1231acf2299d030b083eb6b78503573396ae89f02d6951c594e2826e6" :status 0 :wall-ms 3636 :peak-rss-kib 1085660}
+  {:name "musl-string" :export-sha256 "17bc432e19f0cd8a4dc69949a62e75f72562cc05ab86a9cc146ac6000c7263b4" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "17bc432e19f0cd8a4dc69949a62e75f72562cc05ab86a9cc146ac6000c7263b4" :status 0 :wall-ms 3953 :peak-rss-kib 1098936}
+  {:name "data-bss" :export-sha256 "76d2d9415e275be3bc45e38b8e0b4d00eba28f871b02096048e43b5016db9d49" :meta-sha256 "efe153d85382b18412c251ef743ba10394f3a594df69f9c449828912e07b9577" :reopen-export-sha256 "76d2d9415e275be3bc45e38b8e0b4d00eba28f871b02096048e43b5016db9d49" :status 0 :wall-ms 3855 :peak-rss-kib 1072028}
+ ]}
