@@ -1,4 +1,4 @@
-# The demo's status, G1-G5 (2026-12-07, 05:20 UTC)
+# The demo's status, G1-G5 (2026-12-07, 07:35 UTC): every milestone judged
 
 The goal is "100% for Rust independence and Ghidra completeness" (the user, 2026-12-03). For Ghidra, it means G1-G5 each
 judged, and every non-pass in a recorded class. This page puts in one place what each milestone's judge checks, which
@@ -16,7 +16,7 @@ clones in Arbace's `.tmp/ghidra/`:
 | G2 | `g2a` | `repo-g2` | 1cd2836 |
 | G3 | `g3a` | `repo-g3` | 368a7a4 |
 | G4 | `g4a` | `repo-g4` | df6ae35 |
-| G5 | `g5a` | `repo-g5` | 6feb314 |
+| G5 | `g5a` | `repo-g5` | 4378333 |
 
 `main` (fb82dbb) is G1's read half and an ancestor of every milestone branch. This page's branch, `status-1206`, is `main`
 plus this file.
@@ -45,7 +45,7 @@ cited here is in Arbace's `n2-1205` (24786527b).
 | G3 tests | SoftwareModeling's 23 test classes that load a language (187 `@Test` lines) | `bin/test-g3 judge` | the JDK's reference: 187 methods, 183 pass, 2 ignored, 2 assumption failures (root), 23 `:flaky-jdk`; `bin/test-g3 judge-ref` 187 of 187 with its controls; the Go build not run | | g3a 368a7a4 | | *(scope: hardening after the goal)* the Go build, run and judge (Arbace's `.tmp/runs/g3-tests-night.sh`) |
 | G4 | the headless analyzer (G4Headless and G4Export) over 6 pinned ELFs, each export byte for byte the JDK's | `bin/run-g4 judge` | **6 of 6** ELFs: export, reopened export and meta byte for byte the JDK's (judged build 3, 2026-12-07); controls: 0 of 6 crossed pairs equal, the tampered copy differs, the seeded mutant differs (status 2); `results/analyze-go.judge.txt` | 0ac6b392d (n2-1205) | g4a df6ae35 | none | nothing |
 | G5 reference | the native `decompile` built by the host's g++ and pinned; its own tests | `bin/decompile-g5 tests` | unittests **204 of 204**; datatests **89 of 89** files (733 of 733 patterns) | | g5a 8f0a05f | none | nothing |
-| G5 Go | G4's program plus the Decompiler module, exec'ing the pinned decompiler; export and C byte for byte the JDK's (`ref/decompile-jdk26.edn`) | `bin/run-g5 judge` | **not built.** `bin/run-g5 selfcheck` over the JDK's own outputs: 6 of 6, its controls failing. The first build is queued under the heavy lock behind G4's translation (`.tmp/runs/g5-build1d-1206.sh`) | | g5a 6feb314 | none yet. No classes, as G4's | the build, its run, `retmutant` and the judge |
+| G5 Go | G4's program plus the Decompiler module, exec'ing the pinned decompiler; export and C byte for byte the JDK's (`ref/decompile-jdk26.edn`) | `bin/run-g5 judge` | **6 of 6** ELFs: export, reopened export, decompiled C, reopened C and meta byte for byte the JDK's (judged build 2, 2026-12-07); controls: 0 of 6 crossed pairs equal, a tampered C line differs, 0 of 6 RET mutants' C equal; `results/decompile-go.judge.txt` | 0ac6b392d (n2-1205) | g5a 4378333 | none | nothing |
 
 ### Discrepancies against the brief
 
