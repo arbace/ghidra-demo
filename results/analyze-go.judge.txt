@@ -1,0 +1,10 @@
+run-g4 judge: p4-hello: export equal, reopened equal, meta equal, status 0
+run-g4 judge: calls: export equal, reopened equal, meta equal, status 0
+run-g4 judge: loop-sum: export equal, reopened equal, meta equal, status 0
+run-g4 judge: two-objects: export equal, reopened equal, meta equal, status 0
+run-g4 judge: musl-string: export equal, reopened equal, meta equal, status 0
+run-g4 judge: data-bss: export equal, reopened equal, meta equal, status 0
+run-g4 judge: control: 0 of 6 crossed pairs equal (want 0)
+run-g4 judge: control: the tampered copy of p4-hello differs
+run-g4 judge: control: the seeded mutant's export is absent or differs
+run-g4 judge: G4 passes
