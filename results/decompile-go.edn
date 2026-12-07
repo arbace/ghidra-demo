@@ -1,0 +1,20 @@
+;; G5's run half (plan/G5.md §5): the demo's G5 launcher built by Arbace (bin/run-g5 build) and run over G4's ELFs with
+;; the pinned decompiler, as bin/ref-g5 runs the JDK. One map an ELF. Written by bin/run-g5 run (or selfcheck); judged by
+;; bin/run-g5 judge.
+{:step :decompile-go
+ :executable "9bb6653bdd7e4d0e596613d8ad9cfa94df8bcbb98a347efbc3843bd21ba6eb5a"
+ :elfs
+ [
+  {:name "p4-hello" :export-sha256 "70babfad48046cdf336277588bd21be5e96ecad77b0ac6b90070965db4065c29" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "3862fabb8a4e5cfa45be59cbf42335a1ef5865ee72cf3adc0a8f34b4b4e7e54e" :reopen-export-sha256 "70babfad48046cdf336277588bd21be5e96ecad77b0ac6b90070965db4065c29" :reopen-decompile-sha256 "3862fabb8a4e5cfa45be59cbf42335a1ef5865ee72cf3adc0a8f34b4b4e7e54e"
+   :status 0 :wall-ms 4298 :peak-rss-kib 1078712}
+  {:name "calls" :export-sha256 "a93db141e61e44c21c6e6a7b1cbb62c878dd929b7e1bc55ecb078b2f3d37f6b6" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "9207b685e808f41711c0cd3d65b106daf06500ae13ce0610ce223b68eca20cee" :reopen-export-sha256 "a93db141e61e44c21c6e6a7b1cbb62c878dd929b7e1bc55ecb078b2f3d37f6b6" :reopen-decompile-sha256 "9207b685e808f41711c0cd3d65b106daf06500ae13ce0610ce223b68eca20cee"
+   :status 0 :wall-ms 4264 :peak-rss-kib 1077824}
+  {:name "loop-sum" :export-sha256 "8529a6720ae49eb8b7533776e219ffdb2239d086a44d59bd5ed58810c2554727" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "c5c4de8d137c70078f1bbec1a40670cb4ee4f6b726582e81503d330b582598cb" :reopen-export-sha256 "8529a6720ae49eb8b7533776e219ffdb2239d086a44d59bd5ed58810c2554727" :reopen-decompile-sha256 "c5c4de8d137c70078f1bbec1a40670cb4ee4f6b726582e81503d330b582598cb"
+   :status 0 :wall-ms 4662 :peak-rss-kib 1079948}
+  {:name "two-objects" :export-sha256 "e8e7bef1231acf2299d030b083eb6b78503573396ae89f02d6951c594e2826e6" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "f5d4df44b6834adacf4a3a8c4a4b2a7549ccbe74c8427148797e8539b05130d7" :reopen-export-sha256 "e8e7bef1231acf2299d030b083eb6b78503573396ae89f02d6951c594e2826e6" :reopen-decompile-sha256 "f5d4df44b6834adacf4a3a8c4a4b2a7549ccbe74c8427148797e8539b05130d7"
+   :status 0 :wall-ms 4475 :peak-rss-kib 1099664}
+  {:name "musl-string" :export-sha256 "a39898a547b6227bbe3825894760a934d382ed62bc3d8b2cb78c2bd7308e42f9" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "7e93b7fc6cd644377c0963a1e3e53d2a72c433fc001bec80072c2b005c7a1f64" :reopen-export-sha256 "a39898a547b6227bbe3825894760a934d382ed62bc3d8b2cb78c2bd7308e42f9" :reopen-decompile-sha256 "7e93b7fc6cd644377c0963a1e3e53d2a72c433fc001bec80072c2b005c7a1f64"
+   :status 0 :wall-ms 5056 :peak-rss-kib 1119692}
+  {:name "data-bss" :export-sha256 "76d2d9415e275be3bc45e38b8e0b4d00eba28f871b02096048e43b5016db9d49" :meta-sha256 "5defef292795c16a83728a616a750dfa0887a939b733344d9eba472f732d8e00" :decompile-sha256 "cc0597acae56b566f0f437906ef99b9a07f04c659b0b38cece97d9da9d993ece" :reopen-export-sha256 "76d2d9415e275be3bc45e38b8e0b4d00eba28f871b02096048e43b5016db9d49" :reopen-decompile-sha256 "cc0597acae56b566f0f437906ef99b9a07f04c659b0b38cece97d9da9d993ece"
+   :status 0 :wall-ms 4344 :peak-rss-kib 1096236}
+ ]}

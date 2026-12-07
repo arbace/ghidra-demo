@@ -1,0 +1,10 @@
+run-g5 judge: p4-hello: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: calls: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: loop-sum: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: two-objects: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: musl-string: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: data-bss: export equal, reopened export equal, C equal, reopened C equal, meta equal, status 0
+run-g5 judge: control: 0 of 6 crossed pairs equal (want 0)
+run-g5 judge: control: a tampered C line of p4-hello differs
+run-g5 judge: control: 0 of 6 RET mutants' C equal to the reference (want 0)
+run-g5 judge: G5 passes
