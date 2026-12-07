@@ -1,7 +1,7 @@
 # A familiar interface to the demo, nothing more: each target runs a script of bin/, which holds the logic (as Arbace's
 # Makefile does). `make help` lists them; `make check-makefile` checks that every script a target runs exists.
 
-.PHONY: help check judge fetch arbace demo g1 g2 g3 g4 g5 status check-makefile
+.PHONY: help check judge fetch arbace demo g1 g2 g3 g4 g5 status pitch check-makefile
 
 help: ## this list
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 18
@@ -40,6 +40,9 @@ g5: ## G5: the decompiler over the same ELFs (heavy, resumable)
 
 status: ## what the demo's work directory holds, step by step
 	bin/demo status
+
+pitch: ## PITCH.pdf, the demo's pitch, from pitch/make_pitch.py (Python's standard library alone), with its layout check (light)
+	bin/pitch
 
 check-makefile: ## every bin/ script this Makefile runs exists and is executable
 	@st=0; for s in $$(sed -n 's/^\t-\{0,1\}\(bin\/[a-z0-9-]*\).*/\1/p' $(MAKEFILE_LIST) | sort -u); do \

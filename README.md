@@ -1,5 +1,7 @@
 # ghidra-demo
 
+**[PITCH.pdf](PITCH.pdf)**: the demo in four pages, for readers who want the benefits and the limits without the details.
+
 Ghidra 12.2, a large Java program, translated to Go by Arbace (https://github.com/arbace/arbace), and checked against the
 JDK's own runs, byte for byte, with every difference either judged equal or kept in a recorded class.
 
@@ -130,6 +132,8 @@ shows what changed. The judges' verdicts are what must hold: timings and Arbace'
 - `patches/`: the dependency patches (hamcrest 2.2, jdom2 2.0.6.1, Bouncy Castle 1.86's module-info), each with its reason.
 - `ref/`: the JDK's references. `results/`: Arbace's results, and some judges' committed output. `test/`: the recorded
   classes of non-passes (`test/g2/divergences.edn`, `test/g3/divergences.edn`) and the mutant check.
+- `PITCH.pdf`, `pitch/`: the pitch and its generator (`bin/pitch`, `make pitch`; Python's standard library alone, its figures
+  from the records), with its layout check.
 - `bin/`: the fetch scripts, the references (`ref-gN`, the oracle tier: by hand), the drivers and judges (`read-g1`,
   `run-gN`, `test-gN`, `antlr-g1`, `decompile-g5`), the diff tools (`g4-diff`, `g5-diff`), and `demo`.
 - The store, never committed: `ARBACE_GHIDRA_STORE`, by default Arbace's `.tmp/ghidra` (`bin/lib/store.bash`). It holds

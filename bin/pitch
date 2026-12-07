@@ -1,0 +1,7 @@
+#!/bin/sh
+# bin/pitch: PITCH.pdf, the demo's pitch, from pitch/make_pitch.py (Python's standard library alone), then its layout check
+# (pitch/check_layout.py: no overlap, nothing outside the margins; wireframes of the pages in .tmp/pitch/).
+set -eu
+cd "$(dirname "$0")/.."
+python3 -I pitch/make_pitch.py PITCH.pdf && echo "pitch: wrote PITCH.pdf ($(wc -c < PITCH.pdf) bytes)"
+python3 -I pitch/check_layout.py .tmp/pitch
