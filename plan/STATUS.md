@@ -1,4 +1,4 @@
-# The demo's status, G1-G5 (2026-12-06, 18:10 UTC)
+# The demo's status, G1-G5 (2026-12-07, 05:20 UTC)
 
 The goal is "100% for Rust independence and Ghidra completeness" (the user, 2026-12-03). For Ghidra, it means G1-G5 each
 judged, and every non-pass in a recorded class. This page puts in one place what each milestone's judge checks, which
@@ -15,7 +15,7 @@ clones in Arbace's `.tmp/ghidra/`:
 | G1 | `g1i` | `repo` | 7e8bff4 |
 | G2 | `g2a` | `repo-g2` | 1cd2836 |
 | G3 | `g3a` | `repo-g3` | 368a7a4 |
-| G4 | `g4a` | `repo-g4` | 9ad8bb7 |
+| G4 | `g4a` | `repo-g4` | df6ae35 |
 | G5 | `g5a` | `repo-g5` | 6feb314 |
 
 `main` (fb82dbb) is G1's read half and an ancestor of every milestone branch. This page's branch, `status-1206`, is `main`
@@ -43,7 +43,7 @@ cited here is in Arbace's `n2-1205` (24786527b).
 | G3 run | the demo's ArbaceSleighExport built by Arbace, over 88 objects (x86-64 and AArch64) | `bin/run-g3 judge` | **88 of 88** exports byte for byte; both controls fail (88 of 88 crossed, the tampered row) | ee76ba0f0 | g3a 163de26 | none (`results/disasm-classes.edn` not needed) | nothing |
 | G3 three-way | Ghidra's x86-64 decode against AX4c, Arbace's decoder from LLVM's tables | `bin/ref-g3 decode3` (the JDK side; the Go side follows from 88 of 88) | 3,947 of 3,984 positions agree; 37 disagree, **all 37 classed**; control 57 of 57 crossed pairs disagree | (AX4c) | g3a 231b873 | `:apx-not-in-ghidra` 35, `:fwait-merged` 2, each with its `:why` in `ref/decode3-g3.edn` | nothing |
 | G3 tests | SoftwareModeling's 23 test classes that load a language (187 `@Test` lines) | `bin/test-g3 judge` | the JDK's reference: 187 methods, 183 pass, 2 ignored, 2 assumption failures (root), 23 `:flaky-jdk`; `bin/test-g3 judge-ref` 187 of 187 with its controls; the Go build not run | | g3a 368a7a4 | | *(scope: hardening after the goal)* the Go build, run and judge (Arbace's `.tmp/runs/g3-tests-night.sh`) |
-| G4 | the headless analyzer (G4Headless and G4Export) over 6 pinned ELFs, each export byte for byte the JDK's | `bin/run-g4 judge` | **no judged record.** The fifth try (Arbace a864ac6e5) ran 6 of 6 with status 1 (a relative `application.tempdir`; `results/analyze-go.edn`, uncommitted in repo-g4). The judged build (restarted at 13:53 with java.datatransfer) read its sources until about 17:30 and is in j2g (expected judged about 20:45 UTC) | 9d841f72b (n2, the restarted build) | g4a 9ad8bb7 (the build's plan at 0e8a021) | none yet. The judge has no classes: "the target is 6 of 6 equal", a difference triaged (A37) before any class is proposed | the build, its run and the judge; then a classes file only if a non-pass is not a fault |
+| G4 | the headless analyzer (G4Headless and G4Export) over 6 pinned ELFs, each export byte for byte the JDK's | `bin/run-g4 judge` | **6 of 6** ELFs: export, reopened export and meta byte for byte the JDK's (judged build 3, 2026-12-07); controls: 0 of 6 crossed pairs equal, the tampered copy differs, the seeded mutant differs (status 2); `results/analyze-go.judge.txt` | 0ac6b392d (n2-1205) | g4a df6ae35 | none | nothing |
 | G5 reference | the native `decompile` built by the host's g++ and pinned; its own tests | `bin/decompile-g5 tests` | unittests **204 of 204**; datatests **89 of 89** files (733 of 733 patterns) | | g5a 8f0a05f | none | nothing |
 | G5 Go | G4's program plus the Decompiler module, exec'ing the pinned decompiler; export and C byte for byte the JDK's (`ref/decompile-jdk26.edn`) | `bin/run-g5 judge` | **not built.** `bin/run-g5 selfcheck` over the JDK's own outputs: 6 of 6, its controls failing. The first build is queued under the heavy lock behind G4's translation (`.tmp/runs/g5-build1d-1206.sh`) | | g5a 6feb314 | none yet. No classes, as G4's | the build, its run, `retmutant` and the judge |
 

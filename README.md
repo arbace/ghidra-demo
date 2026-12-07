@@ -36,7 +36,7 @@ is `plan/STATUS.md`. The judged results as of 2026-12-06:
 | G2 | DB's and Generic's 97 test classes, with the Application | `bin/test-g2 judge` | 870 of 870 methods as on the JDK: 793 by result and stdout, 77 by result alone in class `:flaky-jdk` (`test/g2/divergences.edn`); 0 unclassed; the test sets' 986 of 986 class files equal to the JDK's |
 | G3 | the disassembler and p-code (the demo's ArbaceSleighExport) over 88 objects and executables, x86-64 and AArch64 | `bin/run-g3 judge` | 88 of 88 exports byte for byte; both controls fail |
 | G3 | Ghidra's x86-64 decode against Arbace's decoder from LLVM's tables | `bin/ref-g3 decode3` | 3,947 of 3,984 positions agree; the 37 others all classed (35 APX, 2 FWAIT) |
-| G4 | the headless analyzer (import, auto-analysis, export) over 6 pinned ELFs | `bin/run-g4 judge` | not judged yet: the build is running |
+| G4 | the headless analyzer (import, auto-analysis, export) over 6 pinned ELFs | `bin/run-g4 judge` | **6 of 6 ELFs: the export, the reopened export and the meta byte for byte the JDK's**; the controls (crossed pairs, a tampered export, a seeded mutant) fail as they must (2026-12-07, Arbace `0ac6b392d`) |
 | G5 | the decompiler over the same ELFs | `bin/run-g5 judge` | not judged yet: the build follows G4's. The native decompiler's own tests: unittests 204 of 204, datatests 89 of 89 files (733 of 733 patterns); the judge over the JDK's own outputs passes, its controls failing |
 
 Each record names the Arbace commit that produced it. G1's are in Arbace's `main`. G2's (`be72842fb`), G3's (`ee76ba0f0`)
